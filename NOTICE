@@ -1,0 +1,111 @@
+Avisos de terceros / Third-party notices
+=========================================
+
+ZunzúnOS se distribuye bajo la licencia 0BSD (archivo LICENSE), salvo lo indicado aquí.
+ZunzúnOS is distributed under the 0BSD license (see LICENSE), except as noted below.
+
+-------------------------------------------------------------------------
+Excepción / Exception
+
+user/lib/font8x16.h contiene la tipografía VGA 8x16 de SeaBIOS, que se
+distribuye bajo la licencia LGPL 3.0 (https://www.gnu.org/licenses/lgpl-3.0.html).
+Esa tipografía no está cubierta por la licencia 0BSD del archivo LICENSE. Si se
+necesita un sistema 100 % 0BSD, basta con sustituir ese archivo por otra
+tipografía de dominio público.
+
+user/lib/font8x16.h holds the SeaBIOS 8x16 VGA font, distributed under the
+LGPL 3.0. That font is not covered by the 0BSD license in LICENSE. Replace that
+single file with a public-domain font for a fully 0BSD system.
+
+-------------------------------------------------------------------------
+Autoridades de certificación / Certificate authorities
+
+user/res/raices.bin se genera con tools/mkraices.py a partir del almacén de
+certificados raíz de Mozilla (tools/datos/cacert.pem, publicado por el
+proyecto curl). Esos datos se distribuyen bajo la Mozilla Public License 2.0
+(https://www.mozilla.org/MPL/2.0/) y no están cubiertos por la licencia 0BSD.
+
+user/res/raices.bin is built by tools/mkraices.py from Mozilla's root
+certificate store (tools/datos/cacert.pem, as published by the curl project).
+That data is distributed under the Mozilla Public License 2.0, not 0BSD.
+
+Las fórmulas de X25519 de user/lib/zcrypto.c siguen TweetNaCl (dominio público).
+The X25519 formulas in user/lib/zcrypto.c follow TweetNaCl (public domain).
+
+
+-------------------------------------------------------------------------
+Letras de los PDF y de la impresión / Fonts for PDF files and printing
+
+user/res/letra-*.ttf son recortes, con otro nombre, de Liberation Fonts (c) 2010
+Google Corporation, (c) 2012 Red Hat, Inc., bajo la SIL Open Font License 1.1
+(https://openfontlicense.org), y letra-simbolos.ttf, de DejaVu Sans: (c) 2003
+Bitstream, Inc. (Bitstream Vera), (c) 2006 Tavmjong Bah (Arev), con los cambios
+de DejaVu en el dominio público (https://dejavu-fonts.github.io/License.html).
+Se hacen con tools/mkletras.py y no están cubiertas por la licencia 0BSD.
+
+user/res/letra-*.ttf are renamed subsets of the Liberation Fonts (c) 2010 Google
+Corporation, (c) 2012 Red Hat, Inc., under the SIL Open Font License 1.1, and
+letra-simbolos.ttf of DejaVu Sans: (c) 2003 Bitstream, Inc. (Bitstream Vera),
+(c) 2006 Tavmjong Bah (Arev), DejaVu changes in the public domain. They are
+built by tools/mkletras.py and are not covered by the 0BSD license.
+
+-------------------------------------------------------------------------
+Firefox
+
+ZunzúnOS no incluye Firefox. tools/polen/firefox.sh hace, en el equipo de quien
+lo ejecuta, un paquete (FIREFOX.ZPK) con Firefox ESR y las bibliotecas de Alpine
+Linux que necesita. Cada componente conserva su licencia (MPL 2.0, LGPL, GPL,
+MIT...); la lista queda en FIREFOX-LICENCIAS.TXT. Firefox y su logotipo son
+marcas de la Mozilla Foundation, que no participa en ZunzúnOS ni lo avala.
+
+ZunzúnOS does not include Firefox. tools/polen/firefox.sh builds, on the machine
+of whoever runs it, a package (FIREFOX.ZPK) with Firefox ESR and the Alpine
+Linux libraries it needs. Every component keeps its own license; the list is
+written to FIREFOX-LICENCIAS.TXT. Firefox and its logo are trademarks of the
+Mozilla Foundation, which neither takes part in nor endorses ZunzúnOS.
+
+Rust core library (core, compiler_builtins)
+  Linked into the 64-bit kernel and into the programs under rust/ (built from the sources
+  distributed with the Rust 1.100.0 toolchain, unmodified).
+  Copyright (c) The Rust Project Contributors
+  License: MIT OR Apache-2.0 (compiler_builtins: MIT AND Apache-2.0 WITH LLVM-exception)
+  https://www.rust-lang.org
+
+-------------------------------------------------------------------------
+Reconocimiento de caras / Face recognition
+
+rust/cara/modelo.bin y rust/cara/quien.bin son pesos (números) aprendidos con
+dos colecciones de fotos hechas para investigar, que no se distribuyen aquí:
+BioID Face Database (BioID AG) y "The Database of Faces" (AT&T Laboratories
+Cambridge, antes ORL). Los pesos no contienen ninguna foto.
+
+rust/cara/modelo.bin and rust/cara/quien.bin are weights (numbers) learned from
+two photo collections made for research, which are not distributed here: the
+BioID Face Database (BioID AG) and "The Database of Faces" (AT&T Laboratories
+Cambridge, formerly ORL). The weights contain no photos.
+
+-------------------------------------------------------------------------
+WiFi / WiFi
+
+El controlador de la tarjeta Intel Centrino Advanced-N 6205 (rust/nucleo/wifi.rs)
+y todo rust/wifi son código propio. Para el orden de los pasos al encender la
+tarjeta y el sitio de cada dato se consultó el controlador iwn de OpenBSD
+(sys/dev/pci/if_iwn.c, Copyright (c) 2007-2010 Damien Bergamini, licencia ISC);
+no se ha copiado su código.
+
+The driver for the Intel Centrino Advanced-N 6205 card (rust/nucleo/wifi.rs)
+and all of rust/wifi are original code. The OpenBSD iwn driver
+(sys/dev/pci/if_iwn.c, Copyright (c) 2007-2010 Damien Bergamini, ISC license)
+was consulted for the bring-up order and the layout of the card's data; none of
+its code was copied.
+
+Ru Flux no incluye el programa de Intel que se carga dentro de la tarjeta
+(iwlwifi-6000g2a-6.ucode). Se copia aparte en la memoria, en ZUNZUN/FIRMWARE/,
+junto con su licencia (LICENCE.iwlwifi-firmware, Copyright (c) Intel
+Corporation), que permite redistribuirlo sin modificarlo.
+
+Ru Flux does not include the Intel firmware loaded into the card
+(iwlwifi-6000g2a-6.ucode). It is copied separately to the USB stick, in
+ZUNZUN/FIRMWARE/, together with its license (LICENCE.iwlwifi-firmware,
+Copyright (c) Intel Corporation), which allows redistribution without
+modification.

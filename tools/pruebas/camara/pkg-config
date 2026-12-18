@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Lo justo de pkg-config para compilar el QEMU de pruebas (tools/pruebas/camara/qemu.sh): lee los .pc de Homebrew."""
+import glob, os, re, sys
+SDK = os.popen('xcrun --show-sdk-version').read().strip()
+DIRS = ['/opt/homebrew/lib/pkgconfig'] + glob.glob('/opt/homebrew/opt/*/lib/pkgconfig') + sorted(glob.glob('/opt/homebrew/Library/Homebrew/os/mac/pkgconfig/*'), key=lambda d: (SDK.split('.')[0] not in d, d))
+def lee(n):
+    for d in DIRS:
+        f = os.path.join(d, n + '.pc')
+        if os.path.exists(f): break
+    else: return None
+    v, c = {'pcfiledir': d}, {}
+    ex = lambda t: re.sub(r'\$\{([^}]+)\}', lambda m: v.get(m[1], ''), t)
+    for l in open(f):
+        l = l.split('#')[0].strip()
+        if m := re.match(r'^([\w.]+)\s*=\s*(.*)$', l): v[m[1]] = ex(m[2])
+        elif m := re.match(r'^([\w.]+):\s*(.*)$', l): c[m[1]] = ex(m[2])
+    return v, c
+def pide(t): return re.findall(r'([\w.+-]+)\s*(?:(>=|<=|=|<|>|!=)\s*([\w.]+))?', t.replace(',', ' '))
+num = lambda s: [int(x) for x in re.findall(r'\d+', s)]
+def vale(n, op, q):
+    p = lee(n)
+    if not p: return False
+    a, b = num(p[1].get('Version', '0')), num(q or '0')
+    return {'': True, '>=': a >= b, '<=': a <= b, '=': a == b, '<': a < b, '>': a > b, '!=': a != b}[op]
+def todos(ns, priv, vistos):
+    r = []
+    for n in ns:
+        if n in vistos: continue
+        vistos.add(n); p = lee(n)
+        if not p: continue
+        r += [p] + todos([x[0] for x in pide(p[1].get('Requires', '') + (' ' + p[1].get('Requires.private', '') if priv else ''))], priv, vistos)
+    return r
+a = sys.argv[1:]; op = [x for x in a if x.startswith('-')]; resto = ' '.join(x for x in a if not x.startswith('-'))
+if '--version' in op: print('2.3.0'); sys.exit()
+ns = pide(resto); falta = [x[0] for x in ns if not vale(*x)]
+if falta: print('falta ' + ' '.join(falta), file=sys.stderr); sys.exit(1)
+if '--modversion' in op: [print(lee(x[0])[1]['Version']) for x in ns]
+for o in op:
+    if o.startswith('--variable='): print(lee(ns[0][0])[0].get(o[11:], ''))
+    elif o == '--print-variables': print('\n'.join(lee(ns[0][0])[0]))
+s = []
+if '--cflags' in op: s += [x for p in todos([x[0] for x in ns], True, set()) for x in p[1].get('Cflags', '').split()]
+if '--libs' in op: s += [x for p in todos([x[0] for x in ns], '--static' in op, set()) for x in p[1].get('Libs', '').split()]
+if s or '--cflags' in op or '--libs' in op: print(' '.join(dict.fromkeys(s)) if '-framework' not in s else ' '.join(s))

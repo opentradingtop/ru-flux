@@ -1,0 +1,44 @@
+/* Iconos de los programas: dibujos hechos de trazos en una cuadricula de 24x24, nitidos a cualquier tamano (de 12 a 64 puntos).
+   Cada dibujo es una lista de piezas:  L x1 y1 x2 y2 linea   B x y w h r marco   F x y w h r relleno   C x y r aro   D x y r disco
+   A x y r a0 a1 arco (grados, hacia la derecha y abajo)   P n x y ... poligono relleno   W g grueso (2)   un '-' delante borra */
+#include "z.h"
+static const struct { const char *bin, *d; } IC[] = {
+    {"rescate", "F10,5,4,14,1 F5,10,14,4,1"}, {"files", "F4,6,7,5,1 F4,8,16,11,1.5"}, {"discos", "B4,7,16,10,2 D16,12,1.4 L7.5,12,11,12"},
+    {"papelera", "L5,7,19,7 L10,4.8,14,4.8 F6.8,9,10.4,11,1.5 W1.5 -L10.3,11.5,10.3,17.5 -L13.7,11.5,13.7,17.5"}, {"restaurar", "A12,12.5,6.5,-50,215 P3,18.8,10.2,12.6,9,17.8,4"},
+    {"instalar", "L12,4,12,13 L8.5,10,12,13.5 L15.5,10,12,13.5 L5,15,5,19 L5,19,19,19 L19,19,19,15"}, {"forense", "C10.5,10.5,5.2 W2.8 L14.8,14.8,19,19"}, {"clonar", "B4.5,4.5,10,10,1.5 -F9,9,12,12,1.5 F10,10,10,10,1.5"},
+    {"escritor", "F6,4,12,16,1.5 W1.5 -L9,8.5,15,8.5 -L9,12,15,12 -L9,15.5,13,15.5"}, {"hoja", "W1.7 B4,5,16,14,1.5 L4,10,20,10 L4,14.5,20,14.5 L10,5,10,19"}, {"diapos", "W1.8 B4,5,16,11,1 L12,16,12,19.5 L8,19.8,16,19.8 P3,10.3,7.8,10.3,13.2,15,10.5"},
+    {"agenda", "W1.8 B4.5,6,15,13.5,1.5 F4.5,6,15,4,1 L8.5,4,8.5,7 L15.5,4,15.5,7 D9,13.5,1.2 D12.5,13.5,1.2 D16,13.5,1.2 D9,16.8,1.2 D12.5,16.8,1.2"}, {"editor", "P5,5,19,6.3,14.2,15.2,5.3,18.7,8.8,9.8,17.7 W1.2 -L13,7.5,16.5,11"},
+    {"calc", "F6,4,12,16,1.5 -F8,6,8,3.2,0.5 -D9,12.6,1.1 -D12,12.6,1.1 -D15,12.6,1.1 -D9,16.6,1.1 -D12,16.6,1.1 -D15,16.6,1.1"}, {"pdf", "W1.8 B6,4,12,16,1.5 F8.6,11.5,6.8,5.6,0.6 L9,8,13,8"},
+    {"browser", "W1.5 C12,12,7.7 L4.5,12,19.5,12 L12,4.5,12,19.5 A5.7,12,9.8,-50,50 A18.3,12,9.8,130,230"}, {"apps", "L8.5,8,4.5,12 L4.5,12,8.5,16 L15.5,8,19.5,12 L19.5,12,15.5,16 L13.5,6,10.5,18"},
+    {"viewer", "W1.8 B4,5,16,14,1.5 D8.8,9.6,1.7 P5,6,17.5,10.5,12.3,13,15,15.5,11.5,18.4,17.5"}, {"player", "D8.2,17,2.7 D16.4,15.3,2.7 L10,17,10,6.5 L18.2,15.3,18.2,5 W3 L10.4,6.8,17.8,5.4"},
+    {"grabadora", "F9.5,4,5,9.5,2.5 W1.8 A12,11,5.4,0,180 L12,16.5,12,19.8 L9,19.9,15,19.9"}, {"paint", "W3 L18.3,5.7,11.5,12.5 D8.7,15.4,3.4 D6,18.2,1.8"},
+    {"snake", "W2.8 L5,18,13,18 A13,15,3,-90,90 L13,12,10,12 A10,9,3,90,270 L10,6,16,6 D17,6,2.1"}, {"mines", "D11,14,5.4 W1.8 L15,10,17.2,7.8 D18.5,6.2,1.5 -D9.2,12.2,1.3"}, {"blocks", "F3.8,12.2,5.1,5.1,0.6 F9.5,12.2,5.1,5.1,0.6 F15.2,12.2,5.1,5.1,0.6 F9.5,6.5,5.1,5.1,0.6"},
+    {"enjambre", "P6,12,4,18.9,8,18.9,16,12,20,5.1,16,5.1,8 -D12,12,3.2"}, {"config", "C12,12,4.4 W2.6 L17.5,12,19.6,12 L15.9,15.9,17.4,17.4 L12,17.5,12,19.6 L8.1,15.9,6.6,17.4 L6.5,12,4.4,12 L8.1,8.1,6.6,6.6 L12,6.5,12,4.4 L15.9,8.1,17.4,6.6"},
+    {"impresoras", "F7,4,10,4,0.5 F4,9,16,7,1.5 -D17,11.4,0.9 -F6,13,12,8,0.5 F7,14,10,6,0.5 W1.1 -L9,16,15,16 -L9,18,13,18"}, {"term", "W2.3 L5.5,7.5,10,12 L10,12,5.5,16.5 L12.5,17,18.5,17"}, {"sysmon", "L4,13,7.8,13 L7.8,13,10.4,6.5 L10.4,6.5,13.6,18 L13.6,18,16,12 L16,12,20,12"},
+    {"camara", "F3.5,7,17,12,2 F8.5,4.8,7,4,1 -D12,13,4.1 D12,13,2.4 -D17.6,9.6,0.9"}, {"gps", "W1.8 C12,12,5.6 D12,12,2 L12,3.2,12,6.4 L12,17.6,12,20.8 L3.2,12,6.4,12 L17.6,12,20.8,12"}, {"acerca", "C12,12,7.6 D12,8.2,1.3 L12,11.6,12,16"}, {"correo", "W1.8 B4,6,16,12,1.5 L4.8,7.2,12,13 L12,13,19.2,7.2"}, {"lumen", "P8,12,3.5,14,10,20.5,12,14,14,12,20.5,10,14,3.5,12,10,10"}, {"redlocal", "D12,6.2,2.6 D6,17,2.6 D18,17,2.6 W1.6 L12,6,6,17 L12,6,18,17 L6,17,18,17"},
+    {"pantalla", "W1.8 B4,5,16,11,1.5 L9,19.5,15,19.5 D12,10.5,2.5"}, {"video", "W1.8 B4,6,16,12,1.5 P3,10,8.8,10,15.2,15.6,12"}, {"navjs", "W1.6 B4,5,16,14,1.5 L4,9,20,9 L10,11.5,7.8,14 L7.8,14,10,16.5 L14,11.5,16.2,14 L16.2,14,14,16.5"},
+    {"jsconsola", "W1.8 A10.2,7.5,2.5,180,270 L7.7,7.5,7.7,10 L7.7,10,5.7,12 L5.7,12,7.7,14 L7.7,14,7.7,16.5 A10.2,16.5,2.5,90,180 A13.8,7.5,2.5,270,360 L16.3,7.5,16.3,10 L16.3,10,18.3,12 L18.3,12,16.3,14 L16.3,14,16.3,16.5 A13.8,16.5,2.5,0,90"},
+    {"nube", "D8.4,14.2,3.9 D13.4,11.2,5 D17.2,14.6,3.5 F8.4,13,8.8,5.1,0.5"}, {"remoto", "W1.8 B4,5,16,11,1.5 L9,19.5,15,19.5 L8.3,10.5,15,10.5 L12.6,8.1,15,10.5 L12.6,12.9,15,10.5"}, {"radio", "D12,10.5,2.1 W1.8 L12,11,12,20 A12,10.5,5,-50,50 A12,10.5,5,130,230 A12,10.5,8.4,-50,50 A12,10.5,8.4,130,230"},
+    {"alquimia", "W1.7 L9.3,4.2,14.7,4.2 L10.5,4,10.5,9 L13.5,4,13.5,9 L10.5,9,5.5,18 L13.5,9,18.5,18 L5.5,18,6.6,19.8 L6.6,19.8,17.4,19.8 L17.4,19.8,18.5,18 P4,8.4,14.6,15.6,14.6,17.3,18.8,6.7,18.8"}, {"nectar", "P3,12,3.2,17.2,12.6,6.8,12.6 D12,14.6,5.6 W1.5 -A12,14.6,3.2,60,130"},
+    {"polen", "P7,11.6,3,15.4,7.6,18.6,11.2,18.4,16.4,12,20.6,5.6,16.4,6.4,10 -D12,15.2,2.8"},
+    {"*", "D12,12,5"} };
+static const char *num(const char *p, double *v) { double s = 1, f = 0.1; *v = 0; while (*p == ',' || *p == ' ') p++; if (*p == '-') { s = -1; p++; } while (*p >= '0' && *p <= '9') *v = *v * 10 + *p++ - '0'; if (*p == '.') for (p++; *p >= '0' && *p <= '9'; p++, f /= 10) *v += (*p - '0') * f; *v *= s; return p; }
+static double caja(double x, double y, const double *a) { double hx = a[2] / 2, hy = a[3] / 2, qx = z_fabs(x - a[0] - hx) - hx + a[4], qy = z_fabs(y - a[1] - hy) - hy + a[4], ux = MAX(qx, 0), uy = MAX(qy, 0); return MIN(MAX(qx, qy), 0) + z_sqrt(ux * ux + uy * uy) - a[4]; }
+static double seg(double x, double y, const double *a) { double dx = a[2] - a[0], dy = a[3] - a[1], px = x - a[0], py = y - a[1], l = dx * dx + dy * dy, t = l > 0 ? (px * dx + py * dy) / l : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; px -= dx * t; py -= dy * t; return z_sqrt(px * px + py * py); }
+/* dibuja el icono de ese programa, en blanco sobre un cuadro redondeado del color bg, con s puntos de lado */
+void g_icono(zwin *w, int x0, int y0, int s, const char *bin, u32 bg) {
+    if (s < 8 || s > 128) return; static float M[128 * 128]; static struct { const char *d; int s; u8 *m; } G[96]; static int ng;   /* los ya dibujados se guardan */
+    const char *d = 0; for (unsigned i = 0; i < sizeof IC / sizeof *IC && !d; i++) if (!strcmp(IC[i].bin, bin) || IC[i].bin[0] == '*') d = IC[i].d; double k = 24.0 / s, g = 2; int hay = 0; for (int i = 0; i < ng && !hay; i++) if (G[i].d == d && G[i].s == s) { hay = 1; for (int j = 0; j < s * s; j++) M[j] = G[i].m[j] / 255.0f; }
+    if (!hay) for (int i = 0; i < s * s; i++) M[i] = 0;
+    for (const char *p = hay ? "" : d; *p;) {
+        while (*p == ' ') p++; int era = 0; if (*p == '-') { era = 1; p++; } char c = *p; if (!c) break; p++; double a[40]; int n = 0, np = 0; if (c == 'P') { double v; p = num(p, &v); np = (int)v; } while (*p == ',' || (!n && *p != ' ' && *p)) { if (n >= 40) break; p = num(p, &a[n++]); }
+        if (c == 'W') { g = a[0]; continue; } double cm = 0, sm = 0, ch = 0, e[4] = {0}; if (c == 'A') { double r = 3.14159265358979 / 180, m = (a[3] + a[4]) / 2 * r, h = (a[4] - a[3]) / 2 * r; cm = z_cos(m); sm = z_sin(m); ch = z_cos(h); e[0] = a[0] + a[2] * z_cos(a[3] * r); e[1] = a[1] + a[2] * z_sin(a[3] * r); e[2] = a[0] + a[2] * z_cos(a[4] * r); e[3] = a[1] + a[2] * z_sin(a[4] * r); }
+        for (int j = 0; j < s; j++) for (int i = 0; i < s; i++) { double x = (i + 0.5) * k, y = (j + 0.5) * k, q = 99;
+            if (c == 'L') q = seg(x, y, a) - g / 2; else if (c == 'F') q = caja(x, y, a); else if (c == 'B') q = z_fabs(caja(x, y, a)) - g / 2;
+            else if (c == 'C' || c == 'D' || c == 'A') { double dx = x - a[0], dy = y - a[1], r = z_sqrt(dx * dx + dy * dy); if (c == 'D') q = r - a[2]; else if (c == 'C' || (r > 0.01 && (dx * cm + dy * sm) / r >= ch)) q = z_fabs(r - a[2]) - g / 2; else { double u = x - e[0], v = y - e[1], o = x - e[2], t = y - e[3]; u = u * u + v * v; o = o * o + t * t; q = z_sqrt(MIN(u, o)) - g / 2; } }
+            else if (c == 'P') { int in = 0; for (int t = 0, u = np - 1; t < np; u = t++) { double b[4] = {a[u * 2], a[u * 2 + 1], a[t * 2], a[t * 2 + 1]}; q = MIN(q, seg(x, y, b)); if ((b[3] > y) != (b[1] > y) && x < (b[0] - b[2]) * (y - b[3]) / (b[1] - b[3]) + b[2]) in = !in; } if (in) q = -q; q -= 0.4; }
+            double v = 0.5 - q / k; v = v < 0 ? 0 : v > 1 ? 1 : v; float *m = &M[j * s + i]; if (era) *m = (float)(*m * (1 - v)); else if (v > *m) *m = (float)v; } }
+    if (!hay && s <= 40 && ng < 96 && (G[ng].m = malloc(s * s))) { for (int j = 0; j < s * s; j++) G[ng].m[j] = (u8)(M[j] * 255 + 0.5f); G[ng].d = d; G[ng++].s = s; }
+    double R[5] = {0, 0, 24, 24, 4.2}; for (int j = 0; j < s; j++) { int y = y0 + j; if (y < w->cy0 || y >= w->cy1) continue; for (int i = 0; i < s; i++) { int x = x0 + i; if (x < w->cx0 || x >= w->cx1) continue; double v = 0.5 - caja((i + 0.5) * k, (j + 0.5) * k, R) / k; if (v <= 0) continue; if (v > 1) v = 1; u32 *o = &w->px[(long)y * w->w + x], f = *o, r = 0; double m = M[j * s + i];
+            for (int b = 0; b < 24; b += 8) { double t = (bg >> b & 255) * (1 - m) + 255 * m; t = (f >> b & 255) * (1 - v) + t * v; r |= (u32)(t + 0.5) << b; } *o = r; } }
+}

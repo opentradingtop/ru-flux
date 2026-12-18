@@ -1,0 +1,31 @@
+--- a/audio/noaudio.c
++++ b/audio/noaudio.c
+@@ -23,6 +23,7 @@
+  */
+ 
+ #include "qemu/osdep.h"
++#include <math.h>
+ #include "qemu/module.h"
+ #include "qemu/audio.h"
+ #include "qom/object.h"
+@@ -97,6 +98,20 @@
+     int64_t bytes = audio_rate_get_bytes(&no->rate, &hw->info, size);
+ 
+     audio_pcm_info_clear_buf(&hw->info, buf, bytes / hw->info.bytes_per_frame);
++    /* Pruebas de Ru Flux: RU_MICRO=440 hace que el microfono oiga un tono de 440 Hz; con 440i, el lado derecho llega del reves */
++    const char *m = getenv("RU_MICRO");
++    if (m && hw->info.af == AUDIO_FORMAT_S16) {
++        static double fase;
++        int canales = hw->info.nchannels, reves = strchr(m, 'i') != NULL;
++        int16_t *o = buf;
++        for (size_t i = 0; i < bytes / hw->info.bytes_per_frame; i++) {
++            int v = 6000 * sin(fase);
++            fase = fmod(fase + 2 * M_PI * atof(m) / hw->info.freq, 2 * M_PI);
++            for (int c = 0; c < canales; c++) {
++                *o++ = c && reves ? -v : v;
++            }
++        }
++    }
+     return bytes;
+ }
+ 

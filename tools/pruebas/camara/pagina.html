@@ -1,0 +1,29 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Camara en Firefox</title>
+<body style="margin:0;font:18px sans-serif;background:#eef"><button id="b" style="position:fixed;left:0;top:0;width:200px;height:60px">Llamar</button>
+<video id="v" autoplay playsinline muted width="480" height="360" style="position:fixed;left:0;top:70px"></video><video id="w" autoplay playsinline muted width="480" height="360" style="position:fixed;left:500px;top:70px"></video>
+<script>
+// lo que hace una pagina de videollamadas, contra si misma: ver que aparatos hay, pedir la camara y el microfono, mirar lo que llega, grabarlo y llamar
+const DI = "@DI@", di = t => fetch(DI + encodeURIComponent(t), { mode: "no-cors" }).catch(() => {}), espera = ms => new Promise(r => setTimeout(r, ms)), $ = i => document.getElementById(i);
+function barras(v) {   // los colores de las ocho barras, por el medio de cada una
+  const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight; const x = c.getContext("2d"); x.drawImage(v, 0, 0);
+  return [...Array(8).keys()].map(k => [...x.getImageData((k + .5) * c.width / 8 | 0, 20, 1, 1).data.slice(0, 3)].map(z => z > 200 ? 1 : z < 60 ? 0 : "x").join("")).join(" ");
+}
+async function ritmo(v, ms) { let n = 0, sigue = true; const f = () => { n++; if (sigue) v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); const t = performance.now(); await espera(ms); sigue = false; return (n * 1000 / (performance.now() - t)).toFixed(1); }
+async function tono(s) {   // la frecuencia mas fuerte de lo que se oye, y con que fuerza
+  const a = new AudioContext(), n = a.createAnalyser(); n.fftSize = 16384; n.smoothingTimeConstant = 0; a.createMediaStreamSource(s).connect(n); await a.resume(); await espera(1500);
+  const d = new Float32Array(n.frequencyBinCount); n.getFloatFrequencyData(d); let m = 2; d.forEach((x, i) => { if (i > 2 && x > d[m]) m = i; }); await a.close(); return (m * a.sampleRate / n.fftSize).toFixed(0) + " Hz " + d[m].toFixed(0) + " dB";
+}
+async function ver(que, v) { for (let i = 0; i < 100 && !v.videoWidth; i++) await espera(100); await espera(500); di(que + " " + v.videoWidth + "x" + v.videoHeight + " " + barras(v) + " a " + await ritmo(v, 4000)); }
+async function llamar() {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); $("v").srcObject = s;
+    di("PISTAS " + s.getTracks().map(t => t.kind + " " + t.label).join(", ")); await ver("CAMARA", $("v")); di("MICRO " + await tono(s));
+    const r = new MediaRecorder(s), t = []; r.ondataavailable = e => t.push(e.data); r.start(); await espera(3000); await new Promise(ok => { r.onstop = ok; r.stop(); }); di("GRABA " + r.mimeType + " " + new Blob(t).size);
+    const a = new RTCPeerConnection(), b = new RTCPeerConnection(), llega = new MediaStream(); a.onicecandidate = e => b.addIceCandidate(e.candidate); b.onicecandidate = e => a.addIceCandidate(e.candidate); b.ontrack = e => { llega.addTrack(e.track); $("w").srcObject = llega; };
+    a.onconnectionstatechange = () => di("LLAMADA " + a.connectionState); s.getTracks().forEach(t => a.addTrack(t, s)); await a.setLocalDescription(); await b.setRemoteDescription(a.localDescription); await b.setLocalDescription(); await a.setRemoteDescription(b.localDescription);
+    await ver("LLEGA", $("w")); di("SE OYE " + await tono(llega)); a.close(); b.close(); s.getTracks().forEach(t => t.stop()); await espera(1500); di("COLGADO");
+  } catch (e) { di("MAL " + e); }
+}
+$("b").onclick = llamar;
+(async () => { try { di("APARATOS " + (await navigator.mediaDevices.enumerateDevices()).map(d => d.kind).join(" ")); } catch (e) { di("MAL " + e); } di("LISTO"); })();
+</script>

@@ -1,0 +1,373 @@
+//! Teclado, ratón y mandos: la cola por la que llega todo al gestor de ventanas, y el controlador PS/2 (el teclado y el
+//! TrackPoint del portátil). Sustituye a `kernel/input.c`; qué letra da cada tecla lo sabe `rust/entrada`.
+use crate::c::{Entrada, Tarea};
+use crate::cerrojo::Cerrojo;
+use crate::cpu::{ticks, udelay};
+use crate::{puertos, registro, tareas};
+use core::ptr::null_mut;
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
+use ru_entrada::{Distribucion, Ps2, Suceso, Teclado};
+
+// los usan también los módulos en C, con estos nombres
+#[unsafe(no_mangle)]
+#[allow(non_upper_case_globals)]
+pub static wm_task: AtomicPtr<Tarea> = AtomicPtr::new(null_mut());
+/// 0 inglés de EE. UU., 1 español.
+#[unsafe(no_mangle)]
+#[allow(non_upper_case_globals)]
+pub static key_layout: AtomicI32 = AtomicI32::new(1);
+/// Milisegundo del último uso del teclado o el ratón, de lo último que ha sonado y del último aviso de un programa que
+/// está mostrando un vídeo.
+#[unsafe(no_mangle)]
+#[allow(non_upper_case_globals)]
+pub static last_input: AtomicU64 = AtomicU64::new(0);
+#[unsafe(no_mangle)]
+#[allow(non_upper_case_globals)]
+pub static last_sound: AtomicU64 = AtomicU64::new(0);
+#[unsafe(no_mangle)]
+#[allow(non_upper_case_globals)]
+pub static last_view: AtomicU64 = AtomicU64::new(0);
+/// Luces del teclado: 1 Bloq Despl, 2 Bloq Num, 4 Bloq Mayús. `kbd_ledgen` cambia con ellas: así los teclados USB saben
+/// que tienen que ponerse al día.
+#[unsafe(no_mangle)]
+#[allow(non_upper_case_globals)]
+pub static kbd_leds: AtomicU8 = AtomicU8::new(2);
+#[unsafe(no_mangle)]
+#[allow(non_upper_case_globals)]
+pub static kbd_ledgen: AtomicU32 = AtomicU32::new(1);
+
+const CABEN: usize = 512;
+struct Cola { e: [Entrada; CABEN], primero: usize, hay: usize }
+static COLA: Cerrojo<Cola> = Cerrojo::nuevo(Cola { e: [Entrada { clase: 0, a: 0, b: 0, c: 0, d: 0 }; CABEN], primero: 0, hay: 0 });
+
+/// Añade algo a la cola (también desde una interrupción) y despierta al gestor de ventanas. Con la cola llena, se pierde.
+fn llega(clase: i32, a: i32, b: i32, c: i32, d: i32) {
+    last_input.store(ahora(), Relaxed);
+    {
+        let mut q = COLA.coge();
+        if q.hay < CABEN {
+            let i = (q.primero + q.hay) % CABEN;
+            q.e[i] = Entrada { clase, a, b, c, d };
+            q.hay += 1;
+        }
+    }
+    let t = wm_task.load(Relaxed);
+    if !t.is_null() {
+        // SEGURIDAD: la tarea del gestor de ventanas no termina nunca.
+        unsafe { tareas::task_wake(t) };
+    }
+}
+pub fn saca() -> Option<Entrada> {
+    let mut q = COLA.coge();
+    if q.hay == 0 {
+        return None;
+    }
+    let e = q.e[q.primero];
+    q.primero = (q.primero + 1) % CABEN;
+    q.hay -= 1;
+    Some(e)
+}
+pub fn ahora() -> u64 { ticks.load(Relaxed) }
+
+static TECLADO: Cerrojo<Teclado> = Cerrojo::nuevo(Teclado::nuevo());
+pub fn letra(tecla: u8, modos: u32) -> u32 {
+    let d = if key_layout.load(Relaxed) == 0 { Distribucion::Us } else { Distribucion::Es };
+    TECLADO.coge().letra(tecla, modos, d)
+}
+pub fn luces(l: u8) {
+    kbd_leds.store(l, Relaxed);
+    kbd_ledgen.fetch_add(1, Relaxed);
+    luces_ps2();
+}
+
+// -------------------------------------------------------------------- PS/2
+const DATO: u16 = 0x60;
+const ESTADO: u16 = 0x64;
+static HAY_PS2: AtomicBool = AtomicBool::new(false);
+static PS2: Cerrojo<Ps2> = Cerrojo::nuevo(Ps2::nuevo());
+
+// Las funciones de abajo son el controlador de estos dos puertos. Las esperas tienen tope: si el aparato no contesta, se sigue.
+fn estado() -> u8 {
+    // SEGURIDAD: leer el estado no cambia nada.
+    unsafe { puertos::lee(ESTADO) }
+}
+fn lee() -> u8 {
+    // SEGURIDAD: saca un byte, que es nuestro.
+    unsafe { puertos::lee(DATO) }
+}
+fn espera(bit: u8, valor: u8) -> bool {
+    (0..20000).any(|_| {
+        let ya = estado() & bit == valor;
+        if !ya {
+            udelay(5);
+        }
+        ya
+    })
+}
+fn manda(puerto: u16, v: u8) {
+    espera(2, 0);
+    // SEGURIDAD: el controlador está listo para recibir (o no contesta, y entonces no pasa nada).
+    unsafe { puertos::escribe(puerto, v) };
+}
+fn respuesta() -> Option<u8> { espera(1, 1).then(lee) }
+fn al_raton(v: u8) -> Option<u8> {
+    manda(ESTADO, 0xD4);
+    manda(DATO, v);
+    respuesta()
+}
+// -------------------------------------------------------------------- panel Synaptics y su "modo dedo"
+/// Hay un panel Synaptics (el del X220 y casi todos los ThinkPad), con su modo de antes y si admite el modo W.
+static SYNAPTICS: AtomicBool = AtomicBool::new(false);
+static MODO_ANTES: AtomicU8 = AtomicU8::new(0);
+static CON_W: AtomicBool = AtomicBool::new(false);
+/// Programa que tiene el panel en modo dedo (0: nadie, el panel es un ratón).
+static DEDO_PID: AtomicI32 = AtomicI32::new(0);
+
+/// Orden "troceada" de Synaptics: escala 1:1 y cuatro órdenes de resolución con dos bits cada una.
+fn troceada(c: u8) {
+    al_raton(0xE6);
+    for i in (0..4).rev() {
+        al_raton(0xE8);
+        al_raton(c >> (i * 2) & 3);
+    }
+}
+/// Pregunta de Synaptics: la orden troceada y después "estado" (E9), que contesta con tres bytes.
+fn pregunta(c: u8) -> Option<[u8; 3]> {
+    troceada(c);
+    if al_raton(0xE9)? != 0xFA {
+        return None;
+    }
+    Some([respuesta()?, respuesta()?, respuesta()?])
+}
+/// Cambia el byte de modo del panel (troceada y velocidad 20, que es como lo pide su guía).
+fn pon_modo(m: u8) {
+    troceada(m);
+    al_raton(0xF3);
+    al_raton(0x14);
+}
+/// Deja el ratón como al arrancar: valores de fábrica (resolución y velocidad), rueda si la tenía, y en marcha.
+fn raton_normal(p: &Ps2) {
+    al_raton(0xF6);
+    if p.con_rueda {
+        for v in [200, 100, 80] {
+            al_raton(0xF3);
+            al_raton(v);
+        }
+        al_raton(0xF2);
+        respuesta();
+    }
+    al_raton(0xF4);
+}
+/// Ratón y teclado callados, y lo que estuviera llegando, fuera.
+fn calla() {
+    manda(ESTADO, 0xAD);
+    al_raton(0xF5);
+    for _ in 0..64 {
+        if estado() & 1 == 0 {
+            break;
+        }
+        lee();
+        udelay(50);
+    }
+}
+/// Si es un panel Synaptics, lo apunta en el registro (versión, modelo, capacidades y modo) para el modo dedo.
+fn mira_synaptics() {
+    let Some(id) = pregunta(0x00).filter(|r| r[1] == 0x47) else { return };
+    let modo = pregunta(0x01).map(|r| r[2]).unwrap_or(0);
+    let cap = pregunta(0x02).unwrap_or([0; 3]);
+    // resolución y velocidad de fábrica otra vez: las preguntas las han cambiado
+    al_raton(0xF6);
+    MODO_ANTES.store(modo, Relaxed);
+    CON_W.store(cap[0] & 0x80 != 0, Relaxed);
+    SYNAPTICS.store(true, Relaxed);
+    registro!(
+        "ps2: panel Synaptics {}.{} (modelo {:x}), capacidades {:02x}{:02x}{:02x}{}, modo {:02x}",
+        id[2] & 15,
+        id[0],
+        id[2] >> 4,
+        cap[0],
+        cap[1],
+        cap[2],
+        if cap[2] & 0x80 != 0 { " con TrackPoint" } else { "" },
+        modo
+    );
+}
+
+/// Pone (`si`) o quita el modo dedo para el programa `pid`. Devuelve 1 si queda puesto, 0 si no hay panel que lo admita.
+#[unsafe(no_mangle)]
+extern "C" fn ps2_dedo(si: i32, pid: i32) -> i32 {
+    if !SYNAPTICS.load(Relaxed) || !HAY_PS2.load(Relaxed) {
+        return 0;
+    }
+    let mut p = PS2.coge();
+    if (si != 0) == p.dedo {
+        if si != 0 {
+            DEDO_PID.store(pid, Relaxed);
+        }
+        return si.min(1);
+    }
+    calla();
+    if si != 0 {
+        // absoluto, 80 paquetes por segundo y, si lo admite, modo W (ancho del dedo y TrackPoint dentro del paquete)
+        pon_modo(0xC0 | CON_W.load(Relaxed) as u8);
+        DEDO_PID.store(pid, Relaxed);
+        al_raton(0xF4);
+    } else {
+        pon_modo(MODO_ANTES.load(Relaxed));
+        DEDO_PID.store(0, Relaxed);
+        raton_normal(&p);
+    }
+    p.dedo = si != 0;
+    p.de_cero();
+    manda(ESTADO, 0xAE);
+    drop(p);
+    registro!("ps2: modo dedo {}", if si != 0 { "puesto" } else { "quitado" });
+    si.min(1)
+}
+
+/// Lo llama el gestor de ventanas cuando el dedo llega a una ventana que no es del programa que lo pidió (se ha cerrado
+/// o ha perdido el foco): el panel vuelve a ser un ratón.
+pub fn dedo_fuera() {
+    if DEDO_PID.load(Relaxed) != 0 {
+        ps2_dedo(0, 0);
+    }
+}
+pub fn dedo_de() -> i32 { DEDO_PID.load(Relaxed) }
+
+fn luces_ps2() {
+    if HAY_PS2.load(Relaxed) {
+        manda(DATO, 0xED);
+        udelay(300);
+        manda(DATO, kbd_leds.load(Relaxed) & 7);
+    }
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn input_init() {
+    if estado() == 0xFF {
+        registro!("ps2: no hay controlador");
+        return;
+    }
+    let mut p = PS2.coge(); // y con las interrupciones cortadas hasta el final
+    manda(ESTADO, 0xAD); // los dos aparatos callados mientras se prepara
+    manda(ESTADO, 0xA7);
+    for _ in 0..64 {
+        if estado() & 1 == 0 {
+            break;
+        }
+        lee();
+    }
+    manda(ESTADO, 0x20);
+    let Some(modo) = respuesta() else {
+        drop(p);
+        registro!("ps2: sin respuesta");
+        return;
+    };
+    manda(ESTADO, 0x60); // sin interrupciones propias, con los dos encendidos y las teclas traducidas al juego 1
+    manda(DATO, (modo & !3 | 0x40) & !0x30);
+    manda(ESTADO, 0xAE);
+    manda(ESTADO, 0xA8);
+    if al_raton(0xF6).is_some() {
+        mira_synaptics();
+        // esta secuencia de velocidades le pide a un ratón con rueda que la use
+        for v in [200, 100, 80] {
+            al_raton(0xF3);
+            al_raton(v);
+        }
+        al_raton(0xF2);
+        p.con_rueda = respuesta() == Some(3);
+        al_raton(0xF4);
+    }
+    HAY_PS2.store(true, Relaxed);
+    let rueda = p.con_rueda;
+    drop(p);
+    luces_ps2();
+    registro!("ps2: listo, rueda={} (en Rust)", rueda as u8);
+}
+/// Deja en el registro, una vez cada una, las teclas que todavía no hacen nada: así se sabe qué manda cada portátil.
+/// `s` lleva 0x100 si venía tras E0.
+fn apunta_rara(s: u16) {
+    static VISTAS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+    if s != 0 && VISTAS[(s >> 6 & 3) as usize].fetch_or(1 << (s & 63), Relaxed) >> (s & 63) & 1 == 0 {
+        registro!("teclado: tecla sin uso, {}{:02x}", if s & 0x100 != 0 { "e0 " } else { "" }, s & 0xFF);
+    }
+}
+/// La primera vez que llega Impr Pant, de dónde: si en un equipo no captura, el registro dice si la tecla llegó.
+fn apunta_impr(tecla: u8, baja: bool, de: &str) {
+    static VISTA: AtomicU64 = AtomicU64::new(0);
+    if tecla == 0x46 && baja && VISTA.swap(1, Relaxed) == 0 {
+        registro!("teclado: Impr Pant llega ({})", de);
+    }
+}
+/// Ha llegado algo. Se puede preguntar sin el cerrojo del núcleo.
+pub fn ps2_pendiente() -> bool { HAY_PS2.load(Relaxed) && estado() & 1 != 0 }
+/// Lo llama el reloj del sistema: recoge lo que haya llegado.
+pub fn ps2_poll() {
+    if !HAY_PS2.load(Relaxed) {
+        return;
+    }
+    for _ in 0..16 {
+        let s = {
+            let mut p = PS2.coge();
+            let e = estado();
+            if e & 1 == 0 {
+                return;
+            }
+            let s = p.byte(e & 0x20 != 0, lee());
+            let rara = core::mem::take(&mut p.rara);
+            drop(p);
+            apunta_rara(rara);
+            s
+        };
+        match s {
+            Some(Suceso::Tecla { tecla, baja }) => {
+                apunta_impr(tecla, baja, "PS/2");
+                input_key(tecla, baja as i32)
+            }
+            Some(Suceso::Raton { dx, dy, botones, rueda }) => input_mouse(dx, dy, botones, rueda),
+            Some(Suceso::Dedo { x, y, z, w, botones }) => llega(5, x, y, z | w << 8, botones),
+            None => {}
+        }
+    }
+}
+
+// -------------------------------------------------------------------- lo que llaman los controladores USB y las llamadas del sistema
+#[unsafe(no_mangle)]
+extern "C" fn input_key(tecla: u8, baja: i32) { llega(1, tecla as i32, baja, 0, 0) }
+#[unsafe(no_mangle)]
+extern "C" fn input_mouse(dx: i32, dy: i32, botones: i32, rueda: i32) { llega(2, dx, dy, botones, rueda) }
+/// Ratones que dicen el sitio exacto (pantallas táctiles, máquinas virtuales): `x` de 0 a `mx`, `y` de 0 a `my`.
+#[unsafe(no_mangle)]
+extern "C" fn input_abs(x: i32, y: i32, mx: i32, my: i32, botones: i32, rueda: i32) {
+    use crate::ventanas::{scr_h, scr_w};
+    let a_pantalla = |v: i32, max: i32, tam: u32| (v.max(0) as u64 * tam as u64 / (max.max(0) as u64 + 1)).min(i32::MAX as u64) as i32;
+    llega(3, a_pantalla(x, mx, scr_w.load(Relaxed)), a_pantalla(y, my, scr_h.load(Relaxed)), botones, rueda)
+}
+#[unsafe(no_mangle)]
+extern "C" fn input_joy(botones: u32, dx: i32, dy: i32, cual: u32) { llega(4, botones as i32, dx, dy, cual as i32) }
+
+/// Lo que cuenta un teclado, ratón o mando USB. `quien` distingue unos mandos de otros.
+pub fn entra(s: ru_usb::hid::Suceso, quien: u32) {
+    use ru_usb::hid::Suceso::*;
+    match s {
+        Tecla { tecla, baja } => {
+            apunta_impr(tecla, baja, "USB");
+            input_key(tecla, baja as i32)
+        }
+        Raton { dx, dy, botones, rueda } => input_mouse(dx, dy, botones, rueda),
+        Sitio { x, y, mx, my, botones, rueda } => input_abs(x, y, mx, my, botones, rueda),
+        Mando { botones, dx, dy } => input_joy(botones, dx, dy, quien),
+    }
+}
+
+/// Milisegundos desde la marca `m`.
+///
+/// # Safety
+/// `m` es una de las marcas de arriba.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn quieto_ms(m: *const AtomicU64) -> i64 {
+    // primero la marca y después el reloj: al revés, una tecla pulsada entre las dos lecturas daría un tiempo negativo
+    // SEGURIDAD: lo asegura quien llama.
+    let a = unsafe { &*m }.load(Relaxed);
+    ahora().saturating_sub(a) as i64
+}

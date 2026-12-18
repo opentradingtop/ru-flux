@@ -1,0 +1,2412 @@
+Aceptar	-	OK
+Cancelar	-	Cancel
+Acerca de ZunzunOS	Acerca de ZunzúnOS	About ZunzúnOS
+Un OS 100% independiente, libre y realmente privado.	-	A 100% independent, free and truly private OS.
+Escrito desde cero: kernel, controladores y programas propios.	-	Written from scratch: its own kernel, drivers and programs.
+Sin cuentas, sin nube y sin telemetría.	-	No accounts, no cloud and no telemetry.
+Tus datos se quedan en tus discos.	-	Your data stays on your disks.
+Pensado para rescatar archivos, escribir sin distracciones	-	Made to rescue files, write without distractions
+y trabajar con un equipo que obedece solo a su dueño.	-	and work on a computer that obeys only its owner.
+Creado por	-	Created by
+%lu MB de memoria  -  arranque %s	-	%lu MB of memory  -  boot %s
+Tipografia VGA de SeaBIOS (LGPL)	Tipografía VGA de SeaBIOS (LGPL)	VGA font from SeaBIOS (LGPL)
+Licencia 0BSD: úsalo, cópialo y modifícalo libremente.	-	0BSD license: use, copy and modify it freely.
+Enero	-	January
+Febrero	-	February
+Marzo	-	March
+Abril	-	April
+Mayo	-	May
+Junio	-	June
+Julio	-	July
+Agosto	-	August
+Septiembre	-	September
+Octubre	-	October
+Noviembre	-	November
+Diciembre	-	December
+enero	-	January
+febrero	-	February
+marzo	-	March
+abril	-	April
+mayo	-	May
+junio	-	June
+julio	-	July
+agosto	-	August
+septiembre	-	September
+octubre	-	October
+noviembre	-	November
+diciembre	-	December
+Hoy	-	Today
+Lun	-	Mon
+Mar	-	Tue
+Mie	Mié	Wed
+Jue	-	Thu
+Vie	-	Fri
+Sab	Sáb	Sat
+Dom	-	Sun
+lun	-	Mon
+mar	-	Tue
+mie	mié	Wed
+jue	-	Thu
+vie	-	Fri
+sab	sáb	Sat
+dom	-	Sun
+%d de %s	-	%d %s
++ Cita	-	+ Event
+Tareas	-	Tasks
++ Tarea	-	+ Task
+Borrar	-	Delete
+Agenda	-	Planner
+Nueva cita	-	New event
+Hora (HH:MM):	-	Time (HH:MM):
+Descripcion:	Descripción:	Description:
+Nueva tarea	-	New task
+Tarea:	-	Task:
+Programa	-	Program
+Este programa usa JavaScript: aqui solo funciona su contenido y sus formularios.	Este programa usa JavaScript: aquí solo funciona su contenido y sus formularios.	This program uses JavaScript: only its content and forms work here.
+Mi programa	-	My program
+Buscando en %s...	-	Searching %s...
+%d archivos HTML encontrados	-	%d HTML files found
+Instalado: %s	-	Installed: %s
+Instalados	-	Installed
+Desde archivo	-	From file
+Pegar HTML	-	Paste HTML
+Desde internet	-	Internet
+Pulsa Buscar para explorar todas las unidades.	-	Press Search to scan every drive.
+Aun no hay programas. Instala alguno desde las otras pestanas.	Aún no hay programas. Instala alguno desde las otras pestañas.	No programs yet. Install one from the other tabs.
+Nombre	-	Name
+Copia el codigo HTML en otra ventana y pulsa Ctrl+V aqui.	Copia el código HTML en otra ventana y pulsa Ctrl+V aquí.	Copy the HTML code in another window and press Ctrl+V here.
+%d bytes pegados	-	%d bytes pasted
+Direccion http://	Dirección http://	Address http://
+Las paginas https no estan disponibles.	Las páginas https no están disponibles.	https pages are not available.
+Abrir	-	Open
+Instalar	-	Install
+Descargar	-	Download
+Buscar	-	Search
+Descargando...	-	Downloading...
+HTTPS no disponible	-	HTTPS not available
+Apps web	-	Web apps
+%d programas instalados en %s	-	%d programs installed in %s
+Codigo pegado. Pulsa Instalar.	Código pegado. Pulsa Instalar.	Code pasted. Press Install.
+Borrar %.80s?	¿Borrar %.80s?	Delete %.80s?
+Borrar programa	-	Delete program
+Desinstalar	-	Uninstall
+¿Desinstalar	-	Uninstall
+Desinstalado (está en la papelera)	-	Uninstalled (it is in the Trash)
+Siguiente	-	Next
+Puntos %d	-	Score %d
+Filas %d	-	Lines %d
+Flechas	-	Arrows
+Espacio cae	-	Space drops
+P pausa	-	P pause
+Fin: Intro	-	Over: Enter
+Pausa	-	Paused
+Bloques	-	Blocks
+imagen	-	image
+Cargando...	-	Loading...
+%s - Navegador	-	%s - Browser
+Pagina	Página	Page
+Listo (HTTP %d, %ld bytes, %d enlaces)	-	Done (HTTP %d, %ld bytes, %d links)
+Navegador	-	Browser
+Calculadora	-	Calculator
+Apariencia	-	Appearance
+Fondo de escritorio	-	Desktop background
+Fecha y hora	-	Date and time
+Idioma y teclado	-	Language and keyboard
+Mandos de juego	-	Game controllers
+Programas	-	Programs
+Pantalla y sonido	-	Display and sound
+Sistema	-	System
+Acento	-	Accent
+Ventana inactiva	-	Inactive window
+Texto de títulos	-	Title text
+Fondo arriba	-	Background top
+Fondo abajo	-	Background bottom
+Panel arriba	-	Panel top
+Panel abajo	-	Panel bottom
+Cerrar	-	Close
+Noche	-	Night
+Papel	-	Paper
+Bosque	-	Forest
+Ámbar	-	Amber
+Contraste	-	Contrast
+Texto	-	Text
+Grande	-	Large
+Títulos	-	Titles
+Abajo	-	Bottom
+Arriba	-	Top
+Menú	-	Menu
+Lista	-	List
+Cuadrícula	-	Grid
+Iconos	-	Icons
+Chicos	-	Small
+Medios	-	Medium
+Grandes	-	Large
+Ver iconos	-	Show icons
+Sí	-	Yes
+Adorno	-	Decoration
+Guardar	-	Save
+Restablecer	-	Reset
+Tema guardado	-	Theme saved
+Rellenar	-	Fill
+Ajustar	-	Fit
+Centrar	-	Center
+Mosaico	-	Tile
+Estirar	-	Stretch
+Modo	-	Mode
+Otra imagen...	-	Other image...
+Sin imagen (degradado del tema)	-	No image (theme gradient)
+Ruta de la imagen (PNG, JPEG, BMP o GIF):	-	Image path (PNG, JPEG, BMP or GIF):
+No se puede abrir la imagen	-	Cannot open the image
+Sin fecha	-	No date
+Numérica	-	Numeric
+Día y mes	-	Month and day
+Con día de la semana	-	With weekday
+Reloj	-	Clock
+24 horas	-	24-hour
+12 horas	-	12-hour
+Con segundos	-	With seconds
+Sin segundos	-	Without seconds
+Fecha en la barra	-	Date in the panel
+Cambiar la hora del equipo	-	Set the computer clock
+Fecha (mm/dd/aaaa)	-	Date (mm/dd/yyyy)
+Fecha (dd/mm/aaaa)	-	Date (dd/mm/yyyy)
+Hora (hh:mm)	-	Time (hh:mm)
+Aplicar	-	Apply
+Fecha u hora no válida	-	Invalid date or time
+Hora cambiada	-	Clock set
+Idioma del sistema	-	System language
+También puedes cambiarlo con la bandera del panel.	-	You can also switch it with the flag on the panel.
+Distribución del teclado	-	Keyboard layout
+Inglés (EE. UU.)	-	English (US)
+Español	-	Spanish
+Bloq Num y Bloq Mayús se activan con sus teclas; las luces del teclado se actualizan.	-	Num Lock and Caps Lock toggle with their keys; the keyboard lights follow.
+Espacio: disparar, saltar	-	Space: shoot, jump
+Intro: aceptar	-	Enter: confirm
+Flecha arriba: girar	-	Up arrow: rotate
+Tecla X	-	X key
+Esc: salir	-	Esc: quit
+P: pausa	-	P: pause
+Re Pág	-	Page Up
+Av Pág	-	Page Down
+Conecta un mando USB y pulsa sus botones: aquí se ve lo que llega.	-	Plug in a USB controller and press its buttons: input shows up here.
+botón	-	button
+Pulsa el botón %s del mando...	-	Press the %s button on the controller...
+Configurar	-	Set up
+Mando configurado	-	Controller set up
+Los programas del sistema se pueden ocultar; las apps web se desinstalan.	-	System programs can be hidden; web apps can be uninstalled.
+oculto	-	hidden
+visible	-	visible
+Mostrar	-	Show
+Ocultar	-	Hide
+Desinstalar %.100s? Irá a la papelera.	¿Desinstalar %.100s? Irá a la papelera.	Uninstall %.100s? It will go to the Trash.
+Programa desinstalado	-	Program uninstalled
+Volumen	-	Volume
+Brillo	-	Brightness
+Resolución: %u x %u	-	Resolution: %u x %u
+Sonido	-	Sound
+Procesador	-	Processor
+Memoria	-	Memory
+libres	-	free
+Arranque	-	Boot
+Discos	-	Disks
+Red	-	Network
+Ethernet: no hay tarjeta compatible.	-	Ethernet: no supported card.
+conectado	-	connected
+sin cable	-	unplugged
+Wi-Fi %04x:%04x detectada: todavía sin driver	-	Wi-Fi %04x:%04x found: no driver yet
+Configuración	-	Settings
+No se pudo abrir	-	Could not open
+Inicio	-	Start
+Calendario	-	Calendar
+Registro del sistema	-	System log
+Reiniciar	-	Restart
+Apagar	-	Shut down
+¿Reiniciar el equipo?	-	Restart the computer?
+¿Apagar el equipo?	-	Shut down the computer?
+Ocultar (desinstalar del menú)	-	Hide (remove from menu)
+Escritorio	-	Desktop
+Ajustes rápidos	-	Quick settings
+Cambiar el fondo	-	Change background
+Papelera	-	Trash
+Archivos	-	Files
+Nuevo	-	New
++ Diapo	-	+ Slide
+Tema	-	Theme
+Presentar	-	Present
+Titulo	Título	Title
+Puntos (uno por linea)	Puntos (uno por línea)	Bullets (one per line)
+Archivo .zdp:	-	.zdp file:
+Guardado%s	-	Saved%s
+Titulo de la presentacion	Título de la presentación	Presentation title
+Primer punto\nSegundo punto	-	First point\nSecond point
+No se puede abrir	-	Cannot open
+Presentaciones	-	Presentations
+Salir	-	Quit
+Hay cambios sin guardar. Salir?	Hay cambios sin guardar. ¿Salir?	There are unsaved changes. Quit?
+Descartar cambios?	¿Descartar cambios?	Discard changes?
+Nueva diapositiva	-	New slide
+Presentacion	Presentación	Presentation
+Windows, macOS, Linux y Ru Flux	-	Windows, macOS, Linux and Ru Flux
+Unidades de hasta 2 GB	-	Drives up to 2 GB
+Archivos grandes (aqui solo lectura)	Archivos grandes (aquí solo lectura)	Large files (read-only here)
+Linux (aqui solo lectura)	Linux (aquí solo lectura)	Linux (read-only here)
+sin formato	-	unformatted
+Unidades	-	Drives
+No hay discos	-	No disks
+Particiones	-	Partitions
+Disco completo (crea una particion nueva)	Disco completo (crea una partición nueva)	Whole disk (creates a new partition)
+Formato	-	Format
+Etiqueta	-	Label
+Formatear	-	Format
+Disco del sistema: protegido	-	System disk: protected
+Se borrara %s (%s). Escribe BORRAR:	Se borrará %s (%s). Escribe BORRAR:	%s (%s) will be erased. Type ERASE:
+BORRAR	-	ERASE
+Cancelado	-	Cancelled
+tamano no valido para este formato	tamaño no válido para este formato	size not valid for this format
+Formato terminado	-	Format finished
+Escribiendo tablas...	-	Writing tables...
+Grupo %u de %u	-	Group %u of %u
+Terminado	-	Finished
+Borrando tabla de particiones...	-	Erasing partition table...
+Preparando archivos...	-	Preparing files...
+Borrando el inicio y el final del disco...	-	Erasing the start and end of the disk...
+Creando el sistema de archivos...	-	Creating the file system...
+Copiando el kernel...	-	Copying the kernel...
+Copiando los programas...	-	Copying the programs...
+Copiando el cargador UEFI...	-	Copying the UEFI loader...
+Escribiendo la tabla FAT...	-	Writing the FAT...
+Comprobando lo escrito...	-	Verifying what was written...
+Instalando el arranque...	-	Installing the boot loader...
+Copiando apps web...	-	Copying web apps...
+Instalado	-	Installed
+Leyendo el sistema nuevo...	-	Reading the new system...
+Escribiendo el kernel...	-	Writing the kernel...
+Escribiendo los programas...	-	Writing the programs...
+Actualizando el arranque...	-	Updating the boot loader...
+Activando...	-	Activating...
+Sistema actualizado	-	System updated
+%s%s - Editor	-	%s%s - Editor
+sin titulo	sin título	untitled
+Como...	-	Save as...
+Linea %d, col %d   %ld bytes   %s	Línea %d, col %d   %ld bytes   %s	Line %d, col %d   %ld bytes   %s
+Ruta del archivo:	-	File path:
+Guardado	-	Saved
+Polen %06d    Mejor %06d    Jardin %d	Polen %06d    Mejor %06d    Jardín %d	Pollen %06d    Best %06d    Garden %d
+El jardin ha caido	El jardín ha caído	The garden has fallen
+Intro para volver a volar	-	Enter to fly again
+P para seguir	-	P to continue
+Enjambre	-	Swarm
+Portada	-	Cover
+Prefacio	-	Preface
+Capitulo 1	Capítulo 1	Chapter 1
+Contraportada	-	Back cover
+Sin titulo	Sin título	Untitled
+Error al guardar: %s	-	Error saving: %s
+No se pudo importar	-	Could not import
+Documento importado	-	Document imported
+Escritor	-	Writer
+sin distracciones	-	distraction-free
+Libro	-	Book
++ Capitulo	+ Capítulo	+ Chapter
+Proyectos	-	Projects
+Exportar	-	Export
+Concentracion (F11)	Concentración (F11)	Focus (F11)
+%d palabras	-	%d words
+%ld caracteres	-	%ld characters
+Sesion: %+d	Sesión: %+d	Session: %+d
+Hoy: +%d	-	Today: +%d
+Hoy: %d	-	Today: %d
+Dia	Día	Day
+Guarda	-	Save
+%s   %d palabras   Esc para salir	-	%s   %d words   Esc to leave
+Concentracion	Concentración	Focus
+Exportado en EXPORTADOS	-	Exported to EXPORTADOS
+Libro nuevo	-	New book
+Listo	-	Done
+Capitulo %d	Capítulo %d	Chapter %d
+Borrar %.60s?	¿Borrar %.60s?	Delete %.60s?
+Borrar capitulo	Borrar capítulo	Delete chapter
+1. Texto (.txt)	-	1. Text (.txt)
+3. Pagina web (.html)	3. Página web (.html)	3. Web page (.html)
+Exportar libro	-	Export book
+Subir	-	Up
+Nueva carpeta	-	New folder
+Nuevo archivo	-	New file
+Renombrar	-	Rename
+Copiar	-	Copy
+Cortar	-	Cut
+Pegar	-	Paste
+Tamaño	-	Size
+elementos	-	items
+seleccionados	-	selected
+, hay elementos cortados	-	, items cut
+, hay elementos copiados	-	, items copied
+de	-	of
+en el portapapeles	-	on the clipboard
+Entra primero en una unidad	-	Open a drive first
+Moviendo	-	Moving
+Copiando	-	Copying
+No se puede copiar una carpeta dentro de sí misma	-	A folder cannot be copied into itself
+copia	-	copy
+¿Reemplazar	-	Replace
+Ya existe	-	Already exists
+elementos pegados	-	items pasted
+Este formato solo se puede leer	-	This format is read-only
+protegida contra escritura. ¿Desbloquear?	-	is write-protected. Unlock?
+Unidad protegida	-	Protected drive
+¿Borrar	-	Delete
+elemento(s) para siempre? No se puede deshacer.	-	item(s) forever? This cannot be undone.
+No se pudo mover a la papelera	-	Could not move to the Trash
+a la papelera	-	moved to the Trash
+Borrando	-	Deleting
+Nombre:	-	Name:
+Nuevo nombre:	-	New name:
+Propiedades	-	Properties
+Mover a la papelera	-	Move to Trash
+Borrar del todo	-	Delete forever
+Seleccionar todo	-	Select all
+Expulsar de forma segura	-	Safely eject
+Expulsar	-	Eject
+Esta unidad contiene el sistema. Si la quitas, se perderán los ajustes hasta reiniciar. ¿Seguir?	-	This drive holds the system. If you remove it, settings are lost until restart. Continue?
+Esta unidad no es extraíble	-	This drive is not removable
+ya se puede retirar con seguridad	-	can now be safely removed
+Parar	-	Stop
+Grabar	-	Record
+Ganancia %d%%	-	Gain %d%%
+Escuchar	-	Play
+Este equipo no tiene entrada de audio	-	This computer has no audio input
+Grabando...	-	Recording...
+Guardado: %lu KB	-	Saved: %lu KB
+Grabadora	-	Recorder
+Borrar esta grabacion?	¿Borrar esta grabación?	Delete this recording?
+Como	-	Save as
+Grafico	Gráfico	Chart
+Abierto%s	-	Opened%s
+%s - Hoja	-	%s - Sheet
+Hoja	-	Sheet
+Selecciona numeros con Mayus+flechas	Selecciona números con Mayús+flechas	Select numbers with Shift+arrows
+Maximo: %.2f	Máximo: %.2f	Maximum: %.2f
+Hoja de calculo	Hoja de cálculo	Spreadsheet
+Archivo .xlsx o .csv:	-	.xlsx or .csv file:
+Guardar como	-	Save as
+Enviar	-	Submit
+Boton	Botón	Button
+Instalar Ru Flux	-	Install Ru Flux
+Elige el disco. TODO su contenido se borrara.	Elige el disco. TODO su contenido se borrará.	Choose the disk. ALL its contents will be erased.
+No hay ningun disco disponible.	No hay ningún disco disponible.	No disk available.
+%s   %lu.%lu GB   %s   (%d particiones)	-	%s   %lu.%lu GB   %s   (%d partitions)
+Se borrara TODO %s (%s). Escribe BORRAR:	Se borrará TODO %s (%s). Escribe BORRAR:	ALL of %s (%s) will be erased. Type ERASE:
+Confirmar instalacion	Confirmar instalación	Confirm installation
+Instalacion cancelada	Instalación cancelada	Installation cancelled
+Error: %s. El disco puede haber quedado incompleto.	-	Error: %s. The disk may be incomplete.
+Listo. Retira la memoria USB y reinicia.	-	Done. Remove the USB stick and restart.
+no existe	-	does not exist
+error de E/S	-	I/O error
+sin memoria	-	out of memory
+ya existe	-	already exists
+no es una carpeta	-	not a folder
+es una carpeta	-	is a folder
+parametro no valido	parámetro no válido	invalid parameter
+disco lleno	-	disk full
+solo lectura	-	read-only
+carpeta no vacia	carpeta no vacía	folder not empty
+no disponible	-	not available
+tiempo agotado	-	timed out
+conexion rechazada	conexión rechazada	connection refused
+Minas: %d   Tiempo: %lu	-	Mines: %d   Time: %lu
+Bien!	¡Bien!	Well done!
+Otra	-	Again
+Nueva	-	New
+Campo minado	-	Minefield
+Lapiz	Lápiz	Pencil
+Linea	Línea	Line
+Rect	-	Rect
+Circulo	Círculo	Circle
+Relleno	-	Fill
+Goma	-	Eraser
+Grosor %d	-	Size %d
+Deshacer	-	Undo
+Limpiar	-	Clear
+Guardar imagen	-	Save image
+Ruta del archivo BMP:	-	BMP file path:
+Pintar	-	Paint
+Restaurar	-	Restore
+Vaciar papelera	-	Empty Trash
+Ubicación original	-	Original location
+Borrado	-	Deleted
+La papelera está vacía.	-	The Trash is empty.
+ (restaurado)	-	 (restored)
+Restaurado	-	Restored
+Se borrará para siempre. ¿Seguir?	-	It will be deleted forever. Continue?
+Se borrará todo para siempre. ¿Seguir?	-	Everything will be deleted forever. Continue?
+Formato no valido	Formato no válido	Invalid format
+%d Hz, %d bits, %s, %ld s	-	%d Hz, %d bits, %s, %ld s
+estereo	estéreo	stereo
+Sin archivo	-	No file
+Tocar	-	Play
+Musica	Música	Music
+Música	-	Music
+Abrir sonido	-	Open sound
+Ruta del WAV:	-	WAV path:
+Snake	-	Snake
+Puntos: %d   Mejor: %d	-	Score: %d   Best: %d
+Fin. Pulsa Intro	-	Game over. Press Enter
+Serpiente	-	Snake
+Memoria: %lu de %lu MB   Procesos: %d   Activo: %lu s   %s	-	Memory: %lu of %lu MB   Processes: %d   Up: %lu s   %s
+Proceso	-	Process
+Hilos	-	Threads
+Terminar proceso	-	End process
+Monitor del sistema	-	System monitor
+Monitor	-	Monitor
+JPEG progresivo: aún no se puede abrir	-	Progressive JPEG: cannot be opened yet
+No se puede abrir esta imagen	-	Cannot open this image
+Galería	-	Gallery
+Girar	-	Rotate
+Presentación	-	Slideshow
+Fondo	-	Background
+Guardar PNG	-	Save PNG
+No hay imágenes en esta carpeta.	-	No images in this folder.
+imágenes	-	images
+Puesta como fondo	-	Set as background
+Guardada como PNG	-	Saved as PNG
+¿Mover esta imagen a la papelera?	-	Move this image to the Trash?
+Movida a la papelera	-	Moved to the Trash
+Imágenes	-	Images
+Rescate	-	Rescue
+Editor	-	Editor
+Acerca de	-	About
+Instalar	-	Install
+Restaurar	-	Restore
+Terminal	-	Terminal
+Copiar la línea	-	Copy the line
+Ya existe	-	Already exists
+Error	-	Error
+Copiar archivos	-	Copy files
+Borrados	-	Deleted
+Recuperacion profunda	Recuperación profunda	Deep recovery
+Imagen de disco	-	Disk image
+Todo	-	All
+Documentos	-	Documents
+Fotos	-	Photos
+Audio y video	Audio y vídeo	Audio and video
+Comprimidos	-	Archives
+Origen (solo lectura)	-	Source (read-only)
+disco	-	disk
+sin montar	-	not mounted
+Destino (otro disco)	-	Destination (another disk)
+%s libres	-	%s free
+Conecta otro disco	-	Connect another disk
+Copiar archivos de un volumen legible	-	Copy files from a readable volume
+Si hay sectores danados los salta y sigue. Anota todo en RESCATE.TXT.	Si hay sectores dañados los salta y sigue. Anota todo en RESCATE.TXT.	Damaged sectors are skipped. Everything is logged in RESCATE.TXT.
+Carpeta	-	Folder
+Archivos borrados (FAT y NTFS)	-	Deleted files (FAT and NTFS)
+Todos	-	All
+Elige una particion y pulsa Buscar.	Elige una partición y pulsa Buscar.	Choose a partition and press Search.
+Recuperacion profunda por firmas	Recuperación profunda por firmas	Deep recovery by file signatures
+Lee todo el disco buscando archivos. Sirve tras formatear o	-	Reads the whole disk looking for files. Works after formatting or
+si el sistema de archivos esta destruido. No recupera nombres.	si el sistema de archivos está destruido. No recupera nombres.	when the file system is destroyed. Names are not recovered.
+Encontrados: %d fotos, %d documentos, %d audio/video, %d zip	Encontrados: %d fotos, %d documentos, %d audio/vídeo, %d zip	Found: %d photos, %d documents, %d audio/video, %d zip
+Imagen completa del disco o particion	Imagen completa del disco o partición	Full image of the disk or partition
+Copia sector a sector en trozos de 2 GB. Los sectores ilegibles se	-	Copies sector by sector in 2 GB pieces. Unreadable sectors are
+rellenan con ceros y se anotan en el archivo .MAP.	-	filled with zeros and listed in the .MAP file.
+Particiones perdidas	-	Lost partitions
+Busca sistemas de archivos aunque la tabla este borrada. Pulsa uno para montarlo.	Busca sistemas de archivos aunque la tabla esté borrada. Pulsa uno para montarlo.	Finds file systems even if the table is erased. Click one to mount it.
+%s  inicio %lu  %s  %s	-	%s  start %lu  %s  %s
+Empezar	-	Start
+Crear imagen	-	Create image
+Recuperar	-	Recover
+Elige un destino en otro disco	-	Choose a destination on another disk
+No se puede escribir en el destino: %s	-	Cannot write to the destination: %s
+Analizando: %lu archivos	-	Scanning: %lu files
+%lu MB de %lu MB	-	%lu MB of %lu MB
+Elige un volumen montado como origen	-	Choose a mounted volume as the source
+%s %lu de %lu archivos, %lu MB, con problemas %lu. Carpeta %s	-	%s %lu of %lu files, %lu MB, with problems %lu. Folder %s
+Destino lleno:	-	Destination full:
+Cancelado:	-	Cancelled:
+Terminado:	-	Finished:
+Elige un disco o particion	Elige un disco o partición	Choose a disk or partition
+Sector %lu de %lu  (%lu MB/s)	-	Sector %lu of %lu  (%lu MB/s)
+Sectores ilegibles: %lu	-	Unreadable sectors: %lu
+%s %d fotos, %d documentos, %d audio/video, %d zip. Ilegibles: %lu. Carpeta %s	%s %d fotos, %d documentos, %d audio/vídeo, %d zip. Ilegibles: %lu. Carpeta %s	%s %d photos, %d documents, %d audio/video, %d zip. Unreadable: %lu. Folder %s
+%lu MB de %lu MB  (%lu MB/s)	-	%lu MB of %lu MB  (%lu MB/s)
+%s %lu MB en %d trozos, ilegibles %lu. Carpeta %s	-	%s %lu MB in %d pieces, unreadable %lu. Folder %s
+Encontrados: %d	-	Found: %d
+Elige una particion	Elige una partición	Choose a partition
+No se puede leer	-	Cannot read
+MFT ilegible	-	Unreadable MFT
+Registro %lu de %lu  (%d borrados)	-	Record %lu of %lu  (%d deleted)
+Solo FAT y NTFS. Prueba Recuperacion profunda.	Solo FAT y NTFS. Prueba Recuperación profunda.	FAT and NTFS only. Try Deep recovery.
+%d archivos borrados encontrados. Verde: intacto probable. Naranja: quiza sobrescrito.	%d archivos borrados encontrados. Verde: intacto probable. Naranja: quizá sobrescrito.	%d deleted files found. Green: probably intact. Orange: maybe overwritten.
+Marca algun archivo, o pulsa Todos	Marca algún archivo, o pulsa Todos	Tick some files, or press All
+(puede estar sobrescrito)	-	(may be overwritten)
+%d de %d	-	%d of %d
+%s %d archivos, %lu MB. Carpeta %s	-	%s %d files, %lu MB. Folder %s
+Interrumpido:	-	Interrupted:
+Elige un disco completo	-	Choose a whole disk
+Buscando... %lu MB	-	Searching... %lu MB
+%d sistemas de archivos encontrados	-	%d file systems found
+Rescate de datos	-	Data rescue
+Los discos de origen solo se leen. Guarda siempre en otro disco.	-	Source disks are only read. Always save to another disk.
+No se pudo montar: %s	-	Could not mount: %s
+Montada en solo lectura%s	-	Mounted read-only%s
+Sistema que se protege	-	System to protect
+Guardar en (memoria USB)	-	Save to (USB stick)
+Conecta una memoria FAT	-	Connect a FAT stick
+Contenido del punto	-	Point contents
+Solo sistema	-	System only
+Puntos de restauracion	Puntos de restauración	Restore points
+Todavia no hay puntos en esta unidad.	Todavía no hay puntos en esta unidad.	No points on this drive yet.
+Crear punto	-	Create point
+Comprobar	-	Verify
+Actualizar a esta version	Actualizar a esta versión	Update to this version
+Elige el sistema y una unidad distinta para guardar	-	Choose the system and a different drive to save to
+Nuevo punto	-	New point
+Nombre (opcional):	-	Name (optional):
+Creando el punto...	-	Creating the point...
+No se completo: %s	No se completó: %s	Not completed: %s
+cancelado	-	cancelled
+Punto creado: %lu archivos, %lu MB	-	Point created: %lu files, %lu MB
+Elige un punto	-	Choose a point
+Comprobando...	-	Verifying...
+El punto no es valido	El punto no es válido	The point is not valid
+Punto danado: %d archivos no coinciden	Punto dañado: %d archivos no coinciden	Damaged point: %d files do not match
+Punto correcto: %lu archivos	-	Point OK: %lu files
+Borrar el punto %.80s?	¿Borrar el punto %.80s?	Delete point %.80s?
+Borrar punto	-	Delete point
+Borrando...	-	Deleting...
+Punto borrado	-	Point deleted
+Se restaurara /%s al punto elegido. Escribe RESTAURAR:	Se restaurará /%s al punto elegido. Escribe RESTAURAR:	/%s will be restored to the chosen point. Type RESTORE:
+RESTAURAR	-	RESTORE
+1/3 Comprobando el punto...	-	1/3 Verifying the point...
+Punto danado: no se ha tocado nada	Punto dañado: no se ha tocado nada	Damaged point: nothing was changed
+2/3 Restaurando archivos...	-	2/3 Restoring files...
+3/3 Restaurando el arranque...	-	3/3 Restoring the boot loader...
+Interrumpido: conviene repetir la restauracion	Interrumpido: conviene repetir la restauración	Interrupted: you should repeat the restore
+Con errores: %d archivos, arranque %s	-	With errors: %d files, boot %s
+bien	-	OK
+Restaurado: %d cambios%s. Reinicia el equipo.	-	Restored: %d changes%s. Restart the computer.
+ y sistema	-	 and system
+Instalar esta version en /%s sin tocar tus datos? Escribe ACTUALIZAR:	¿Instalar esta versión en /%s sin tocar tus datos? Escribe ACTUALIZAR:	Install this version on /%s without touching your data? Type UPDATE:
+Actualizar	-	Update
+ACTUALIZAR	-	UPDATE
+Actualizando...	-	Updating...
+Sistema actualizado%s. Reinicia.	-	System updated%s. Restart.
+Guarda los puntos en una memoria USB, fuera del disco del sistema.	-	Keep the points on a USB stick, away from the system disk.
+Escribe ayuda para ver las ordenes.	Escribe ayuda para ver las órdenes.	Type help to see the commands.
+Ru Flux - terminal. Escribe ayuda para ver las ordenes.\n	Ru Flux - terminal. Escribe ayuda para ver las órdenes.\n	Ru Flux - terminal. Type help to see the commands.\n
+%s: orden desconocida (prueba con ayuda)\n	-	%s: unknown command (try help)\n
+no hay tarjeta de red compatible\n	-	no supported network card\n
+HTTPS no esta soportado\n	HTTPS no está soportado\n	HTTPS is not supported\n
+escuchando en el puerto %s (20 s)\n	-	listening on port %s (20 s)\n
+cliente atendido (%ld bytes)\n	-	client served (%ld bytes)\n
+sonido: %s\n	-	sound: %s\n
+%s admite escritura\n	-	%s is now writable\n
+respuesta %d: %d ms\n	-	reply %d: %d ms\n
+respuesta %d: %s\n	-	reply %d: %s\n
+ (extraible)	 (extraíble)	 (removable)
+volumen	-	volume
+tipo	-	type
+etiqueta	-	label
+libre	-	free
+nombre	-	name
+hilos	-	threads
+memoria	-	memory
+si	sí	yes
+no	-	no
+abiertos\n	-	open\n
+CPU: %s\nMemoria: %lu MB libres de %lu MB\nPantalla: %ux%u\nArranque: %s\nFuncionando: %lu s\n	-	CPU: %s\nMemory: %lu MB free of %lu MB\nScreen: %ux%u\nBoot: %s\nUptime: %lu s\n
+%s (%s) %02x:%02x:%02x:%02x:%02x:%02x enlace=%s\nIP %s  mascara %s\npuerta %s  dns %s\nrecibidos %lu paq.  enviados %lu paq.\n	%s (%s) %02x:%02x:%02x:%02x:%02x:%02x enlace=%s\nIP %s  máscara %s\npuerta %s  dns %s\nrecibidos %lu paq.  enviados %lu paq.\n	%s (%s) %02x:%02x:%02x:%02x:%02x:%02x link=%s\nIP %s  mask %s\ngateway %s  dns %s\nreceived %lu pkts  sent %lu pkts\n
+brillo %d%% (%s)\n	-	brightness %d%% (%s)\n
+%-30s  <carpeta>\n	-	%-30s  <folder>\n
+Archivos: ls cd pwd cat cp mv rm mkdir touch df discos\nSistema:  ps kill mem info lspci dmesg fecha teclado es|us abrir APP\n          serie [PUERTO [BAUDIOS]] (lo que llega por un puerto serie USB)\nRed:      red ping HOST dns HOST wget URL [ARCHIVO] servidor PUERTO\nDiscos:   desbloquear VOLUMEN (permite escribir en un volumen protegido)\nOtros:    echo TXT [> ARCHIVO] tono [HZ] limpiar sonido salir apagar reiniciar\nPruebas:  prueba-fs CARPETA  prueba-lee ARCHIVO\n	-	Files:   ls cd pwd cat cp mv rm mkdir touch df disks\nSystem:  ps kill mem info lspci dmesg date keyboard es|us open APP\n         serial [PORT [BAUD]] (what arrives on a USB serial port)\nNetwork: net ping HOST dns HOST wget URL [FILE] server PORT\nDisks:   unlock VOLUME (allows writing to a protected volume)\nOther:   echo TXT [> FILE] tone [HZ] clear sound exit poweroff reboot\nTests:   prueba-fs FOLDER  prueba-lee FILE\n
+ Carpeta 	-	 Folder 
+Nch	-	Dark
+Archivos borrados (FAT, NTFS, exFAT y ext)	-	Deleted files (FAT, NTFS, exFAT and ext)
+Solo FAT, NTFS, exFAT y ext. Prueba Recuperacion profunda.	Solo FAT, NTFS, exFAT y ext. Prueba Recuperación profunda.	FAT, NTFS, exFAT and ext only. Try Deep recovery.
+ext3/ext4 borran la lista de bloques al eliminar: prueba Recuperacion profunda.	ext3/ext4 borran la lista de bloques al eliminar: prueba Recuperación profunda.	ext3/ext4 erase the block list on delete: try Deep recovery.
+(predeterminada)	-	(default)
+predeterminada	-	default
+Abre un archivo PDF con el botón Abrir.	-	Open a PDF file with the Open button.
+Ajustes de la impresora	-	Printer settings
+Añade una con los botones de arriba.	-	Add one with the buttons above.
+Buscando	-	Searching
+Búsqueda cancelada	-	Search cancelled
+Conexión	-	Connection
+Elige primero una impresora.	-	Choose a printer first.
+Enviando a la impresora...	-	Sending to the printer...
+Esta impresora usa un lenguaje propio sin documentar	-	This printer uses an undocumented proprietary language
+Esta página no tiene contenido legible.	-	This page has no readable content.
+Impresora añadida	-	Printer added
+Impresora	-	Printer
+Impresoras	-	Printers
+Impresoras instaladas	-	Installed printers
+Lenguaje	-	Language
+Modelo	-	Model
+No es un archivo PDF	-	Not a PDF file
+No hay conexión de red.	-	No network connection.
+No hay ninguna impresora USB conectada.	-	No USB printer connected.
+No se encuentra	-	Not found
+No se pudo imprimir	-	Could not print
+No se puede usar desde Ru Flux.	-	It cannot be used from Ru Flux.
+Preguntando a	-	Asking
+Página de prueba enviada	-	Test page sent
+Página de prueba	-	Test page
+Página	-	Page
+Resolución	-	Resolution
+Si ves los textos nítidos y las barras de color, la impresora está bien configurada.	-	If the text is sharp and the color bars look right, the printer is set up correctly.
+Texto (agujas/tickets)	-	Text (dot-matrix/receipt)
+Texto guardado en	-	Text saved to
+Todavía no hay ninguna.	-	None yet.
+encontradas	-	found
+impresoras USB conectadas	-	USB printers connected
+impresoras encontradas en la red	-	printers found on the network
+instaladas	-	installed
+la impresora rechazó el trabajo	-	the printer rejected the job
+no responde ni por IPP (631) ni por el puerto 9100.	-	does not answer on IPP (631) or port 9100.
+objetos	-	objects
+páginas	-	pages
+Copias	-	Copies
+Creando el PDF...	-	Creating the PDF...
+Desde la página	-	From page
+Hasta la página	-	To page
+última	-	last
+Guardar como PDF	-	Save as PDF
+Imprimir	-	Print
+Orientación	-	Orientation
+Vertical	-	Portrait
+Horizontal	-	Landscape
+Escala de grises	-	Grayscale
+Carta (EE. UU.)	-	Letter (US)
+ - no compatible	-	 - not supported
+Impresora no compatible	-	Unsupported printer
+Añadir USB	-	Add USB
+Añadir de red	-	Add network
+Buscar en la red	-	Scan network
+Predeterminada	-	Set default
+Quitar	-	Remove
+¿Quitar esta impresora?	-	Remove this printer?
+Dirección IP o nombre de la impresora:	-	Printer IP address or name:
+PCL 5 (láser HP, Brother, Kyocera...)	-	PCL 5 (HP, Brother, Kyocera lasers...)
+Funcionan con Ru Flux:	-	Work with Ru Flux:
+- De red o Wi-Fi con AirPrint / IPP Everywhere: casi todas	-	- Network or Wi-Fi with AirPrint / IPP Everywhere: almost all
+  desde 2013 (HP, Brother, Canon, Epson, Kyocera, Ricoh...).	-	  since 2013 (HP, Brother, Canon, Epson, Kyocera, Ricoh...).
+- Laser con PCL 5/6 o PostScript, por USB o por red (9100):	- Láser con PCL 5/6 o PostScript, por USB o por red (9100):	- Lasers with PCL 5/6 or PostScript, by USB or network (9100):
+  HP LaserJet, Brother (PCL o BR-Script), Kyocera, Lexmark,	-	  HP LaserJet, Brother (PCL or BR-Script), Kyocera, Lexmark,
+- Impresoras de agujas o de tickets en modo texto.	-	- Dot-matrix and receipt printers in text mode.
+No funcionan (lenguaje propio sin documentar, 'GDI'):	-	Do not work (undocumented proprietary language, 'GDI'):
+- Samsung SPL/QPDL (ML-1640, ML-2160...), HP LaserJet	-	- Samsung SPL/QPDL (ML-1640, ML-2160...), HP LaserJet
+El veloz murciélago hindú comía feliz cardillo y kiwi. 0123456789 €	-	The quick brown fox jumps over the lazy dog. 0123456789 €
+%s: %s   %s: %s   %s: %d ppp	-	%s: %s   %s: %s   %s: %d dpi
+Nuevo documento de texto	-	New text document
+Abrir la carpeta Escritorio	-	Open the Desktop folder
+6. Imprimir o guardar como PDF	-	6. Print or save as PDF
+Guardar texto	-	Save text
+Ruta del archivo PDF:	-	PDF file path:
+Lector PDF	-	PDF Reader
+Oficina	-	Office
+Multimedia	-	Media
+Juegos	-	Games
+Rescate	-	Rescue
+Escritorio	-	Desktop
+  (hardware)	-	  (hardware)
+  (software)	-	  (software)
+Ru Flux instalado	-	Ru Flux installed
+Actualizar (conserva tus datos)	-	Update (keeps your data)
+¿Actualizar Ru Flux en	-	Update Ru Flux on
+Tus documentos y ajustes se conservan.	-	Your documents and settings are kept.
+Sistema actualizado. Retira la memoria USB y reinicia.	-	System updated. Remove the USB stick and restart.
+Este disco ya tiene Ru Flux: puedes actualizarlo sin borrar nada.	Este disco ya tiene Ru Flux o ZunzúnOS: puedes actualizarlo sin borrar nada.	This disk already has Ru Flux or ZunzúnOS: you can update it without erasing anything.
+Ya tiene Ru Flux: Actualizar conserva tus datos; Instalar lo borra todo.	Ya tiene Ru Flux o ZunzúnOS: Actualizar conserva tus datos; Instalar lo borra todo.	Ru Flux or ZunzúnOS is already here: Update keeps your data; Install erases everything.
+Compatibles	-	Compatible
+Impresoras compatibles	-	Compatible printers
+Todas	-	All
+USB y red	-	USB and network
+Red / Wi-Fi	-	Network / Wi-Fi
+GDI (propio)	-	GDI (proprietary)
+SPL (propio)	-	SPL (proprietary)
+CAPT (propio)	-	CAPT (proprietary)
+ZjStream (propio)	-	ZjStream (proprietary)
+ESC/P-R (propio)	-	ESC/P-R (proprietary)
+Verde: debería funcionar. Rojo: no funciona (lenguaje propio sin documentar).	-	Green: should work. Red: does not work (undocumented proprietary language).
+Regla general: funciona cualquier impresora con AirPrint, IPP Everywhere, PCL 5 o PostScript.	-	Rule of thumb: any printer with AirPrint, IPP Everywhere, PCL 5 or PostScript works.
+Las que solo dicen 'GDI', 'host-based' o 'solo Windows' no funcionan.	-	Printers labeled only 'GDI', 'host-based' or 'Windows only' do not work.
+Funcionan con Ru Flux (pulsa Compatibles para ver marcas y modelos):	-	Work with Ru Flux (press Compatible to see brands and models):
+Inyección de tinta solo por USB	-	Inkjets by USB only
+LX-350 / FX-890 / LQ-590 (agujas)	-	LX-350 / FX-890 / LQ-590 (dot-matrix)
+TM-T20 / TM-T88 (tickets)	-	TM-T20 / TM-T88 (receipts)
+Imagen	-	Image
+Cargando	-	Loading
+Conexión no segura	-	Connection not secure
+El certificado no lo ha firmado ninguna autoridad de confianza (puede ser autofirmado o falso).	-	The certificate is not signed by any trusted authority (it may be self-signed or fake).
+El certificado pertenece a otro sitio web: alguien podría estar suplantándolo.	-	The certificate belongs to another website: someone may be impersonating it.
+El certificado ha caducado o todavía no es válido. Comprueba también la fecha del equipo.	-	The certificate has expired or is not valid yet. Also check the computer's date.
+Si sigues, lo que envíes o recibas podría verse o cambiarse por el camino.	-	If you continue, what you send or receive could be seen or changed on the way.
+Volver (recomendado)	-	Go back (recommended)
+Continuar de todos modos	-	Continue anyway
+No se puede abrir la página	-	Cannot open the page
+Dirección no válida	-	Invalid address
+No se pudo guardar el archivo	-	Could not save the file
+Archivo descargado	-	File downloaded
+  - esta página usa JavaScript: ábrela en el Navegador JS	-	  - this page uses JavaScript: open it in the JS Browser
+Página añadida a marcadores	-	Page added to bookmarks
+Aún no hay marcadores: pulsa la estrella para guardar la página.	-	No bookmarks yet: press the star to save the page.
+Marcadores	-	Bookmarks
+Ese enlace necesita un programa que no está disponible.	-	That link needs a program that is not available.
+certificado no fiable	-	untrusted certificate
+el certificado es de otro sitio	-	the certificate belongs to another site
+certificado caducado	-	expired certificate
+fallo en la conexion segura	fallo en la conexión segura	secure connection failed
+Admite http:// y https://.	-	Supports http:// and https://.
+¿Quién va a usar el equipo?	-	Who is going to use the computer?
+Pantalla bloqueada	-	Screen locked
+Pantalla bloqueada: introduce tu PIN	-	Screen locked: enter your PIN
+Introduce tu PIN	-	Enter your PIN
+Crea un PIN de 4 cifras para el administrador	-	Create a 4-digit PIN for the administrator
+Repite el PIN	-	Repeat the PIN
+PIN actual	-	Current PIN
+PIN nuevo	-	New PIN
+PIN incorrecto	-	Wrong PIN
+Los PIN no coinciden	-	The PINs do not match
+Demasiados intentos	-	Too many attempts
+Demasiados intentos. Espera %d s	-	Too many attempts. Wait %d s
+No se pudo guardar el PIN	-	Could not save the PIN
+Ahora no	-	Not now
+Volver	-	Back
+Continuar	-	Continue
+Administrador	-	Administrator
+Invitado	-	Guest
+Se borra al salir	-	Erased on sign-out
+Con PIN	-	With PIN
+Sin PIN	-	No PIN
+Esperando la memoria del sistema...	Esperando la memoria del sistema...	Waiting for the system drive...
+Bloquear	-	Lock
+Cambiar PIN	-	Change PIN
+Cerrar sesión	-	Sign out
+acceso denegado	-	access denied
+Energía y bloqueo	-	Power and lock
+Salvapantallas	-	Screensaver
+Apagar la pantalla	-	Turn off the screen
+Apagar el equipo	-	Shut down the computer
+tras %d %s	-	after %d %s
+nunca	-	never
+Pedir el PIN al volver del salvapantallas	-	Ask for the PIN when leaving the screensaver
+Probar el salvapantallas	-	Try the screensaver
+- Samsung SPL2 por USB (ML-1640, ML-2240): en pruebas.	-	- Samsung SPL2 over USB (ML-1640, ML-2240): experimental.
+- HP LaserJet 1018/1020/P1102, Canon CAPT (LBP),	-	- HP LaserJet 1018/1020/P1102, Canon CAPT (LBP),
+  Brother HL-1110, Samsung ML-2160 y Xpress.	-	  Brother HL-1110, Samsung ML-2160 and Xpress.
+SPL2 / QPDL (en pruebas)	-	SPL2 / QPDL (experimental)
+No hay citas este mes.	-	No appointments this month.
+Lunes	-	Monday
+Martes	-	Tuesday
+Miércoles	-	Wednesday
+Jueves	-	Thursday
+Viernes	-	Friday
+Sábado	-	Saturday
+Domingo	-	Sunday
+Todavía no hay operaciones.	-	No calculations yet.
+Activo	-	Uptime
+No se pudo leer la imagen	-	Could not read the image
+No se pudo leer el archivo	-	Could not read the file
+Este tipo de archivo no se puede imprimir	-	This type of file cannot be printed
+No hay tarjeta de red compatible	-	No supported network card
+Sin cable	-	Cable unplugged
+Esperando una dirección (DHCP)	-	Waiting for an address (DHCP)
+Conectada	-	Connected
+Dirección IP	-	IP address
+Máscara	-	Netmask
+Puerta de enlace	-	Gateway
+Paquetes rx/tx	-	Packets rx/tx
+Preparando	-	Preparing
+Enviando	-	Sending
+Enviado	-	Sent
+USB, conectada	-	USB, connected
+USB, no conectada	-	USB, not connected
+En red	-	Network
+Trabajos de impresión	-	Print jobs
+No hay trabajos recientes.	-	No recent jobs.
+Abrir Impresoras	-	Open Printers
+Borrar lista	-	Clear list
+Agenda - %s %d	-	Calendar - %s %d
+Correo	-	Mail
+Cuenta de correo	-	Mail account
+Tu nombre	-	Your name
+Contraseña de aplicación	-	App password
+Servidor IMAP	-	IMAP server
+Servidor SMTP	-	SMTP server
+Puerto SMTP	-	SMTP port
+Gmail: activa la verificación en dos pasos y crea una contraseña de aplicación en myaccount.google.com/apppasswords	-	Gmail: turn on 2-Step Verification and create an app password at myaccount.google.com/apppasswords
+iCloud: crea una contraseña específica para apps en account.apple.com (Inicio de sesión y seguridad)	-	iCloud: create an app-specific password at account.apple.com (Sign-In and Security)
+Yahoo: crea una contraseña de aplicación en login.yahoo.com/account/security	-	Yahoo: create an app password at login.yahoo.com/account/security
+Otro proveedor: escribe sus servidores IMAP (puerto 993) y SMTP (465 con TLS o 587 con STARTTLS)	-	Other provider: enter its IMAP server (port 993) and SMTP server (465 with TLS or 587 with STARTTLS)
+La contraseña se guarda en esta memoria (ZUNZUN/CORREO.TXT); el invitado no puede verla.	-	The password is stored on this drive (ZUNZUN/CORREO.TXT); the guest cannot see it.
+Guardar y entrar	-	Save and sign in
+Escribe el correo y la contraseña de aplicación	-	Enter the email address and the app password
+Faltan los servidores	-	The servers are missing
+No se pudo guardar la cuenta	-	Could not save the account
+Recibir	-	Get mail
+Escribir	-	Write
+Responder	-	Reply
+Reenviar	-	Forward
+Cuenta	-	Account
+De	-	From
+Para	-	To
+Asunto	-	Subject
+Fecha	-	Date
+Adjuntos	-	Attachments
+(sin asunto)	-	(no subject)
+(sin nombre)	-	(no name)
+No hay mensajes. Pulsa Recibir.	-	No messages. Click Get mail.
+Pulsa Cuenta para configurar tu correo.	-	Click Account to set up your mail.
+El %s, %s escribió:	-	On %s, %s wrote:
+¿Borrar este mensaje del servidor?	-	Delete this message from the server?
+Mensaje borrado	-	Message deleted
+Abre un mensaje para imprimirlo	-	Open a message to print it
+Conectando con	-	Connecting to
+El certificado del servidor no es de confianza	-	The server certificate is not trusted
+No se encuentra el servidor	-	Server not found
+No se pudo conectar con	-	Could not connect to
+El servidor cerró la conexión	-	The server closed the connection
+El servidor no aceptó el usuario o la contraseña de aplicación	-	The server did not accept the user name or app password
+%ld mensajes en la bandeja de entrada, %d sin leer	-	%ld messages in the inbox, %d unread
+Descargando el mensaje...	Descargando el mensaje...	Downloading the message...
+Enviando por	-	Sending through
+Falta el destinatario	-	The recipient is missing
+No se pudo enviar	-	Could not send
+Mensaje enviado	-	Message sent
+Mensaje nuevo	-	New message
+Captura guardada en Capturas	-	Screenshot saved in Capturas
+No se pudo guardar la captura	-	Could not save the screenshot
+Capturar pantalla	-	Take a screenshot
+Archivo demasiado grande para el Editor	-	File too large for the Editor
+No es un archivo de texto (es un programa o datos)	-	Not a text file (it is a program or data)
+Lugares	-	Places
+Descargas	-	Downloads
+Capturas	-	Screenshots
+Crear acceso directo en...	Crear acceso directo en...	Create shortcut in...
+Otra carpeta...	Otra carpeta...	Another folder...
+Crear acceso directo	-	Create shortcut
+Carpeta donde crearlo:	-	Folder to create it in:
+No se pudo crear el acceso directo	-	Could not create the shortcut
+Acceso directo creado	-	Shortcut created
+Copiar la selección	-	Copy selection
+Guardar la selección como PNG	-	Save selection as PNG
+Imprimir la selección	-	Print selection
+Quitar la selección	-	Clear selection
+Selección copiada	-	Selection copied
+Recorte guardado	-	Crop saved
+Copiar la imagen	-	Copy image
+Poner como fondo	-	Set as wallpaper
+Imagen copiada	-	Image copied
+Pegar imagen	-	Paste image
+Copiar el dibujo	-	Copy drawing
+El portapapeles no tiene ninguna imagen.	-	The clipboard has no image.
+Texto copiado	-	Text copied
+caracteres	-	characters
+Imagen guardada en	-	Image saved in
+Abrir el enlace	-	Open link
+Copiar el enlace	-	Copy link
+Guardar la imagen	-	Save image
+Enlace copiado	-	Link copied
+Copiar el mensaje	-	Copy message
+Mensaje copiado	-	Message copied
+Grabar pantalla	-	Screen recorder
+Vídeos	-	Videos
+Imágenes por segundo	-	Frames per second
+Micrófono	-	Microphone
+Detener	-	Stop
+Ver el vídeo	-	Watch the video
+Al grabar, esta ventana se minimiza. Para parar, ábrela en la barra.	-	While recording this window is minimized. To stop, open it from the taskbar.
+Graba todo lo que se ve en la pantalla en un vídeo.	-	Records everything on the screen into a video.
+No se pudo crear el vídeo	-	Could not create the video
+Guardado en	-	Saved as
+Error al escribir el vídeo (¿memoria llena?)	-	Error writing the video (drive full?)
+Grabando	-	Recording
+Se alcanzó 1 GB: grabación detenida	-	Reached 1 GB: recording stopped
+Reproduce vídeos AVI (MJPEG), como las grabaciones de pantalla.	-	Plays AVI (MJPEG) videos, such as screen recordings.
+No hay vídeos en Documentos/Videos. Pulsa Abrir para elegir otro.	-	No videos in Documents/Videos. Click Open to choose another.
+No se puede reproducir	-	Cannot play
+no es un AVI con vídeo MJPEG	-	it is not an AVI with MJPEG video
+Abrir vídeo	-	Open video
+Ruta del archivo AVI:	-	AVI file path:
+No	-	No
+Software libre	-	Free software
+Licencia 0BSD	-	0BSD license
+Úsalo, cámbialo y compártelo sin pedir permiso.	-	Use it, change it and share it without asking permission.
+No hay nada copiado	-	Nothing has been copied
+Flechas o Tab para elegir, Intro para entrar	-	Arrows or Tab to choose, Enter to sign in
+Eliminar un marcador...	Eliminar un marcador...	Delete a bookmark...
+¿Eliminar el marcador	-	Delete the bookmark
+Marcador eliminado	-	Bookmark deleted
+¿Borrar las %d cookies guardadas? Tendrás que volver a iniciar sesión en las webs.	-	Delete the %d saved cookies? You will have to sign in to websites again.
+%d cookies borradas	-	%d cookies deleted
+Borrar cookies	-	Delete cookies
+Sitios	-	Sites
+Desinstalar programas	-	Uninstall programs
+Las apps web instaladas se desinstalan (van a la papelera). Los programas del sistema solo se ocultan del menú.	-	Installed web apps are uninstalled (moved to the trash). System programs can only be hidden from the menu.
+Desinstalar programas...	Desinstalar programas...	Uninstall programs...
+Matemáticas	-	Math
+Estadística	-	Statistics
+Condiciones	-	Conditions
+Buscar en tablas	-	Lookup
+Fechas	-	Dates
+Finanzas	-	Finance
+IA	-	AI
+Gratis	-	Free
+precio variable	-	variable price
+El servidor tardó demasiado en responder	-	The server took too long to respond
+No hay conexión con el servidor de la API: revisa la red	-	Cannot reach the API server: check the network
+Esa es una clave de gestión: crea una clave normal en openrouter.ai/keys	-	That is a management key: create a regular key at openrouter.ai/keys
+OpenRouter no acepta esta API key para chatear. En Ajustes pulsa Probar de nuevo para ver la causa.	-	OpenRouter does not accept this API key for chat. In Settings, press Test again to see why.
+La cuenta no tiene saldo para este modelo. Elige un modelo gratuito o añade crédito en OpenRouter.	-	The account has no credit for this model. Pick a free model or add credit on OpenRouter.
+Demasiadas peticiones o el modelo gratuito está saturado. Espera un momento o cambia de modelo.	-	Too many requests or the free model is busy. Wait a moment or switch models.
+Este modelo no está disponible ahora. Elige otro en Modelo.	-	This model is not available right now. Pick another one in Model.
+El modelo no acepta esta petición (modelo o tamaño del contexto).	-	The model does not accept this request (model or context size).
+El servidor de la API tiene un problema. Prueba de nuevo en un momento.	-	The API server has a problem. Try again in a moment.
+No se pudo obtener respuesta.	-	Could not get a response.
+Descargando la lista de modelos...	-	Downloading the model list...
+No se pudo descargar la lista de modelos	-	Could not download the model list
+El servidor no devolvió modelos; se muestra la lista básica	-	The server returned no models; showing the basic list
+%d modelos, %d gratuitos	-	%d models, %d free
+Comprobando la clave...	-	Checking the key...
+Las claves de OpenRouter empiezan por sk-or-v1-.	-	OpenRouter keys start with sk-or-v1-.
+Clave %s. Gastado: $%.4f de $%.2f.	-	Key %s. Spent: $%.4f of $%.2f.
+Clave %s. Gastado: $%.4f (sin límite).	-	Key %s. Spent: $%.4f (no limit).
+La clave funciona (comprobada con una petición real).	-	The key works (checked with a real request).
+Clave válida	-	Valid key
+Clave no válida	-	Invalid key
+Clave sin verificar: no se pudo contactar con el servidor	-	Key not verified: could not reach the server
+Esc para detener	-	Esc to stop
+El modelo no devolvió texto. Prueba de nuevo o elige otro modelo.	-	The model returned no text. Try again or pick another model.
+Detenido	-	Stopped
+Respuesta de	-	Answer from
+ (detenida)	-	 (stopped)
+no se pudo guardar el chat	-	could not save the chat
+Tú	-	You
+Razonamiento	-	Reasoning
+palabras	-	words
+  ·  detenida	-	  ·  stopped
+¿Cómo recupero archivos borrados de una memoria USB?	-	How do I recover deleted files from a USB stick?
+Escribe un poema corto sobre el colibrí	-	Write a short poem about the hummingbird
+Dame ideas para organizar mi semana	-	Give me ideas to plan my week
+Explícame qué es un sistema operativo	-	Explain what an operating system is
+Sin clave	-	No key
+Sin verificar	-	Not verified
+Clave guardada	-	Key saved
+Nuevo chat	-	New chat
+Chats	-	Chats
+Ajustes	-	Settings
+Conversaciones	-	Conversations
+Aún no hay chats guardados.	-	No saved chats yet.
+Chat nuevo	-	New chat
+código	-	code
+Reintentar	-	Retry
+Razonando	-	Reasoning
+Pensando	-	Thinking
+Chat con IA para Ru Flux	-	AI chat for Ru Flux
+Añade tu API key gratuita de OpenRouter para empezar.	-	Add your free OpenRouter API key to get started.
+Añadir API key	-	Add API key
+Escribe un mensaje...	-	Type a message...
+Intro envía  ·  Mayús+Intro, nueva línea	-	Enter sends  ·  Shift+Enter, new line
+API key de OpenRouter	-	OpenRouter API key
+API key (opcional en servidores locales)	-	API key (optional on local servers)
+Guardar y comprobar	-	Save and check
+Probar de nuevo	-	Test again
+Borrar clave	-	Remove key
+Crea una clave gratuita en openrouter.ai/keys (empieza por sk-or-v1-). Se guarda solo en esta memoria (ZUNZUN/LUMEN.TXT) y solo se envía al servidor de la API.	-	Create a free key at openrouter.ai/keys (it starts with sk-or-v1-). It is stored only on this drive (ZUNZUN/LUMEN.TXT) and is sent only to the API server.
+Instrucciones de sistema para todos los chats	-	System instructions for all chats
+Instrucciones solo para este chat (tienen prioridad)	-	Instructions for this chat only (take priority)
+Temperatura	-	Temperature
+Máximo de tokens	-	Max tokens
+Respuesta en vivo	-	Live answer
+auto	-	auto
+Servidor de la API (compatible con OpenAI; también en la red local)	-	API server (OpenAI compatible; also on the local network)
+Datos	-	Data
+Borrar todos los chats	-	Delete all chats
+%d chats en %s/LUMEN	-	%d chats in %s/LUMEN
+Elegir modelo	-	Choose a model
+Actualizar lista	-	Refresh list
+Lista actualizada:	-	List updated:
+los modelos gratuitos tienen límites de uso y cambian a menudo	-	free models have usage limits and change often
+Lista básica sin conexión: pulsa Actualizar lista para ver todos los modelos	-	Basic offline list: click Refresh list to see all models
+Ningún modelo coincide con la búsqueda.	-	No model matches the search.
+contexto	-	context
+%d mensajes	-	%d messages
+Espera a que termine (Esc para detener)	-	Wait for it to finish (Esc to stop)
+Chat	-	Chat
+Instrucciones de sistema	-	System instructions
+Exportado desde LUMEN en Ru Flux	-	Exported from LUMEN on Ru Flux
+No hay nada que exportar	-	Nothing to export
+Guardar el chat como Markdown en:	-	Save the chat as Markdown to:
+No se pudo guardar	-	Could not save
+No hay nada que imprimir	-	Nothing to print
+No se pudieron guardar los ajustes	-	Could not save the settings
+Primero añade tu API key de OpenRouter (gratis en openrouter.ai/keys)	-	First add your OpenRouter API key (free at openrouter.ai/keys)
+¿Borrar todas las conversaciones guardadas?	-	Delete all saved conversations?
+Conversaciones borradas	-	Conversations deleted
+Guardar como Markdown	-	Save as Markdown
+Copiar todo el chat	-	Copy the whole chat
+Chat copiado al portapapeles	-	Chat copied to the clipboard
+Deteniendo...	-	Stopping...
+Clave borrada	-	Key removed
+Copiar el código	-	Copy the code
+Editar y reenviar	-	Edit and resend
+Regenerar	-	Regenerate
+Código copiado	-	Code copied
+Nuevo nombre del chat:	-	New chat name:
+¿Borrar "%.60s"?	-	Delete "%.60s"?
+Bienvenido a LUMEN. Añade tu API key de OpenRouter en Ajustes.	-	Welcome to LUMEN. Add your OpenRouter API key in Settings.
+La clave %s es de gestión: sirve para administrar claves, no para chatear. Crea una clave normal en openrouter.ai/keys.	-	Key %s is a management key: it manages keys but cannot chat. Create a regular key at openrouter.ai/keys.
+OpenRouter reconoce la clave %s pero no deja chatear con ella (HTTP %d: %s). Mira en openrouter.ai/keys que esté activa y sin caducar, o crea otra.	-	OpenRouter knows key %s but will not chat with it (HTTP %d: %s). Check at openrouter.ai/keys that it is enabled and not expired, or create another.
+%d de %d (rueda para ver más)	-	%d of %d (scroll for more)
+%ld letras, %d fragmentos	-	%ld characters, %d excerpts
+Adjunto: %s (%d fragmentos)	-	Attached: %s (%d excerpts)
+Aquí no hay carpetas ni documentos que se puedan usar.	-	There are no folders or usable documents here.
+Archivo quitado del chat	-	File removed from the chat
+Archivos del chat	-	Chat files
+Añadir archivo	-	Add file
+Añadir un archivo	-	Add a file
+Como mucho %d archivos por chat	-	At most %d files per chat
+El archivo está vacío	-	The file is empty
+Ese archivo ya está adjunto	-	That file is already attached
+Este chat no tiene archivos todavía.	-	This chat has no files yet.
+Fragmentos de archivos que he adjuntado. Úsalos para responder y cita el archivo entre corchetes; si la respuesta no está en ellos, dilo.	-	Excerpts from files I attached. Use them to answer and cite the file in square brackets; if the answer is not in them, say so.
+LUMEN busca en estos archivos los fragmentos que tienen que ver con cada pregunta y se los manda al modelo junto con ella. Sirven TXT, MD, CSV, HTML, RTF, DOCX, ODT, XLSX y PDF con texto.	-	LUMEN searches these files for the excerpts related to each question and sends them to the model along with it. Works with TXT, MD, CSV, HTML, RTF, DOCX, ODT, XLSX and PDF with text.
+Leyendo	-	Reading
+No existe	-	Does not exist
+No se pudo usar el archivo	-	Could not use the file
+Preguntando a %s con %d fragmentos de %d archivos...  (Esc para detener)	-	Asking %s with %d excerpts from %d files...  (Esc to stop)
+carpeta	-	folder
+Escribir ruta...	-	Type a path...
+Ruta del archivo o de la carpeta:	-	File or folder path:
+el PDF tarda demasiado	-	the PDF is taking too long
+fragmento	-	excerpt
+no es un documento de texto	-	not a text document
+no se pudo abrir el Lector PDF	-	could not open the PDF Reader
+no se pudo leer	-	could not be read
+no tiene texto legible	-	has no readable text
+Atajos de teclado	-	Keyboard shortcuts
+Win: menú Inicio   Win+E: Archivos   Win+D: escritorio   Win+L: bloquear	-	Win: Start menu   Win+E: Files   Win+D: desktop   Win+L: lock
+Alt+Tab: cambiar de ventana   Alt+F4 o Ctrl+W: cerrar   Ctrl+Mayús+Esc: Monitor	-	Alt+Tab: switch window   Alt+F4 or Ctrl+W: close   Ctrl+Shift+Esc: Monitor
+Ctrl+N: nuevo   Ctrl+O: abrir   Ctrl+S: guardar   Ctrl+P: imprimir	-	Ctrl+N: new   Ctrl+O: open   Ctrl+S: save   Ctrl+P: print
+Ctrl+Z: deshacer   Ctrl+Y: rehacer   Ctrl+A: seleccionar todo	-	Ctrl+Z: undo   Ctrl+Y: redo   Ctrl+A: select all
+Ctrl+C: copiar   Ctrl+X: cortar   Ctrl+V: pegar   Mayús+flechas: seleccionar	-	Ctrl+C: copy   Ctrl+X: cut   Ctrl+V: paste   Shift+arrows: select
+Arrastra con el ratón para seleccionar texto; el botón derecho ofrece Copiar.	-	Drag with the mouse to select text; right-click offers Copy.
+Captura: Impr Pant o Win+Mayús+3; de la ventana: Alt+Impr Pant o Win+Mayús+4	-	Screenshot: Print Screen or Win+Shift+3; of the window: Alt+Print Screen or Win+Shift+4
+Mantén pulsada una tecla para que se repita.	-	Hold a key down to repeat it.
+Batería baja: %d %%. Conecta el cargador.	-	Low battery: %d %%. Plug in the charger.
+Batería	-	Battery
+cargando	-	charging
+con la batería	-	on battery
+cargada y con el cargador	-	charged, on the charger
+con el cargador	-	on the charger
+Dirección local	-	Local address
+Tipo	-	Type
+cable directo, sin router	-	direct cable, no router
+el equipo no está en línea	-	the computer is not online
+no se pudo conectar	-	could not connect
+el otro equipo no acepta esta red	-	the other computer does not accept this network
+clave de red distinta: el equipo necesita otra invitación	-	different network key: the computer needs a new invitation
+se cortó la conexión	-	the connection was lost
+sin respuesta	-	no answer
+Red local	-	Local network
+%s te invita a la red "%s".	-	%s invites you to the network "%s".
+Comprueba que el administrador ve el mismo código:	-	Check that the administrator sees the same code:
+Si es el mismo, acepta para unir este equipo a la red.	-	If it is the same, accept to join this computer to the network.
+Rechazar	-	Decline
+Este equipo ya forma parte de la red "%s".	-	This computer is now part of the network "%s".
+Mensaje de	-	Message from
+El administrador ha sacado este equipo de la red local.	-	The administrator has removed this computer from the local network.
+Cambios enviados a %d equipos%s	-	Changes sent to %d computers%s
+ (algunos no respondieron; los recibirán al volver)	-	 (some did not answer; they will get them when they come back)
+Crear una red local	-	Create a local network
+Red "%s" creada. Ahora invita a los demás equipos.	-	Network "%s" created. Now invite the other computers.
+ya está en otra red	-	is already in another network
+Esperando a que %s acepte. Su pantalla debe mostrar este código:	-	Waiting for %s to accept. Its screen must show this code:
+%s no aceptó la invitación	-	%s did not accept the invitation
+no se completó la invitación	-	the invitation was not completed
+%s ya forma parte de la red	-	%s is now part of the network
+¿Sacar a %s de la red? Se cambiará la clave de la red.	-	Remove %s from the network? The network key will change.
+Sacar de la red	-	Remove from network
+Equipo sacado de la red. Clave nueva enviada a %d equipos (los apagados necesitarán otra invitación).	-	Computer removed. New key sent to %d computers (those switched off will need a new invitation).
+Carpeta compartida	-	Shared folder
+Carpeta en el equipo %s:	-	Folder on computer %s:
+Leyendo la carpeta...	-	Reading the folder...
+%d elementos	-	%d items
+No se pudo leer	-	Could not read
+Recibiendo	-	Receiving
+Subir un archivo	-	Upload a file
+No se pudo subir	-	Could not upload
+Subido	-	Uploaded
+Mensaje entregado a %d de %d	-	Message delivered to %d of %d
+Sin red local	-	No local network
+Este equipo	-	This computer
+id	-	id
+Dirección	-	Address
+ (cable directo, sin router)	-	 (direct cable, no router)
+Crea una red para ser su administrador, o espera a que el administrador de una red invite a este equipo.	-	Create a network to be its administrator, or wait for a network administrator to invite this computer.
+Crear una red nueva	-	Create a new network
+ (este equipo)	-	 (this computer)
+ (en línea)	-	 (online)
+ (no está en línea)	-	 (not online)
+Equipos de la red	-	Computers in the network
+en línea	-	online
+apagado o sin cable	-	off or unplugged
+Borrar la red	-	Delete the network
+Salir de la red	-	Leave the network
+Equipos encontrados que no están en la red	-	Computers found that are not in the network
+Otros equipos encontrados	-	Other computers found
+Ninguno todavía. Comprueba el cable y que el otro equipo tenga Ru Flux encendido.	Ninguno todavía. Comprueba el cable y que el otro equipo tenga Ru Flux o ZunzúnOS encendido.	None yet. Check the cable and that the other computer is running Ru Flux or ZunzúnOS.
+sin red	-	no network
+en la red	-	in the network
+Invitar a la red	-	Invite to network
+Primero une este equipo a una red local (pestaña Equipos).	-	First join this computer to a local network (Computers tab).
+Carpetas compartidas de la red	-	Shared folders of the network
+Compartir una carpeta	-	Share a folder
+Todavía no hay carpetas. Pulsa Compartir una carpeta.	-	No folders yet. Press Share a folder.
+El administrador todavía no ha compartido carpetas.	-	The administrator has not shared any folders yet.
+en	-	on
+lectura y escritura	-	read and write
+Dejar de compartir	-	Stop sharing
+Subir de nivel	-	Up one level
+Subir un archivo...	-	Upload a file...
+Carpeta vacía.	-	Empty folder.
+Escribe un mensaje para los equipos de la red	-	Write a message for the computers in the network
+Enviar a...	-	Send to...
+Mensajes recibidos	-	Received messages
+Ninguno.	-	None.
+Nombre del equipo	-	Computer name
+Este equipo ya no está en la red	-	This computer is no longer in the network
+Red borrada	-	Network deleted
+Abierto	-	Opened
+¿Borrar %s del otro equipo?	-	Delete %s from the other computer?
+¿Dejar de compartir %s? Los archivos no se borran.	-	Stop sharing %s? The files are not deleted.
+Solo lectura	-	Read only
+Lectura y escritura	-	Read and write
+Equipos	-	Computers
+Carpetas	-	Folders
+Mensajes	-	Messages
+Guardar en Documentos	-	Save in Documents
+Invitación a una red local	-	Invitation to a local network
+Nombre de la red:	-	Network name:
+Nombre que verán los demás:	-	Name the others will see:
+Archivo de este equipo:	-	File on this computer:
+Nombre de este equipo en la red:	-	Name of this computer in the network:
+¿Sacar este equipo de la red local? Necesitará otra invitación para volver.	-	Remove this computer from the local network? It will need a new invitation to come back.
+¿Borrar esta red? Los terminales dejarán de poder usarla.	-	Delete this network? The terminals will no longer be able to use it.
+Nombre nuevo:	-	New name:
+La red local solo se puede usar en la sesión del administrador.	-	The local network can only be used in the administrator session.
+Cambiar nombre	-	Rename
+Impresoras compartidas de la red	-	Shared printers of the network
+Compartir una impresora	-	Share a printer
+Aparecen en el diálogo Imprimir de todos los equipos de la red.	-	They appear in the Print dialog of every computer in the network.
+El equipo que tiene la impresora tiene que estar encendido.	-	The computer the printer is connected to must be switched on.
+Todavía no hay impresoras. Pulsa Compartir una impresora.	-	No printers yet. Press Share a printer.
+El administrador todavía no ha compartido impresoras.	-	The administrator has not shared any printers yet.
+conectada a	-	connected to
+¿Dejar de compartir %s?	-	Stop sharing %s?
+%s no tiene impresoras configuradas (se añaden en Impresoras de ese equipo)	-	%s has no printers set up (add them in Printers on that computer)
+%s compartida: ya aparece al imprimir en los demás equipos	-	%s shared: it now appears when printing on the other computers
+Imprimiendo un trabajo de %s en %s	-	Printing a job from %s on %s
+%s quiere conectarse a Internet:	-	%s wants to connect to the Internet:
+Si no lo esperabas, bloquéalo.	-	If you did not expect it, block it.
+Lo puedes cambiar en Configuración, Conexiones.	-	You can change it in Settings, Connections.
+Permitir siempre	-	Always allow
+Solo esta vez	-	Only this time
+Permiso de Internet	-	Internet permission
+Conexiones	-	Connections
+Internet, cámara y micrófono: lo que puede usar cada programa.	-	Internet, camera and microphone: what each program may use.
+Permiso de cámara	-	Camera permission
+%s (no es del sistema)	-	%s (not part of the system)
+Permiso de micrófono	-	Microphone permission
+%s quiere verte con la cámara:	-	%s wants to see you with the camera:
+%s quiere oírte con el micrófono:	-	%s wants to hear you with the microphone:
+cámara	-	camera
+micrófono	-	microphone
+No has dado permiso para usar la cámara	-	You have not allowed the use of the camera
+Se cambia en Configuración, Conexiones.	-	You can change it in Settings, Connections.
+La red local (impresoras, Red local) siempre se permite.	-	The local network (printers, Local network) is always allowed.
+Preguntar	-	Ask
+Permitir	-	Allow
+Últimas conexiones	-	Recent connections
+Borrar la lista	-	Clear the list
+Ninguna todavía.	-	None yet.
+hace %lu s	-	%lu s ago
+hace %lu min	-	%lu min ago
+BLOQUEADO	-	BLOCKED
+red local	-	local network
+Solo el administrador puede cambiar los permisos	-	Only the administrator can change the permissions
+Añadir a la red	-	Add to network
+Este equipo dejará la red "%s".	-	This computer will leave the network "%s".
+Proveedor:	-	Provider:
+Proveedor	-	Provider
+Otro servidor	-	Other server
+API key de Lyceum	-	Lyceum API key
+Crea la clave en dashboard.lyceum.technology (empieza por lk_). Lyceum funciona en servidores de la UE (París y Finlandia) y dice que no guarda los mensajes ni los usa para entrenar. Se paga por uso.	-	Create the key at dashboard.lyceum.technology (it starts with lk_). Lyceum runs on servers in the EU (Paris and Finland) and says it does not keep messages or use them for training. Pay per use.
+Servidor compatible con OpenAI, por ejemplo Ollama o LM Studio en otro equipo de la red local. La clave solo hace falta si el servidor la pide.	-	OpenAI-compatible server, for example Ollama or LM Studio on another computer in the local network. A key is only needed if the server asks for one.
+Las claves de Lyceum empiezan por lk_.	-	Lyceum keys start with lk_.
+Añade tu API key de Lyceum para empezar.	-	Add your Lyceum API key to start.
+Como mucho 4 imágenes por mensaje	-	At most 4 images per message
+No se pudo abrir la imagen	-	Could not open the image
+Imagen %s (%dx%d) lista para el próximo mensaje	-	Image %s (%dx%d) ready for the next message
+Historial	-	History
+Guardar el historial:	-	Save history:
+sí	-	yes
+No guardarlo	-	Don't save it
+Guardarlo	-	Save it
+Borrar todo el historial	-	Clear all history
+Cookies y privacidad	-	Cookies and privacy
+El historial está vacío.	-	History is empty.
+Historial borrado	-	History cleared
+Qué cookies se aceptan:	-	Which cookies are accepted:
+Solo las del sitio que visito (sin las de terceros)	-	Only from the site I visit (no third-party ones)
+Ninguna (algunas webs no dejarán iniciar sesión)	-	None (some websites won't let you sign in)
+Sitios con cookies guardadas	-	Sites with saved cookies
+cookies	-	cookies
+(permitido siempre)	-	(always allowed)
+Excepciones	-	Exceptions
+Ninguna.	-	None.
+Borrar todas las cookies	-	Delete all cookies
+%d cookies rechazadas	-	%d cookies rejected
+Cifrado de datos	-	Data encryption
+Activado: tus datos se guardan cifrados.	-	On: your data is stored encrypted.
+Desactivado: tus datos se guardan sin cifrar.	-	Off: your data is stored unencrypted.
+Cifra con AES-256 tus documentos, el escritorio y la configuración	-	Encrypts with AES-256 your documents, the desktop and the settings
+(claves de LUMEN y de la red, cookies, historial) y los puntos de restauración.	-	(LUMEN and network keys, cookies, history) and the restore points.
+Al encender el equipo se pide la frase de paso.	-	The passphrase is asked when the computer starts.
+Es opcional. Ten en cuenta que:	-	It is optional. Keep in mind that:
+- si olvidas la frase, los datos no se pueden recuperar;	-	- if you forget the passphrase, the data cannot be recovered;
+- los archivos cifrados no se pueden leer desde Windows, macOS ni Linux;	-	- encrypted files cannot be read from Windows, macOS or Linux;
+- en casa, para un equipo que no sale de ella, puede no hacer falta.	-	- at home, for a computer that never leaves it, it may not be needed.
+Activar el cifrado...	-	Turn on encryption...
+Desactivar el cifrado...	-	Turn off encryption...
+Activar el cifrado	-	Turn on encryption
+Desactivar el cifrado	-	Turn off encryption
+Frase de paso (8 letras o más):	-	Passphrase (8 characters or more):
+Escríbela otra vez:	-	Type it again:
+La frase tiene que tener al menos 8 letras	-	The passphrase must have at least 8 characters
+Las dos frases no coinciden	-	The two passphrases do not match
+No se pudo activar	-	Could not turn it on
+Cifrado activado: %d archivos cifrados	-	Encryption on: %d files encrypted
+Tus datos se guardarán sin cifrar. ¿Seguir?	-	Your data will be stored unencrypted. Continue?
+Frase de paso:	-	Passphrase:
+Frase incorrecta	-	Wrong passphrase
+Cifrado desactivado: %d archivos descifrados	-	Encryption off: %d files decrypted
+Reescribiendo los datos: %d archivos...	-	Rewriting the data: %d files...
+Abrir tus datos	-	Open your data
+Frase incorrecta. Vuelve a escribirla:	-	Wrong passphrase. Type it again:
+Tus datos están cifrados. Frase de paso:	-	Your data is encrypted. Passphrase:
+Usar el modelo	-	Use the model
+Estereo	Estéreo	Stereo
+Mono	-	Mono
+comprimido	-	compressed
+comprimido, mono	-	compressed, mono
+sin perdida	sin pérdida	lossless
+A MP3	-	To MP3
+Convirtiendo...	-	Converting...
+Convirtiendo... %d%%	-	Converting... %d%%
+MP3: %lu KB (era %lu KB)	-	MP3: %lu KB (was %lu KB)
+MP3, %d Hz, %s, %ld kbps, %ld:%02ld	-	MP3, %d Hz, %s, %ld kbps, %ld:%02ld
+Ruta del sonido (WAV o MP3):	-	Sound path (WAV or MP3):
+Consola JavaScript	-	JavaScript Console
+No hay memoria para JavaScript	-	Not enough memory for JavaScript
+Navegador JS	-	JS Browser
+  - JavaScript activo	-	  - JavaScript on
+Página	-	Page
+JavaScript (Colibrí). Escribe y pulsa Intro.	-	JavaScript (Colibrí). Type and press Enter.
+Adjunto	-	Attachment
+adjunto	-	attachment
+Adjuntar...	-	Attach...
+Adjuntar un archivo	-	Attach a file
+Guardar	-	Save
+Guardado en	-	Saved to
+No se pudo guardar el adjunto	-	Could not save the attachment
+No hay ningún programa para abrir ese archivo	-	No program can open that file
+Como mucho 8 adjuntos por mensaje	-	At most 8 attachments per message
+Los adjuntos pasan de 20 MB: muchos servidores no los aceptan	-	Attachments exceed 20 MB: many servers reject them
+desconocida	-	unknown
+compilación 	-	build 
+Windows (registro ilegible)	-	Windows (registry unreadable)
+NTFS sin Windows	-	NTFS without Windows
+NTFS ilegible	-	Unreadable NTFS
+No se puede leer el volumen NTFS.	-	The NTFS volume can't be read.
+Disco	-	Disk
+sector	-	sector
+ATENCIÓN: el volumen está marcado como dañado (Windows no se cerró bien o encontró errores).	-	WARNING: the volume is marked as dirty (Windows didn't shut down cleanly or found errors).
+El volumen está limpio.	-	The volume is clean.
+Versión	-	Version
+Edición	-	Edition
+Propietario registrado	-	Registered owner
+No se puede leer la colmena SOFTWARE del registro.	-	The SOFTWARE registry hive can't be read.
+Equipo	-	Computer
+Último apagado correcto	-	Last clean shutdown
+Zona horaria	-	Time zone
+Reloj del equipo	-	Computer clock
+Hora local (Windows)	-	Local time (Windows)
+Hora universal (Linux)	-	Universal time (Linux)
+Servicios y drivers	-	Services and drivers
+se cargan al arrancar	-	load at boot
+No se puede leer la colmena SYSTEM del registro (puede ser la causa: Windows no arranca sin ella).	-	The SYSTEM registry hive can't be read (this may be the cause: Windows won't boot without it).
+Gestor de arranque de Windows	-	Windows Boot Manager
+Arranque por BIOS: bootmgr está en este volumen.	-	BIOS boot: bootmgr is on this volume.
+No se ha encontrado el gestor de arranque de Windows (ni partición EFI con bootmgfw.efi ni bootmgr).	-	The Windows Boot Manager wasn't found (no EFI partition with bootmgfw.efi, and no bootmgr).
+No hay SrtTrail.txt: la reparación automática de Windows no llegó a ejecutarse.	-	There is no SrtTrail.txt: Windows Automatic Repair never ran.
+Hay una actualización a medio instalar: WinSxS\pending.xml	-	An update is half-installed: WinSxS\pending.xml
+No hay actualizaciones a medio instalar.	-	No half-installed updates.
+volcados de pantallazo azul; el último:	-	blue screen dumps; the latest:
+No hay volcados de pantallazos azules (Windows\Minidump vacío o inexistente).	-	No blue screen dumps (Windows\Minidump is empty or missing).
+Hay un volcado completo de memoria (MEMORY.DMP).	-	There is a full memory dump (MEMORY.DMP).
+drivers en System32\drivers	-	drivers in System32\drivers
+cambiados en los 14 días anteriores al último apagado	-	changed in the 14 days before the last shutdown
+Hay copias del registro en RegBack.	-	There are registry backups in RegBack.
+Las copias de RegBack están vacías (normal desde Windows 10 1803).	-	The RegBack copies are empty (normal since Windows 10 1803).
+Elige un sistema	-	Choose a system
+Expediente de Forense (Ru Flux). Solo lectura: no se ha modificado nada del disco.	-	Forense case file (Ru Flux). Read-only: nothing on the disk was changed.
+No se pudo guardar el expediente	-	The case file couldn't be saved
+Expediente guardado en	-	Case file saved in
+Solo lectura: Forense no cambia nada del disco.	-	Read-only: Forense doesn't change anything on the disk.
+No hay volúmenes NTFS en los discos.	-	There are no NTFS volumes on the disks.
+Buscando sistemas en los discos...	-	Looking for systems on the disks...
+Conecta el disco del equipo averiado o arranca Ru Flux en él.	-	Connect the broken computer's disk, or boot Ru Flux on it.
+Analizando...	-	Analyzing...
+Buscar de nuevo	-	Search again
+Guardar expediente	-	Save case file
+Sistemas encontrados	-	Systems found
+Forense	-	Forensics
+Esperando al Lab...	-	Waiting for the Lab...
+No se pudo contactar con el Lab	-	The Lab couldn't be reached
+El Lab respondió con un error	-	The Lab replied with an error
+La respuesta del Lab no tiene el formato de la API de chat.	-	The Lab's reply isn't in the chat API format.
+binario	-	binary
+primeros 256 en hexadecimal	-	first 256 in hexadecimal
+No existe ese archivo.	-	That file doesn't exist.
+archivo de	-	file of
+solo el final	-	only the end
+No existe esa carpeta.	-	That folder doesn't exist.
+solo las 300 primeras	-	only the first 300
+Solo se pueden leer las colmenas SYSTEM y SOFTWARE (las demás guardan contraseñas o datos personales).	-	Only the SYSTEM and SOFTWARE hives can be read (the others hold passwords or personal data).
+No se puede abrir la colmena.	-	The hive can't be opened.
+No existe esa clave.	-	That key doesn't exist.
+No existe ese valor.	-	That value doesn't exist.
+Esta prueba aún no está disponible en esta versión de Forense.	-	This check isn't available yet in this version of Forense.
+Acción desconocida: rechazada (no está en el catálogo).	-	Unknown action: rejected (it isn't in the catalog).
+DIAGNÓSTICO	-	DIAGNOSIS
+CAUSAS POSIBLES	-	POSSIBLE CAUSES
+EL LAB PIDE ESTAS PRUEBAS (solo lectura)	-	THE LAB ASKS FOR THESE CHECKS (read-only)
+REPARACIONES PROPUESTAS	-	PROPOSED REPAIRS
+riesgo	-	risk
+Las reparaciones automáticas llegarán en la fase 4. De momento puedes hacerlas a mano con estas indicaciones.	-	Automatic repairs arrive in phase 4. For now you can do them by hand with these instructions.
+El Lab da el caso por cerrado.	-	The Lab considers the case closed.
+Primero configura un Lab.	-	Set up a Lab first.
+Se enviará el expediente al Lab «%s». %s	-	The case file will be sent to the Lab “%s”. %s
+Los datos personales irán cambiados por marcas.	-	Personal data will be replaced by placeholders.
+Irá tal cual (Lab de confianza en tu red).	-	It will go as is (a trusted Lab on your network).
+Lab	-	Lab
+Consultando al Lab, ronda	-	Asking the Lab, round
+El Lab no ha respondido con el formato zz-forense/1. Su respuesta:	-	The Lab didn't reply in the zz-forense/1 format. Its reply:
+El Lab pide %d pruebas de solo lectura (las ves en la ventana). ¿Se las doy?	-	The Lab asks for %d read-only checks (you can see them in the window). Give them?
+No autorizadas.	-	Not authorized.
+Pruebas enviadas al Lab	-	Checks sent to the Lab
+Pon un nombre y una URL base (http:// o https://).	-	Enter a name and a base URL (http:// or https://).
+Fuera de tu red local el Lab tiene que usar https://.	-	Outside your local network the Lab must use https://.
+Como mucho 8 Labs.	-	8 Labs at most.
+Lab guardado	-	Lab saved
+El Lab responde.	-	The Lab answers.
+Cualquier servidor compatible con la API de OpenAI: Lyceum, Ollama, llama.cpp, vLLM...	-	Any server compatible with the OpenAI API: Lyceum, Ollama, llama.cpp, vLLM...
+Todavía no hay ningún Lab.	-	There are no Labs yet.
+Anonimizar (siempre, porque el Lab está fuera de tu red)	-	Anonymize (always, because the Lab is outside your network)
+Anonimizar los datos personales	-	Anonymize personal data
+Añadir Lyceum con la clave de LUMEN	-	Add Lyceum with the LUMEN key
+Protocolo zz-forense/1: ver docs/FORENSE.md. Las claves se guardan solo en esta memoria USB.	-	zz-forense/1 protocol: see docs/FORENSE.md. Keys are stored only on this USB drive.
+Pulsa «Analizar en el Lab» para mandar el expediente.	-	Press “Analyze in the Lab” to send the case file.
+Analizar en el Lab	-	Analyze in the Lab
+Pruebas pedidas por el Lab	-	Checks requested by the Lab
+Borrar Lab	-	Delete Lab
+URL base	-	Base URL
+API key	-	API key
+Probar conexión	-	Test connection
+Preferido	-	Preferred
+Informe	-	Report
+Labs	-	Labs
+No has marcado ninguna visita.	-	You have not ticked any visit.
+Visitas borradas del historial	-	Visits removed from history
+Borrar las visitas marcadas	-	Delete ticked visits
+Marca las visitas que quieras quitar y pulsa el botón.	-	Tick the visits you want to remove and press the button.
+Se muestran las 250 visitas más recientes.	-	Showing the 250 most recent visits.
+Mensajes anteriores	-	Earlier messages
+Marca al menos un equipo para empezar la conversación.	-	Tick at least one computer to start the conversation.
+Nueva conversación	-	New conversation
+Nueva conversación: marca con quién quieres hablar	-	New conversation: tick who you want to talk to
+No hay más equipos en la red.	-	There are no other computers on the network.
+El primer mensaje decide el grupo: las respuestas llegan a todos ellos.	-	The first message sets the group: replies reach all of them.
+Elige una conversación o empieza una nueva.	-	Choose a conversation or start a new one.
+entregado	-	delivered
+Guardar borrador	-	Save draft
+No se pudo guardar el borrador	-	Could not save the draft
+Borrador guardado en Borradores	-	Draft saved in Drafts
+Borrador	-	Draft
+¿Guardar este mensaje en Borradores?	-	Save this message in Drafts?
+Borradores	-	Drafts
+Enviados (confirmados por el servidor)	-	Sent (confirmed by the server)
+Entrada	-	Inbox
+Enviados	-	Sent
+(sin destinatario)	-	(no recipient)
+No hay borradores.	-	There are no drafts.
+Todavía no has enviado mensajes desde este equipo.	-	You have not sent any messages from this computer yet.
+¿Borrar este borrador?	-	Delete this draft?
+¿Borrar este mensaje de Enviados? Solo se borra la copia de este equipo.	-	Delete this message from Sent? Only this computer's copy is deleted.
+Contraseña	-	Password
+Código de verificación en dos pasos:	-	Two-step verification code:
+Descargando	-	Downloading
+Entra con tu cuenta de pCloud. En esta memoria solo se guarda la llave de la sesión, nunca la contraseña.	-	Sign in with your pCloud account. Only the session key is kept on this drive, never the password.
+Entrar	-	Sign in
+Escribe el correo y la contraseña de pCloud	-	Type your pCloud email and password
+Falta el código de verificación	-	The verification code is missing
+La nube solo se puede usar en la sesión del administrador.	-	The cloud can only be used in the administrator session.
+La sesión de pCloud ha caducado: vuelve a entrar.	-	The pCloud session has expired: sign in again.
+No se pudo descargar	-	Could not download
+No se pudo guardar la sesión	-	Could not save the session
+Nube	-	Cloud
+Ocupado	-	Used
+Respuesta no válida de pCloud	-	Invalid response from pCloud
+Salir de pCloud	-	Sign out of pCloud
+Sesión de pCloud cerrada	-	Signed out of pCloud
+Subiendo	-	Uploading
+Subir a pCloud	-	Upload to pCloud
+error	-	error
+llegó incompleto	-	arrived incomplete
+pCloud no aceptó el correo o la contraseña	-	pCloud did not accept the email or password
+pCloud no dio el enlace de descarga	-	pCloud did not give the download link
+¿Cerrar la sesión de pCloud en este equipo? Tus archivos siguen en pCloud.	-	Sign out of pCloud on this computer? Your files stay in pCloud.
+¿Borrar la carpeta %s y todo lo que tiene? pCloud la guarda un tiempo en su papelera.	-	Delete the folder %s and everything in it? pCloud keeps it in its trash for a while.
+¿Borrar %s? pCloud lo guarda un tiempo en su papelera.	-	Delete %s? pCloud keeps it in its trash for a while.
+%d emisoras	-	%d stations
+%d favoritas	-	%d favorites
+%d géneros	-	%d genres
+%d países	-	%d countries
+Buscando emisoras...	-	Looking for stations...
+Elige un género	-	Choose a genre
+Elige un país	-	Choose a country
+Elige una emisora de la lista.	-	Choose a station from the list.
+Favoritas	-	Favorites
+Género	-	Genre
+Géneros	-	Genres
+La emisora dejó de emitir	-	The station stopped broadcasting
+Las más escuchadas del mundo	-	Most listened to worldwide
+Mi país	-	My country
+No hay emisoras.	-	No stations.
+No se pudo leer el catálogo de emisoras	-	Could not read the station directory
+Países	-	Countries
+Populares	-	Popular
+Quitada de favoritas	-	Removed from favorites
+Radio	-	Radio
+Tus emisoras favoritas	-	Your favorite stations
+fin de la emisión	-	end of the broadcast
+no está disponible	-	not available
+sin sonido	-	no sound card
+Elige el origen y el destino.	-	Choose the source and the target.
+El origen y el destino tienen que ser unidades distintas.	-	The source and the target must be different drives.
+El destino es la unidad del sistema en uso: no se puede borrar.	-	The target is the running system drive: it cannot be erased.
+En esa unidad no se puede escribir.	-	That drive cannot be written to.
+Los sectores son de distinto tamano (%u y %u bytes): la copia no arrancaria.	Los sectores son de distinto tamaño (%u y %u bytes): la copia no arrancaría.	The sector sizes differ (%u and %u bytes): the copy would not boot.
+No se puede leer el principio del origen.	-	The start of the source cannot be read.
+La tabla de particiones del origen pasa del final del disco: no se puede copiar con seguridad.	-	The source partition table goes past the end of the disk: it cannot be copied safely.
+No cabe: el destino tiene %s y hacen falta al menos %s.	-	It does not fit: the target has %s and at least %s are needed.
+Se copia el disco entero (%s), sector a sector: la copia sera identica.	Se copia el disco entero (%s), sector a sector: la copia será idéntica.	The whole disk (%s) is copied sector by sector: the copy will be identical.
+Destino menor, pero las particiones caben: se copian %s de %s.	-	Smaller target, but the partitions fit: %s of %s are copied.
+El destino es %s mayor: ese espacio queda libre al final.	-	The target is %s larger: that space is left free at the end.
+La tabla GPT se ajusta al tamano del destino.	La tabla GPT se ajusta al tamaño del destino.	The GPT table is adjusted to the target size.
+Es el sistema en uso: mientras se copia no se podra guardar nada en el.	Es el sistema en uso: mientras se copia no se podrá guardar nada en él.	It is the running system: nothing can be saved on it while copying.
+sistema en uso	-	running system
+extraible	extraíble	removable
+interno	-	internal
+Clonar disco	-	Clone disk
+Copia exacta de una unidad en otra	-	Exact copy of one drive onto another
+1. Origen (lo que se copia)	-	1. Source (what is copied)
+2. Destino (se borra entero)	-	2. Target (fully erased)
+Despues, no arranques con las dos unidades conectadas: son identicas.	Después, no arranques con las dos unidades conectadas: son idénticas.	Afterwards, do not boot with both drives connected: they are identical.
+Comprobar la copia al terminar (tarda mas, pero asegura que es identica)	Comprobar la copia al terminar (tarda más, pero asegura que es idéntica)	Check the copy when finished (slower, but makes sure it is identical)
+Clonar	-	Clone
+quedan %lu h %02lu min	-	%lu h %02lu min left
+quedan %lu min	-	%lu min left
+quedan %lu s	-	%lu s left
+Parar la copia	-	Stop copying
+¿Parar la copia? El destino quedara incompleto y no servira.	¿Parar la copia? El destino quedará incompleto y no servirá.	Stop copying? The target will be incomplete and unusable.
+Se borrara TODO %s (%s, %s) y quedara igual que %s. Escribe BORRAR:	Se borrará TODO %s (%s, %s) y quedará igual que %s. Escribe BORRAR:	ALL of %s (%s, %s) will be erased and made identical to %s. Type ERASE:
+Preparando...	-	Preparing...
+No hay memoria suficiente.	-	Not enough memory.
+1/2 Copiando	-	1/2 Copying
+El origen ha dejado de responder (¿se ha desconectado?).	-	The source stopped responding (was it disconnected?).
+El destino ha dejado de responder (¿se ha desconectado?).	-	The target stopped responding (was it disconnected?).
+Error al escribir en el destino cerca del sector %lu: puede estar estropeado.	-	Write error on the target near sector %lu: it may be faulty.
+No se pudo escribir la copia de seguridad de la GPT al final del destino.	-	The GPT backup could not be written at the end of the target.
+2/2 Comprobando	-	2/2 Checking
+Copia cancelada: el destino esta incompleto y no sirve.	Copia cancelada: el destino está incompleto y no sirve.	Copy cancelled: the target is incomplete and unusable.
+Vuelve a clonar o formatea el destino con Discos.	-	Clone again or format the target with Disks.
+La copia no ha terminado.	-	The copy did not finish.
+La comprobacion ha encontrado diferencias cerca del sector %lu: el destino no es fiable.	La comprobación ha encontrado diferencias cerca del sector %lu: el destino no es fiable.	The check found differences near sector %lu: the target is not reliable.
+Prueba con otro cable, otro puerto u otra unidad de destino.	-	Try another cable, another port or another target drive.
+Copia exacta terminada y comprobada: %s en %lu min %02lu s.	-	Exact copy finished and checked: %s in %lu min %02lu s.
+Copia exacta terminada: %s en %lu min %02lu s.	-	Exact copy finished: %s in %lu min %02lu s.
+Atencion: %lu sectores ilegibles del origen quedan a cero (el primero: %lu).	Atención: %lu sectores ilegibles del origen quedan a cero (el primero: %lu).	Warning: %lu unreadable source sectors are left as zeros (the first: %lu).
+Atencion: algo escribio en el origen durante la copia; conviene repetirla.	Atención: algo escribió en el origen durante la copia; conviene repetirla.	Warning: something wrote to the source during the copy; better repeat it.
+Ya puedes cambiar el disco: la copia arranca igual que el original.	-	You can swap the disk now: the copy boots just like the original.
+No arranques con las dos unidades conectadas a la vez: son identicas.	No arranques con las dos unidades conectadas a la vez: son idénticas.	Do not boot with both drives connected at once: they are identical.
+Atencion: un sector del origen no se pudo leer y queda a cero (el %lu).	Atención: un sector del origen no se pudo leer y queda a cero (el %lu).	Warning: one source sector could not be read and is left as zeros (sector %lu).
+Más	-	More
+Añadir a marcadores	-	Add to bookmarks
+ (adjuntos no enviados: el otro equipo tiene una versión anterior)	-	 (attachments not sent: the other computer has an older version)
+ (conectado)	-	 (connected)
+ (sin conexión)	-	 (not connected)
+ · el resto, pendiente	-	 · the rest, pending
+%s es demasiado grande (como mucho %d MB)	-	%s is too large (%d MB at most)
+%s quiere unirse a la red "%s" con tu invitación.	-	%s wants to join the network "%s" with your invitation.
+%s te invita a la red "%s" por Internet.	-	%s invites you to the network "%s" over the Internet.
+Acceso por Internet activado: comprobando el router...	-	Internet access on: checking the router...
+Acceso por Internet desactivado: solo la red local.	-	Internet access off: local network only.
+Activado	-	On
+Activar el acceso por Internet	-	Turn on Internet access
+Como mucho %d adjuntos por mensaje	-	At most %d attachments per message
+Comprobando el router...	-	Checking the router...
+Comprobar ahora	-	Check now
+Comprueba que el otro equipo ve el mismo código:	-	Check that the other computer shows the same code:
+Conectando con el administrador...	-	Connecting to the administrator...
+Conexión por Internet	-	Internet connection
+Crear un código de invitación	-	Create an invitation code
+Código (un solo uso, caduca en 2 días):	-	Code (single use, expires in 2 days):
+Código copiado: dáselo a la otra casa (por teléfono, correo...). Sirve una vez y caduca en 2 días.	-	Code copied: give it to the other home (by phone, email...). It works once and expires in 2 days.
+Código de invitación que te ha dado el administrador:	-	Invitation code the administrator gave you:
+Cómo se llega a cada equipo	-	How each computer is reached
+Desactivado	-	Off
+Desactivar el acceso por Internet	-	Turn off Internet access
+Direcciones a mano	-	Manual addresses
+Direcciones a mano...	-	Manual addresses...
+Direcciones de este equipo en Internet	-	This computer's Internet addresses
+Dirección del relé (nombre o IP:puerto; /clave si la tiene). Vacío: sin relé.	-	Relay address (name or IP:port; /key if it has one). Empty: no relay.
+El administrador no aceptó la invitación	-	The administrator did not accept the invitation
+El administrador no reconoce el código: puede que haya caducado o que ya se haya usado.	-	The administrator does not recognize the code: it may have expired or already been used.
+El router no deja abrir el puerto solo (UPnP, NAT-PMP y PCP apagados): ábrelo a mano (TCP 7141) o usa un relé.	-	The router does not let the port be opened automatically (UPnP, NAT-PMP and PCP off): open it by hand (TCP 7141) or use a relay.
+El router no tiene una IP pública (CGNAT, típico del móvil y de algunas compañías): hace falta un relé para que te llamen.	-	The router has no public IP (CGNAT, typical of mobile and some providers): a relay is needed for others to reach you.
+Entregado a %d de %d; los demás lo recibirán en cuanto se puedan conectar	-	Delivered to %d of %d; the others will get it as soon as they can connect
+Ese código no es válido.	-	That code is not valid.
+Ese equipo ya estaba en la red: se le dará la clave otra vez.	-	That computer was already in the network: it will get the key again.
+Esperando a que el administrador acepte...	-	Waiting for the administrator to accept...
+Este equipo no sale a Internet por un router (cable directo).	-	This computer does not reach the Internet through a router (direct cable).
+Este equipo todavía no tiene dirección en Internet: abre el puerto, escribe una dirección a mano o pon un relé.	-	This computer has no Internet address yet: open the port, enter an address by hand or set a relay.
+Hay dos routers seguidos (doble NAT): abre el puerto a mano en los dos o usa un relé.	-	There are two routers in a row (double NAT): open the port by hand on both or use a relay.
+IP pública	-	Public IP
+Invitación por Internet	-	Invitation over the Internet
+Invitación rechazada	-	Invitation rejected
+Invitar a un equipo de otra casa	-	Invite a computer from another home
+La respuesta no viene del administrador: alguien se está haciendo pasar por él.	-	The reply does not come from the administrator: someone is impersonating them.
+Los adjuntos de un mensaje no pueden pasar de 256 MB	-	The attachments of a message cannot exceed 256 MB
+No se pudo conectar con el administrador: ¿está encendido y con el acceso por Internet activado?	-	Could not connect to the administrator: is it on, with Internet access turned on?
+Nombres o IP:puerto de este equipo en Internet, separados por comas (*:7141 = la IP pública que se vea):	-	Names or IP:port of this computer on the Internet, separated by commas (*:7141 = the public IP seen):
+Preparando el adjunto...	-	Preparing the attachment...
+Primero activa el acceso por Internet.	-	First turn on Internet access.
+Puerto abierto en el router con %s: %s	-	Port opened on the router with %s: %s
+Relé de la red	-	Network relay
+Relé de la red...	-	Network relay...
+Se abrirá el puerto cuando este equipo esté en una red.	-	The port will be opened when this computer is in a network.
+Se usan las direcciones escritas a mano.	-	The addresses entered by hand are used.
+Si es el mismo, acepta para que entre en la red.	-	If it is the same, accept to let it into the network.
+Une equipos de casas distintas como si estuvieran en la misma red: carpetas, impresoras y mensajes, cifrados de extremo a extremo.	-	Joins computers in different homes as if they were on the same network: folders, printers and messages, end-to-end encrypted.
+Unirse a una red de otra casa	-	Join a network from another home
+Unirse a una red por Internet	-	Join a network over the Internet
+Unirse con un código de invitación...	-	Join with an invitation code...
+a	-	to
+adjuntos en Documentos/Red/Adjuntos	-	attachments in Documents/Red/Adjuntos
+apagado o sin conexión	-	off or not connected
+conectado por Internet; recoge sus mensajes al conectar	-	connected over the Internet; picks up its messages when it connects
+el archivo ya no está o ha cambiado	-	the file is gone or has changed
+en línea por Internet	-	online over the Internet
+ninguna	-	none
+ninguno	-	none
+por Internet	-	over the Internet
+por Internet, a través del relé	-	over the Internet, through the relay
+por el relé	-	through the relay
+por la red local	-	over the local network
+sin conexión	-	not connected
+Internet	-	Internet
+Ver	-	Show
+formato de salida	-	output format
+Elegir	-	Choose
+Normal	-	Normal
+Comprimir	-	Compress
+Extraer	-	Extract
+Convertir	-	Convert
+Cambiar	-	Change
+Vaciar	-	Clear
+Nada	-	None
+Igual	-	Same
+igual	-	same
+Archivo	-	File
+Documento	-	Document
+Vídeo	-	Video
+Calidad	-	Quality
+Letra	-	Font size
+ancho	-	width
+Hecho:	-	Done:
+archivos	-	files
+Guardar en	-	Save in
+Falta memoria	-	Out of memory
+Contraseña incorrecta	-	Wrong password
+Tamaño:	-	Size:
+Markdown	-	Markdown
+Decodificar	-	Decode
+Añade primero archivos o carpetas.	-	Add files or folders first.
+Escribe el nombre del archivo.	-	Type the file name.
+GZ guarda un solo archivo: elige TAR.GZ o ZIP para varios o para carpetas.	-	GZ holds a single file: choose TAR.GZ or ZIP for several files or for folders.
+La contraseña solo vale para ZIP.	-	A password only works with ZIP.
+Ya existe y se sustituirá:	-	It already exists and will be replaced:
+Comprimiendo...	-	Compressing...
+, cifrado AES-256	-	, AES-256 encrypted
+Qué comprimir	-	What to compress
+Añade archivos o carpetas, o elígelos en Archivos con el botón derecho.	-	Add files or folders, or pick them in Files with the right button.
+Compresión	-	Compression
+ZIP cifrado WinZip AES-256: se abre con 7-Zip, WinRAR y WinZip	-	WinZip AES-256 encrypted ZIP: opens with 7-Zip, WinRAR and WinZip
+opcional (ZIP cifrado AES-256)	-	optional (AES-256 encrypted ZIP)
+solo para ZIP	-	ZIP only
+(elige una carpeta)	-	(choose a folder)
+de espacio ahorrado	-	of space saved
+Archivo cifrado: escribe la contraseña para extraerlo.	-	Encrypted archive: type the password to extract it.
+Abre primero un archivo comprimido.	-	Open an archive first.
+No hay nada marcado.	-	Nothing is checked.
+Extrayendo...	-	Extracting...
+Todo bien:	-	All good:
+Extraídos	-	Extracted
+los CRC coinciden	-	the CRCs match
+ZIP (también cifrados), TAR, TAR.GZ, TGZ y GZ	-	ZIP (encrypted too), TAR, TAR.GZ, TGZ and GZ
+guardado	-	stored
+ · cifrado	-	 · encrypted
+solo si está cifrado	-	only if it is encrypted
+Extraer en	-	Extract to
+Añade primero los archivos que quieres convertir.	-	Add the files you want to convert first.
+Convertidos:	-	Converted:
+con error:	-	with errors:
+Qué convertir	-	What to convert
+Imágenes, sonido, vídeo AVI, documentos, tablas y comprimidos.	-	Images, sound, AVI video, documents, tables and archives.
+Lado máx.	-	Max. side
+Canales	-	Channels
+Frecuencia	-	Sample rate
+Normalizar el volumen	-	Normalize the volume
+GIF: fotogramas/s	-	GIF: frames/s
+Papel Carta (EE. UU.) en el PDF	-	US Letter paper in the PDF
+Separador	-	Separator
+La primera fila es la cabecera	-	The first row is the header
+Contraseña para abrirlo	-	Password to open it
+Comprimir, extraer y convertir	-	Compress, extract and convert
+Todo en este equipo, sin Internet	-	All on this computer, no Internet
+Añadir a Alquimia	-	Add to Alquimia
+Carpeta para comprimir	-	Folder to compress
+Dónde guardar el comprimido	-	Where to save the archive
+Abrir comprimido	-	Open archive
+Dónde extraer	-	Where to extract
+Dónde guardar lo convertido	-	Where to save the converted files
+Añadir carpeta	-	Add folder
+Abrir comprimido...	-	Open archive...
+Contraseña corta	-	Short password
+La contraseña tiene menos de 8 letras y se adivina pronto. ¿Seguir igualmente?	-	The password has fewer than 8 characters and is easy to guess. Continue anyway?
+Rápida	-	Fast
+Máxima	-	Maximum
+Estéreo	-	Stereo
+tab	-	tab
+El ZIP pasaría de 4 GB (ZIP64 no se crea)	-	The ZIP would exceed 4 GB (ZIP64 is not created)
+Un archivo pasa de 4 GB (ZIP64 no se crea)	-	A file exceeds 4 GB (ZIP64 is not created)
+Demasiados archivos para un ZIP sin ZIP64	-	Too many files for a ZIP without ZIP64
+GZ guarda un solo archivo, no carpetas: usa TAR.GZ	-	GZ holds a single file, not folders: use TAR.GZ
+No hay nada que comprimir	-	There is nothing to compress
+GZ guarda un solo archivo: elige TAR.GZ o ZIP para varios	-	GZ holds a single file: choose TAR.GZ or ZIP for several
+No se puede leer el archivo	-	The file cannot be read
+No es un ZIP o está incompleto	-	It is not a ZIP or it is incomplete
+El directorio del ZIP está dañado	-	The ZIP directory is damaged
+No es un TAR válido	-	It is not a valid TAR
+No es un GZ	-	It is not a GZ
+GZ con un método desconocido	-	GZ with an unknown method
+El GZ está dañado	-	The GZ is damaged
+El CRC no coincide: archivo dañado	-	The CRC does not match: damaged file
+No es un archivo comprimido que Alquimia conozca (ZIP, TAR, TAR.GZ o GZ)	-	It is not an archive Alquimia knows (ZIP, TAR, TAR.GZ or GZ)
+Cabecera local dañada	-	Damaged local header
+El archivo está cortado	-	The file is truncated
+Entrada cifrada dañada	-	Damaged encrypted entry
+La comprobación HMAC falla: archivo alterado o dañado	-	The HMAC check fails: file altered or damaged
+Tamaño incorrecto	-	Wrong size
+Los datos comprimidos están dañados	-	The compressed data is damaged
+Método de compresión no soportado:	-	Unsupported compression method:
+Este archivo está cifrado: escribe la contraseña	-	This archive is encrypted: type the password
+WAV con un formato que no se puede leer	-	WAV in a format that cannot be read
+AIFF-C comprimido: no se puede leer	-	Compressed AIFF-C: cannot be read
+AIFF con un formato que no se puede leer	-	AIFF in a format that cannot be read
+No se ha podido decodificar el MP3	-	The MP3 could not be decoded
+No se reconoce el sonido	-	The sound format is not recognized
+No es un AVI que se pueda leer	-	It is not an AVI that can be read
+El vídeo no tiene sonido	-	The video has no sound
+El vídeo no tiene imagen	-	The video has no picture
+No se puede leer el fotograma	-	The frame cannot be read
+No se encuentra el archivo	-	The file is not found
+No hay Base64 que decodificar	-	There is no Base64 to decode
+No se puede leer la imagen (¿formato o variante no soportados?)	-	The image cannot be read (unsupported format or variant?)
+No se puede escribir la imagen	-	The image cannot be written
+Esa conversión no es posible	-	That conversion is not possible
+Archivo comprimido	-	Archive
+Texto Base64	-	Base64 text
+ZIP de fotogramas	-	ZIP of frames
+Volcado HEX	-	HEX dump
+Huella SHA-256	-	SHA-256 fingerprint
+El JSON tiene que ser una lista de objetos o de listas	-	The JSON has to be a list of objects or of lists
+No hay filas repetidas en el XML	-	There are no repeated rows in the XML
+No hay filas en el YAML	-	There are no rows in the YAML
+No es un XLSX válido	-	It is not a valid XLSX
+No es un DOCX válido	-	It is not a valid DOCX
+No es un ODT válido	-	It is not a valid ODT
+No es un EPUB válido o no tiene texto	-	It is not a valid EPUB or it has no text
+No se puede leer el RTF	-	The RTF cannot be read
+Convertir con Alquimia	-	Convert with Alquimia
+Comprimir con Alquimia	-	Compress with Alquimia
+Alquimia	-	Alquimia
+Comprimiendo	-	Compressing
+Comprimir o convertir...	-	Compress or convert...
+Elige uno o más archivos para convertir	-	Choose one or more files to convert
+Elige qué comprimir	-	Choose what to compress
+Néctar	-	Néctar
+El programa ha usado %s!%s, que Néctar todavía no tiene. El programa se cerrará.	-	The program used %s!%s, which Néctar does not have yet. The program will close.
+No se puede leer %s.	-	Cannot read %s.
+No es un programa de Windows (falta la cabecera MZ).	-	This is not a Windows program (the MZ header is missing).
+Es un programa de 16 bits (Windows 3.x u OS/2). Néctar solo ejecuta programas de 32 y 64 bits.	-	This is a 16-bit program (Windows 3.x or OS/2). Néctar only runs 32-bit and 64-bit programs.
+Es un programa de MS-DOS. Néctar solo ejecuta programas de Windows de 32 y 64 bits.	-	This is an MS-DOS program. Néctar only runs 32-bit and 64-bit Windows programs.
+Es un programa para procesadores %s. Néctar ejecuta programas para PC (x86 y x86-64).	-	This program is for %s processors. Néctar runs PC programs (x86 and x86-64).
+La cabecera del programa está dañada.	-	The program header is damaged.
+%s es de %d bits y el programa de %d bits.	-	%s is %d-bit and the program is %d-bit.
+Es un programa de .NET. Néctar todavía no ejecuta programas de .NET.	-	This is a .NET program. Néctar cannot run .NET programs yet.
+No hay sitio en la memoria para %s en la dirección 0x%lx.	-	There is no room in memory for %s at address 0x%lx.
+No se encuentra %s.	-	%s cannot be found.
+El programa se ha detenido en un punto de depuración (DebugBreak).	-	The program stopped at a debugging breakpoint (DebugBreak).
+El programa ha lanzado una excepción de C++ que no ha atrapado. Néctar todavía no tiene excepciones.	-	The program threw a C++ exception it did not catch. Néctar does not support exceptions yet.
+El programa ha lanzado la excepción %08X y se cerrará.	-	The program raised exception %08X and will close.
+El programa ha terminado de forma anormal (abort).	-	The program ended abnormally (abort).
+Error de la biblioteca de C del programa (R60%02d).	-	Error in the program's C library (R60%02d).
+El programa ha llamado a una función virtual pura.	-	The program called a pure virtual function.
+El programa ha terminado (terminate).	-	The program ended (terminate).
+El programa ha pasado un parámetro no válido a la biblioteca de C.	-	The program passed an invalid parameter to the C library.
+Historial: rueda o tecla para volver	-	History: wheel or any key to return
+\n[Néctar] El programa ha terminado (código %d). Pulsa una tecla para cerrar.	-	\n[Néctar] The program has ended (code %d). Press a key to close.
+Anular	-	Abort
+Omitir	-	Ignore
+Nombre del archivo:	-	File name:
+No se encuentra el programa %s.	-	The program %s cannot be found.
+No hay memoria para la pila del programa.	-	There is not enough memory for the program's stack.
+No se puede cargar el programa.	-	The program cannot be loaded.
+Programas de Windows en Ru Flux	-	Windows programs on Ru Flux
+Elige un programa .exe para ejecutarlo. Néctar sirve para	-	Choose an .exe program to run it. Néctar is meant for
+programas sencillos de 32 y 64 bits (consola y ventanas).	-	simple 32-bit and 64-bit programs (console and windows).
+Elegir programa...	-	Choose program...
+Elige un programa de Windows	-	Choose a Windows program
+Ha fallado una comprobación del programa (assert): %s (%s, línea %u).	-	A check in the program failed (assert): %s (%s, line %u).
+Preparando las claves del emparejamiento...	-	Preparing the pairing keys...
+No se pudo emparejar con el iPhone.	-	Could not pair with the iPhone.
+Desenchufa el iPhone y vuelve a enchufarlo.	-	Unplug the iPhone and plug it back in.
+iPhone emparejado.	-	iPhone paired.
+Abriendo la conexion con el iPhone...	Abriendo la conexión con el iPhone...	Opening the connection with the iPhone...
+Has pulsado «No confiar» en el iPhone.	-	You tapped "Don't Trust" on the iPhone.
+Desenchufa el iPhone y vuelve a enchufarlo para intentarlo de nuevo.	-	Unplug the iPhone and plug it back in to try again.
+En el iPhone, pulsa «Confiar» y escribe tu código.	-	On the iPhone, tap "Trust" and enter your passcode.
+Desbloquea el iPhone.	-	Unlock the iPhone.
+Después aparecerá «¿Confiar en este ordenador?».	-	Then "Trust This Computer?" will appear.
+El iPhone no ha respondido.	-	The iPhone did not respond.
+Para compartir Internet, activa «Punto de acceso personal» en los Ajustes del iPhone.	-	To share the Internet, turn on Personal Hotspot in the iPhone's Settings.
+Cierra esta ventana para cancelar.	-	Close this window to cancel.
+Batería al %d %%: al 20 %% se apagará el equipo. Conecta el cargador.	-	Battery at %d%%: the computer will shut down at 20%%. Plug in the charger.
+con el cargador, protegida (hasta el 80 %)	-	on the charger, protected (up to 80%)
+PIN incorrecto 3 veces: se apaga el equipo	-	Wrong PIN 3 times: shutting down
+PIN incorrecto. Quedan 2 intentos	-	Wrong PIN. 2 tries left
+PIN incorrecto. Al siguiente fallo se apaga	-	Wrong PIN. One more and it shuts down
+Batería al %d %%: el equipo se apagará en %d s. Conecta el cargador.	-	Battery at %d%%: the computer will shut down in %d s. Plug in the charger.
+Desbloquea para guardar tus cambios.	-	Unlock to save your changes.
+Batería al %d %%	-	Battery at %d%%
+Para proteger la batería, el equipo se apaga al llegar al 20 %.	-	To protect the battery, the computer shuts down when it reaches 20%.
+La batería se está agotando.	-	The battery is running out.
+Guarda tus cambios: el equipo se apagará en %d s.	-	Save your changes: the computer will shut down in %d s.
+Si conectas el cargador, no se apaga.	-	If you plug in the charger, it will not shut down.
+Seguir sin proteger la batería	-	Keep going without protecting the battery
+Guardar y apagar ahora	-	Save and shut down now
+Cerrando los programas. Si preguntan, contesta si quieres guardar.	-	Closing the programs. If they ask, answer whether you want to save.
+Esperando a:	-	Waiting for:
+Se apagará en %d s como mucho.	-	It will shut down in %d s at most.
+Apagar ya	-	Shut down now
+Batería no encontrada: el equipo no se apaga.	-	Battery not found: the computer will not shut down.
+Cargador conectado: el equipo no se apaga.	-	Charger connected: the computer will not shut down.
+Protección desactivada: el equipo no se apaga.	-	Protection turned off: the computer will not shut down.
+El equipo se va a apagar. ¿Guardar los cambios?	-	The computer is about to shut down. Save the changes?
+Guardado al apagar	-	Saved at shutdown
+Ahora	-	Now
+Este equipo no tiene batería (o el sistema no la encuentra).	-	This computer has no battery (or the system cannot find it).
+Proteger la batería	-	Protect the battery
+Máxima autonomía	-	Maximum battery life
+Carga hasta el 80 % y, con el cargador enchufado, no pasa de ahí.	-	Charges up to 80% and stays there while the charger is plugged in.
+Carga hasta el 100 % y se usa hasta el final.	-	Charges up to 100% and is used until it runs out.
+Sin cargador se usa hasta el 20 %: entonces pide guardar los cambios y se apaga.	-	Without the charger it is used down to 20%: then it asks you to save your changes and shuts down.
+Al 1 % pide guardar los cambios y se apaga, para no perder nada.	-	At 1% it asks you to save your changes and shuts down, so nothing is lost.
+El controlador de este equipo (%s) limita la carga por sí mismo,	-	This computer's controller (%s) limits the charge by itself,
+también con el equipo apagado.	-	even when the computer is off.
+Ahora: empieza a cargar por debajo del %d %% y para en el %d %%.	-	Now: starts charging below %d%% and stops at %d%%.
+Ahora: carga hasta el %d %%.	-	Now: charges up to %d%%.
+Este equipo no deja limitar la carga: seguirá cargando hasta el 100 %.	-	This computer does not allow limiting the charge: it will keep charging up to 100%.
+El apagado al 20 % sí funciona.	-	Shutting down at 20% does work.
+Con el cargador enchufado el equipo nunca se apaga por la batería.	-	With the charger plugged in, the computer never shuts down because of the battery.
+Se puede cambiar en cualquier momento.	-	You can change this at any time.
+batería simulada	-	simulated battery
+Escritorio remoto	-	Remote desktop
+Dejar que otros controlen este equipo	-	Let others control this computer
+Su número	-	Its number
+Contraseña de un solo uso	-	One-time password
+Controlado ahora por	-	Now controlled by
+Esperando conexiones	-	Waiting for connections
+Esperando también en el relé (por Internet)	-	Also waiting on the relay (over the Internet)
+El relé no contesta	-	The relay does not answer
+Desconectar	-	Disconnect
+Arrancando el servicio...	-	Starting the service...
+Nadie puede conectarse a este equipo.	-	Nobody can connect to this computer.
+Controlar otro equipo	-	Control another computer
+Número del equipo o dirección (IP o nombre)	-	Computer number or address (IP or name)
+Conectar	-	Connect
+En la red local	-	On the local network
+(buscando...)	-	(searching...)
+Recientes	-	Recent
+Contraseña fija...	-	Permanent password...
+Relé...	-	Relay...
+Nombre...	-	Name...
+Contraseña fija	-	Permanent password
+Para entrar sin que nadie acepte (vacía: quitarla). Mínimo 8 caracteres.	-	To get in without anyone accepting (empty: remove it). At least 8 characters.
+Contraseña fija quitada.	-	Permanent password removed.
+La contraseña fija necesita 8 caracteres o más.	-	The permanent password needs 8 characters or more.
+Contraseña fija guardada.	-	Permanent password saved.
+Relé	-	Relay
+Dirección del relé (servidor:puerto o servidor:puerto/clave), vacía para no usarlo:	-	Relay address (server:port or server:port/key), empty to not use one:
+Cómo verán este equipo los demás:	-	How others will see this computer:
+Controlado por	-	Controlled by
+quiere ver y controlar este equipo.	-	wants to see and control this computer.
+Se rechaza solo en %d s.	-	Rejected automatically in %d s.
+Calidad: máxima	-	Quality: best
+Calidad: equilibrada	-	Quality: balanced
+Calidad: rápida	-	Quality: fast
+Buscando el equipo en la red local...	-	Looking for the computer on the local network...
+Probando la última dirección conocida...	-	Trying the last known address...
+Llamando a través del relé...	-	Calling through the relay...
+No se encuentra el equipo ni en la red local ni en el relé.	-	The computer is neither on the local network nor on the relay.
+No se encuentra el equipo en la red local. Para llegar por Internet, pon un relé (botón «Relé...») o escribe su dirección.	-	The computer is not on the local network. To reach it over the Internet, set a relay (the "Relay..." button) or type its address.
+Conectando...	-	Connecting...
+No se puede conectar con esa dirección.	-	Cannot connect to that address.
+Saludo cifrado...	-	Encrypted handshake...
+El otro equipo no contesta como un escritorio remoto de Ru Flux.	El otro equipo no contesta como un escritorio remoto de Ru Flux o ZunzúnOS.	The other computer does not answer like a Ru Flux or ZunzúnOS remote desktop.
+El equipo que ha contestado no es el que buscas (su clave no corresponde al número).	-	The computer that answered is not the one you want (its key does not match the number).
+¡Atención! La clave de ese equipo ha cambiado desde la última vez: podría ser un impostor. No se conecta.	-	Warning! That computer's key has changed since last time: it could be an impostor. Not connecting.
+Esperando a que acepten en el otro equipo...	-	Waiting for the other computer to accept...
+Se cortó la conexión.	-	The connection was cut.
+Contraseña incorrecta.	-	Wrong password.
+En el otro equipo han rechazado la conexión.	-	The other computer rejected the connection.
+El otro equipo ya está controlado por alguien.	-	The other computer is already being controlled by someone.
+Demasiados intentos fallidos: el otro equipo no acepta más durante 10 minutos.	-	Too many failed attempts: the other computer will not accept more for 10 minutes.
+El otro equipo no admite pedir permiso: hace falta su contraseña.	-	The other computer does not allow asking for permission: its password is needed.
+El otro equipo ha cortado la conexión.	-	The other computer closed the connection.
+Conexión terminada.	-	Connection ended.
+Pantalla completa	-	Full screen
+Enviar archivos...	-	Send files...
+Sonido: sí	-	Sound: on
+Sonido: no	-	Sound: off
+Ventana	-	Window
+Contraseña del otro equipo:	-	The other computer's password:
+Recordar la contraseña para este equipo	-	Remember the password for this computer
+Pedir permiso	-	Ask for permission
+Enviar al otro equipo	-	Send to the other computer
+Enviando...	-	Sending...
+En el otro equipo hay %lu MB de archivos copiados. ¿Traerlos a este equipo?	-	There are %lu MB of copied files on the other computer. Bring them to this computer?
+Has copiado %lu MB de archivos. ¿Pasarlos al otro equipo?	-	You copied %lu MB of files. Pass them to the other computer?
+Comprobando la contraseña...	-	Checking the password...
+Sesión Wayland: para dejar controlar este	-	Wayland session: to let others control this
+equipo, entra con la sesión X11 (Xorg).	-	computer, log in with the X11 (Xorg) session.
+o su dirección en la red local: %s	-	or its address on the local network: %s
+(sin red: no tiene dirección)	-	(no network: it has no address)
+Esperando conexiones en la red local	-	Waiting for connections on the local network
+Sin relé: desde otras redes solo se le puede llamar por su dirección (puerto 7143 abierto en el router).	-	No relay: from other networks it can only be reached by its address (port 7143 open on the router).
+Esperando también en el relé %s (por Internet).	-	Also waiting on the relay %s (over the Internet).
+No se encuentra el relé %s: revisa la dirección (botón «Relé...»).	-	Relay %s not found: check the address (the "Relay..." button).
+El relé %s no acepta la clave (lo que va tras la barra /).	-	Relay %s does not accept the key (what comes after the slash /).
+El relé %s no contesta: tiene que estar en marcha zzremoto-rele en esa máquina, con el puerto 7142 abierto. Mira «Relé...».	-	Relay %s does not answer: zzremoto-rele must be running on that machine, with port 7142 open. See "Relay...".
+Nadie puede conectarse a este equipo. Para que otros lo controlen, marca la casilla de arriba.	-	Nobody can connect to this computer. To let others control it, tick the box above.
+(ninguno)	-	(none)
+Si el equipo no sale aquí, escribe su número o su dirección local (sale en su ventana).	-	If the computer does not show up here, type its number or its local address (shown in its window).
+Qué es el relé	-	What the relay is
+Es un punto de encuentro para llegar a equipos que están en otras redes (por Internet). Los dos equipos se conectan a él y él los une; como los dos llaman hacia fuera, funciona aunque no se puedan abrir puertos en el router.	-	It is a meeting point to reach computers on other networks (over the Internet). Both computers connect to it and it joins them; since both call outwards, it works even if no ports can be opened on the router.
+Es un programa, zzremoto-rele, que tiene que estar en marcha en una máquina a la que lleguen los dos equipos: un servidor de Internet, o un equipo Debian de tu casa con el puerto TCP 7142 abierto en el router. En Debian viene con el paquete: zzremoto-rele, o para siempre: sudo systemctl enable --now zzremoto-rele	-	It is a program, zzremoto-rele, that must be running on a machine both computers can reach: an Internet server, or a Debian computer at home with TCP port 7142 open on the router. On Debian it comes with the package: zzremoto-rele, or permanently: sudo systemctl enable --now zzremoto-rele
+No es la dirección del otro equipo ni la de tu router. Pon la misma en los dos equipos. Dentro de la red local no hace falta: déjalo vacío.	-	It is not the address of the other computer nor that of your router. Put the same one on both computers. Inside the local network it is not needed: leave it empty.
+Dirección del relé (servidor:7142, o servidor:7142/clave):	-	Relay address (server:7142, or server:7142/key):
+Probar	-	Test
+Quitar el relé	-	Remove the relay
+Eso parece el número de un equipo: aquí va la dirección de la máquina donde está en marcha el relé.	-	That looks like a computer's number: this needs the address of the machine where the relay is running.
+Escribe primero la dirección del relé.	-	Type the relay address first.
+El relé contesta. Desde él, este equipo se ve con la IP pública %s. Pulsa Guardar y pon la misma dirección en el otro equipo.	-	The relay answers. From it, this computer is seen with the public IP %s. Press Save and put the same address on the other computer.
+No se encuentra ese nombre. Revisa la dirección.	-	That name cannot be found. Check the address.
+Contesta, pero no acepta la clave (lo que va tras la barra /).	-	It answers, but does not accept the key (what comes after the slash /).
+No contesta. En esa máquina tiene que estar en marcha zzremoto-rele y, si está detrás de un router, abierto (reenviado) el puerto TCP 7142.	-	No answer. zzremoto-rele must be running on that machine and, if it is behind a router, TCP port 7142 must be open (forwarded).
+Relé quitado.	-	Relay removed.
+Relé guardado.	-	Relay saved.
+Ese número es el de este mismo equipo. Escribe el del equipo que quieres controlar (sale en su ventana, en «Su número»).	-	That is this computer's own number. Type the number of the computer you want to control (shown in its window, under "Its number").
+El equipo %s contestó en la red local, pero no deja conectar (su puerto TCP 7143 está cerrado: un cortafuegos o el servicio se acaba de parar).	-	Computer %s answered on the local network, but does not accept the connection (its TCP port 7143 is closed: a firewall, or the service has just stopped).
+Ningún equipo de la red local contesta con el número %s.	-	No computer on the local network answers with number %s.
+En ese equipo tiene que estar marcado «Dejar que otros controlen este equipo» y el número tiene que ser el que sale en su ventana. Si tiene cortafuegos, debe dejar pasar el puerto 7143 (en Debian: sudo ufw allow 7143).	-	On that computer "Let others control this computer" must be ticked and the number must be the one shown in its window. If it has a firewall, it must let port 7143 through (on Debian: sudo ufw allow 7143).
+También puedes escribir su dirección local, que sale en su ventana debajo del número.	-	You can also type its local address, shown in its window below the number.
+Si está en otra red (por Internet), pon un relé en los dos equipos (botón «Relé...») o escribe su dirección.	-	If it is on another network (over the Internet), set a relay on both computers (the "Relay..." button) or type its address.
+El relé (%s) no contesta: tiene que estar en marcha zzremoto-rele en esa máquina, con su puerto (7142) abierto.	-	The relay (%s) does not answer: zzremoto-rele must be running on that machine, with its port (7142) open.
+No se encuentra el relé «%s»: revisa la dirección.	-	Relay "%s" not found: check the address.
+El relé (%s) funciona, pero ese equipo no está esperando en él: pon el mismo relé en ese equipo y deja marcado «Dejar que otros controlen este equipo».	-	The relay (%s) works, but that computer is not waiting on it: set the same relay on that computer and keep "Let others control this computer" ticked.
+El relé (%s) no acepta la clave (lo que va tras la barra /).	-	The relay (%s) does not accept the key (what comes after the slash /).
+No se encuentra el nombre «%s».	-	The name "%s" cannot be found.
+No contesta %s (puerto TCP 7143).	-	%s does not answer (TCP port 7143).
+En ese equipo tiene que estar marcado «Dejar que otros controlen este equipo»; si tiene cortafuegos, debe dejar pasar el puerto 7143.	-	On that computer "Let others control this computer" must be ticked; if it has a firewall, it must let port 7143 through.
+Si es una dirección pública de Internet, el router de esa casa tiene que reenviar el puerto TCP 7143 a ese equipo; y desde dentro de la misma casa no sirve: usa su dirección local (empieza casi siempre por 192.168.).	-	If it is a public Internet address, the router of that house must forward TCP port 7143 to that computer; and from inside the same house it does not work: use its local address (it almost always starts with 192.168.).
+%s se cerró sin llegar a abrir su ventana (código %d). El detalle está en el registro del sistema.	-	%s closed before it could open its window (code %d). The details are in the system log.
+Abriendo...	-	Opening...
+Elegir archivo...	-	Choose file...
+Elegir programa	-	Choose a program
+Este archivo no es un programa para Ru Flux.	-	This file is not a program for Ru Flux.
+Este programa necesita al menos 2 GB de memoria y el equipo tiene %lu MB.	-	This program needs at least 2 GB of memory and this computer has %lu MB.
+Firefox no está instalado	-	Firefox is not installed
+Firefox se instala aparte porque no es parte de Ru Flux. Copia el archivo FIREFOX.ZPK en una memoria USB o en cualquier disco y conéctalo a este equipo, o elige aquí el archivo si ya lo tienes.	-	Firefox is installed separately because it is not part of Ru Flux. Copy the file FIREFOX.ZPK to a USB stick or any disk and connect it to this computer, or choose the file here if you already have it.
+Instalando...	-	Installing...
+Instalar programa	-	Install program
+Los programas de Linux no se pueden abrir en la sesión de invitado.	-	Linux programs cannot be opened in the guest session.
+No hay sitio: el programa ocupa %lu MB y en el disco del sistema quedan %lu MB libres.	-	Not enough space: the program takes %lu MB and the system disk has %lu MB free.
+No se pudo abrir el paquete del programa. Puede que esté dañado: cópialo de nuevo.	-	The program package could not be opened. It may be damaged: copy it again.
+No se pudo copiar el programa al disco del sistema.	-	The program could not be copied to the system disk.
+No se pudo iniciar el programa.	-	The program could not be started.
+¿Instalar %s en este equipo? Ocupa %lu MB.	-	Install %s on this computer? It takes %lu MB.
+Cierra Firefox antes de desinstalarlo.	-	Close Firefox before uninstalling it.
+Datos de Firefox	-	Firefox data
+Sin indicar	-	Not set
+instalado	-	installed
+¿Borrar también tus marcadores, historial y contraseñas de Firefox?	-	Also delete your Firefox bookmarks, history and passwords?
+¿Quitar Firefox de este equipo?	-	Remove Firefox from this computer?
+Cerrando Firefox y guardando sus datos...	-	Closing Firefox and saving its data...
+Abriendo	-	Opening
+Abrir PDF	-	Open PDF
+Abrir con...	-	Open with...
+Abrir siempre con...	-	Always open with...
+predeterminado	-	default
+Abrir el enlace en Firefox	-	Open link in Firefox
+Abrir en Firefox	-	Open in Firefox
+Automático	-	Automatic
+Real 100 %	-	Actual 100%
+ppp	-	dpi
+Páginas	-	Pages
+Color	-	Color
+Aún no tienes favoritas: pulsa la estrella de una emisora.	-	No favorites yet: click a station's star.
+Contraseña del PDF:	-	PDF password:
+Documento protegido	-	Protected document
+El PDF está dañado y no se puede leer	-	The PDF is damaged and cannot be read
+El documento está protegido con contraseña	-	The document is password-protected
+Elige primero una emisora de la lista.	-	Choose a station from the list first.
+Escribe para filtrar la lista. Doble clic: abrir.	-	Type to filter the list. Double-click: open.
+Este marco es el borde de la zona que se imprime: tiene que verse entero y centrado en la hoja.	-	This frame is the edge of the printable area: it must be complete and centered on the sheet.
+Filtro	-	Filter
+Grabación guardada	-	Recording saved
+Grises	-	Grays
+Guardada en favoritas	-	Saved to favorites
+La emisora se cortó. Grabado:	-	The station dropped. Recorded:
+La emisora se cortó: conectando de nuevo...	-	The station dropped: reconnecting...
+Líneas finas	-	Thin lines
+Medianos	-	Medium
+Micro	-	Micro
+No hay memoria para esta página	-	Not enough memory for this page
+No se grabó nada.	-	Nothing was recorded.
+No se ha encontrado «%s»	-	«%s» not found
+No se pudo grabar	-	Could not record
+No se pudo guardar la favorita	-	Could not save the favorite
+No se pudo seguir grabando (¿disco lleno?).	-	Could not keep recording (disk full?).
+No se pudo preparar el documento	-	Could not prepare the document
+Preparando la página	-	Preparing page
+Preparando la página...	-	Preparing page...
+Si ves los textos nítidos, el marco entero y las barras sin huecos, la impresora está bien configurada.	-	If the text is sharp, the frame complete and the bars unbroken, the printer is set up correctly.
+Terminar	-	Finish
+Texto que se busca en el documento:	-	Text to find in the document:
+Ver grabaciones	-	See recordings
+«%s» en la página %d. F3: siguiente	-	«%s» on page %d. F3: next
+- Samsung SPL2 por USB (ML-1640, ML-2240), hasta 1200 x 600.	-	- Samsung SPL2 over USB (ML-1640, ML-2240), up to 1200 x 600.
+Buscar...	-	Find...
+página	-	page
+El equipo se va a apagar por inactividad	-	The computer will shut down due to inactivity
+Guardando y cerrando los programas...	-	Saving and closing programs...
+Quedan %d s. Pulsa una tecla o mueve el ratón para seguir.	-	%d s left. Press a key or move the mouse to keep working.
+El equipo no se apaga solo salvo que lo actives aquí.	-	The computer never shuts down by itself unless you enable it here.
+Antes avisa durante un minuto y guarda los documentos.	-	It warns you for one minute first and saves your documents.
+No se apaga mientras suena algo o hay una tarea larga en marcha.	-	It stays on while sound is playing or a long task is running.
+Acerca de Ru Flux	-	About Ru Flux
+hermano mayor de	-	big brother of
+Núcleo	-	Kernel
+64 bits, propio, en paso de C a Rust	-	64-bit, our own, moving from C to Rust
+Pantalla	-	Screen
+Licencia	-	License
+0BSD. Tipografía VGA de SeaBIOS (LGPL)	-	0BSD. SeaBIOS VGA font (LGPL)
+Procesos	-	Processes
+Abrir en ventana nueva	-	Open in new window
+Abrir el enlace en ventana nueva	-	Open link in new window
+Mostrar la ventana	-	Show window
+Minimizar	-	Minimize
+Maximizar	-	Maximize
+Restaurar el tamaño	-	Restore size
+Llevar al escritorio %d	-	Move to desktop %d
+Ver en todos los escritorios	-	Show on all desktops
+Ver solo en este escritorio	-	Show on this desktop only
+Ver sus archivos	-	Browse its files
+Nucleo (CPU)	Núcleo	Core
+Nucleos (CPU)	Núcleos	Cores
+sin usar	-	not in use
+Núcleos en uso: %d de %d	-	Cores in use: %d of %d
+Lo normal es usarlos todos.	-	Normally all of them are used.
+Sonido apagado	-	Sound off
+GPS	-	GPS
+Enchufa el receptor GPS a un puerto USB.	-	Plug the GPS receiver into a USB port.
+Buscando el receptor...	-	Looking for the receiver...
+Buscando satélites. Pon el receptor donde vea el cielo.	-	Looking for satellites. Put the receiver where it can see the sky.
+Posición encontrada, todavía sin altura.	-	Position found, no altitude yet.
+Posición encontrada.	-	Position found.
+nudos	-	knots
+Velocidad	-	Speed
+Rumbo	-	Heading
+Altura	-	Altitude
+Margen de error	-	Margin of error
+Satélites	-	Satellites
+en uso de	-	in use out of
+Hora universal	-	Universal time
+Receptor	-	Receiver
+Puerto	-	Port
+baudios	-	baud
+Copiar la posición	-	Copy the position
+Copiada	-	Copied
+No hay ningún puerto serie enchufado.\n	-	No serial port is plugged in.\n
+  (en uso)	-	  (in use)
+Lo que llega por %s. Pulsa una tecla para parar.\n	-	What arrives on %s. Press a key to stop.\n
+\nSe ha desenchufado.\n	-	\nIt has been unplugged.\n
+Cámara	-	Camera
+Hacer foto	-	Take photo
+Espejo: sí	-	Mirror: on
+Espejo: no	-	Mirror: off
+Ver las fotos	-	View photos
+Foto guardada: 	-	Photo saved: 
+No se pudo guardar la foto	-	Could not save the photo
+por segundo	-	per second
+No hay ninguna cámara	-	No camera found
+Si es externa, enchúfala a un puerto USB.	-	If it is external, plug it into a USB port.
+El invitado no puede usar la cámara	-	Guests cannot use the camera
+Entra con tu PIN para usarla.	-	Sign in with your PIN to use it.
+Otro programa está usando la cámara	-	Another program is using the camera
+Se verá aquí en cuanto la deje libre.	-	It will show here as soon as it is free.
+La cámara no contesta	-	The camera is not responding
+Se vuelve a intentar cada poco.	-	Trying again every few moments.
+Encendiendo la cámara...	-	Turning the camera on...
+La cámara está encendida: la está usando un programa.	-	The camera is on: a program is using it.
+Grabar vídeo	-	Record video
+Micrófono: sí	-	Microphone: on
+Micrófono: no	-	Microphone: off
+Sin micrófono	-	No microphone
+Ver los vídeos	-	View videos
+Vídeo guardado: 	-	Video saved: 
+No se pudo guardar el vídeo	-	Could not save the video
+No se puede grabar más: se ha guardado lo que había	-	Cannot record any more: what was recorded has been saved
+El micrófono está encendido: lo está usando un programa.	-	The microphone is on: a program is using it.
+Entrar con la cara	-	Log in with your face
+Tu PIN, para registrar la cara	-	Your PIN, to register your face
+Mira a la cámara	-	Look at the camera
+Escribe tu PIN	-	Type your PIN
+Probar la cara	-	Test your face
+Registrar tu cara	-	Register your face
+Parpadea	-	Blink
+Así se sabe que no es una foto	-	So we know it is not a photo
+No te reconozco	-	Not recognised
+Que la luz te dé de frente	-	Light should come from the front
+o toca aquí para probar otra vez	-	or click here to try again
+Mira a la cámara, de frente	-	Look straight at the camera
+Gira un poco la cabeza hacia un lado	-	Turn your head slightly to one side
+Ahora un poco hacia el otro lado	-	Now slightly to the other side
+Muévete un poco: más cerca, más lejos	-	Move a little: closer, further away
+Ponte en medio, dentro del óvalo	-	Stay in the middle, inside the oval
+Acércate un poco	-	Come a bit closer
+Aléjate un poco	-	Move back a bit
+Esa no parece la misma cara que al empezar	-	That does not look like the face from the start
+No te veo bien: que la luz te dé de frente	-	I can't see you well: light should come from the front
+Listo: ya puedes entrar con la cara	-	Done: you can now log in with your face
+El PIN sigue valiendo siempre	-	Your PIN always keeps working
+No ha salido bien	-	That did not work
+Prueba otra vez con más luz	-	Try again with more light
+Te reconozco	-	Recognised
+Parecido: %d de %d. Parpadeo: %s	-	Match: %d of %d. Blink: %s
+visto	-	seen
+todavía no	-	not yet
+Cara borrada: ahora solo vale el PIN	-	Face deleted: only the PIN works now
+He aprendido cómo se te ve ahora: la próxima vez te reconoceré mejor	-	I have learned how you look now: next time I will recognize you better
+En vez de escribir el PIN, mira a la cámara: al encender el equipo	-	Instead of typing the PIN, look at the camera: when the computer starts
+y al volver del salvapantallas.	-	and when you come back from the screen saver.
+Antes hace falta un PIN: botón derecho en Inicio, Cambiar PIN.	-	You need a PIN first: right-click Start, Change PIN.
+En una pantalla tan pequeña no se puede.	-	Not possible on such a small screen.
+Tu cara	-	Your face
+registrada	-	registered
+sin registrar	-	not registered
+Registrar otra vez	-	Register again
+Registrar mi cara	-	Register my face
+Pedir un parpadeo: una foto no parpadea	-	Ask for a blink: a photo does not blink
+El PIN vale siempre, y los datos cifrados siguen pidiendo su frase.	-	Your PIN always works, and encrypted data still asks for its passphrase.
+Es más cómodo, no más seguro: una cámara corriente no ve el relieve.	-	It is easier, not safer: an ordinary camera cannot see depth.
+Alguien que se te parezca mucho, o un vídeo tuyo, podría engañarla.	-	Someone who looks a lot like you, or a video of you, could fool it.
+Tras muchas caras que no son la tuya, solo vale el PIN.	-	After many faces that are not yours, only the PIN works.
+Si un día no te reconoce, escribe el PIN: aprende cómo se te ve ahora.	-	If one day it does not recognize you, type the PIN: it learns how you look now.
+No se guarda ninguna foto, solo números, y no salen de este equipo.	-	No photo is kept, only numbers, and they never leave this computer.
+Borrar la cara	-	Delete your face
+Para entrar solo valdrá el PIN. Se puede volver a registrar.	-	Only the PIN will let you in. You can register it again.
+Firmar	-	Sign
+Marca	-	Mark
+Tiene campos para rellenar: pulsa en ellos	-	It has fields to fill in: click on them
+No se ha podido poner el cambio en el PDF	-	The change could not be put into the PDF
+Este campo es solo de lectura	-	This field is read-only
+Más...	-	More...
+Escribir otro...	-	Type another...
+Nueva firma...	-	New signature...
+Firmas	-	Signatures
+¿Borrar esta firma guardada?	-	Delete this saved signature?
+Guardar PDF como	-	Save PDF as
+No se ha podido guardar	-	Could not save
+Hay cambios sin guardar. ¿Dejarlos sin guardar?	-	There are unsaved changes. Leave them unsaved?
+Guardar como...	-	Save as...
+Guardar el texto	-	Save the text
+Escribir y firmar PDF está en el sistema de 64 bits	-	Writing on and signing PDFs is in the 64-bit system
+Este PDF no se puede cambiar	-	This PDF cannot be changed
+Este PDF está cifrado: de momento solo se puede ver	-	This PDF is encrypted: for now it can only be viewed
+Pulsa en la página donde quieras escribir. Esc: terminar	-	Click on the page where you want to write. Esc: finish
+✓  Marca de sí	-	✓  Yes mark
+✗  Marca de no	-	✗  No mark
+Pulsa en cada sitio donde quieras la marca. Esc: terminar	-	Click on each place where you want the mark. Esc: finish
+Pulsa donde quieras poner la firma	-	Click where you want to put the signature
+Deshecho	-	Undone
+Arrastra la firma para moverla, o su esquina para cambiar el tamaño	-	Drag the signature to move it, or its corner to resize it
+Cambiar el texto	-	Change the text
+Nueva firma	-	New signature
+Firma con el dedo sobre el panel táctil (el botón izquierdo guarda).	-	Sign with your finger on the touchpad (the left button saves).
+Firma con el ratón, con el botón izquierdo pulsado.	-	Sign with the mouse, holding the left button down.
+Intro: guardar · Retroceso: borrar · Esc: cancelar	-	Enter: save · Backspace: clear · Esc: cancel
+«%s» ya existe. ¿Reemplazarlo?	-	“%s” already exists. Replace it?
+Firmas guardadas	-	Saved signatures
+Doble clic: cambiar el texto. Arrastrar: moverlo. Supr: quitarlo	-	Double-click: change the text. Drag: move it. Delete: remove it
+Arrastrar: moverla. Supr: quitarla	-	Drag: move it. Delete: remove it
+Arrastrar: moverla; desde la esquina, cambiar el tamaño. Supr: quitarla	-	Drag: move it; from the corner, resize it. Delete: remove it
+Supr: quitarla	-	Delete: remove it
+Quitada. Ctrl+Z la vuelve a poner	-	Removed. Ctrl+Z puts it back
+Navegador: Ctrl+L dirección, F5 recargar	-	Browser: Ctrl+L address, F5 reload
+Documento nuevo	-	New document
+Sin resaltado	-	No highlight
+Automático (negro)	-	Automatic (black)
+%d filas x %d columnas	-	%d rows x %d columns
+Elige el tamaño	-	Choose the size
+Buscar y cambiar	-	Find and replace
+Anterior	-	Previous
+Cambiar todos	-	Replace all
+Buscar:	-	Find:
+Cambiar por:	-	Replace with:
+Distinguir mayúsculas y tildes	-	Match case and accents
+Cambiados: %d	-	Replaced: %d
+Ctrl+N  documento nuevo        Ctrl+O  abrir	-	Ctrl+N  new document           Ctrl+O  open
+Ctrl+S  guardar                Ctrl+Mayús+S  guardar como	-	Ctrl+S  save                   Ctrl+Shift+S  save as
+Ctrl+P  imprimir               Ctrl+F  buscar     Ctrl+H  buscar y cambiar	-	Ctrl+P  print                  Ctrl+F  find       Ctrl+H  find and replace
+Ctrl+Z  deshacer               Ctrl+Y  rehacer	-	Ctrl+Z  undo                   Ctrl+Y  redo
+Ctrl+X  cortar    Ctrl+C  copiar    Ctrl+V  pegar (también imágenes)	-	Ctrl+X  cut       Ctrl+C  copy      Ctrl+V  paste (images too)
+Ctrl+B  negrita   Ctrl+I  cursiva   Ctrl+U  subrayado	-	Ctrl+B  bold      Ctrl+I  italic    Ctrl+U  underline
+Ctrl+L, Ctrl+E, Ctrl+R, Ctrl+J  izquierda, centro, derecha, justificado	-	Ctrl+L, Ctrl+E, Ctrl+R, Ctrl+J  left, center, right, justified
+Ctrl+0  texto normal           Ctrl+1 a Ctrl+3  títulos	-	Ctrl+0  normal text            Ctrl+1 to Ctrl+3  headings
+Ctrl+K  enlace                 Ctrl+Espacio  quitar el formato	-	Ctrl+K  link                   Ctrl+Space  clear formatting
+Ctrl+Intro  salto de página    Mayús+Intro  salto de línea	-	Ctrl+Enter  page break         Shift+Enter  line break
+Tab  más sangría (en una lista) o la celda siguiente (en una tabla)	-	Tab  indent (in a list) or next cell (in a table)
+Ctrl + rueda del ratón, Ctrl+más, Ctrl+menos  zoom	-	Ctrl + mouse wheel, Ctrl+plus, Ctrl+minus  zoom
+Doble clic en el margen de arriba o de abajo: escribir en la cabecera o el pie.	-	Double-click the top or bottom margin to write in the header or footer.
+Clic en un campo: rellenarlo. Botón derecho: cambiarlo.	-	Click a field to fill it in. Right-click to change it.
+Ctrl+clic en un enlace: abrirlo.	-	Ctrl+click a link to open it.
+Atajos del Escritor	-	Writer shortcuts
+Documento de Word (.docx)	-	Word document (.docx)
+Documento OpenDocument (.odt)	-	OpenDocument text (.odt)
+PDF, con los campos para rellenar (.pdf)	-	PDF, with fillable fields (.pdf)
+Solo el texto (.txt)	-	Plain text (.txt)
+Markdown (.md)	-	Markdown (.md)
+Página web (.html)	-	Web page (.html)
+Texto enriquecido (.rtf)	-	Rich text (.rtf)
+No se pudo guardar: %s	-	Could not save: %s
+Exportar a PDF	-	Export as PDF
+Exportado: %s	-	Exported: %s
+¿Guardar los cambios del documento?	-	Save the changes to the document?
+No guardar	-	Don't save
+No se pudo abrir %s	-	Could not open %s
+No se pudo preparar la impresión	-	Could not prepare the printout
+Abriendo la impresión...	-	Opening the print dialog...
+Título del documento:	-	Document title:
+Autor:	-	Author:
+Guardado automáticamente	-	Saved automatically
+La imagen no se pudo pegar	-	The image could not be pasted
+Abriendo el enlace...	-	Opening the link...
+Enlace	-	Link
+Dirección del enlace (vacía para quitarlo):	-	Link address (empty to remove it):
+Campo de texto	-	Text field
+Casilla para marcar	-	Checkbox
+Opción	-	Option
+Lista desplegable	-	Drop-down list
+Sitio para firmar	-	Signature box
+Acepto	-	I agree
+Opcion	-	Option
+Firma	-	Signature
+Grupo (de las opciones que se excluyen entre sí):	-	Group (of options that exclude each other):
+Nombre del campo:	-	Field name:
+Valor de esta opción:	-	Value of this option:
+Sí,No	-	Yes,No
+Opciones, separadas por comas:	-	Options, separated by commas:
+Cambiar el campo	-	Change the field
+Ancho en centímetros (vacío para dejarlo como está):	-	Width in centimeters (empty to keep it):
+Nombre de quien firma (la firma se pone después, en el Lector PDF):	-	Name of the signer (the signature goes in later, in PDF Reader):
+Valor	-	Value
+Rellenar el campo	-	Fill in the field
+Insertar una imagen	-	Insert an image
+Editar	-	Edit
+Insertar	-	Insert
+Tabla	-	Table
+Ayuda	-	Help
+Nuevo            Ctrl+N	-	New              Ctrl+N
+Abrir...         Ctrl+O	-	Open...          Ctrl+O
+Guardar          Ctrl+S	-	Save             Ctrl+S
+Guardar como...  Ctrl+Mayús+S	-	Save as...       Ctrl+Shift+S
+Exportar a PDF...	-	Export as PDF...
+Imprimir...      Ctrl+P	-	Print...         Ctrl+P
+Propiedades...	-	Properties...
+Deshacer         Ctrl+Z	-	Undo             Ctrl+Z
+Rehacer          Ctrl+Y	-	Redo             Ctrl+Y
+Cortar           Ctrl+X	-	Cut              Ctrl+X
+Copiar           Ctrl+C	-	Copy             Ctrl+C
+Pegar            Ctrl+V	-	Paste            Ctrl+V
+Seleccionar todo Ctrl+A	-	Select all       Ctrl+A
+Buscar...        Ctrl+F	-	Find...          Ctrl+F
+Buscar y cambiar...  Ctrl+H	-	Find and replace...  Ctrl+H
+Tabla...	-	Table...
+Imagen...	-	Image...
+Salto de página    Ctrl+Intro	-	Page break         Ctrl+Enter
+Índice (tabla de contenidos)	-	Table of contents
+Número de página	-	Page number
+Total de páginas	-	Page count
+Enlace...          Ctrl+K	-	Link...            Ctrl+K
+Fecha de hoy	-	Today's date
+Símbolo...	-	Symbol...
+Campo de texto...	-	Text field...
+Casilla para marcar...	-	Checkbox...
+Opción (una de varias)...	-	Option (one of several)...
+Lista desplegable...	-	Drop-down list...
+Sitio para firmar...	-	Signature box...
+Tachado	-	Strikethrough
+Superíndice	-	Superscript
+Subíndice	-	Subscript
+Color del texto...	-	Text color...
+Resaltado...	-	Highlight...
+Quitar el formato  Ctrl+Espacio	-	Clear formatting   Ctrl+Space
+Interlineado...	-	Line spacing...
+Escribir en la cabecera	-	Write in the header
+Escribir en el pie de página	-	Write in the footer
+Volver al texto    Esc	-	Back to the text   Esc
+Tamaño de la hoja...	-	Page size...
+Márgenes...	-	Margins...
+Insertar una tabla...	-	Insert a table...
+Añadir una fila debajo	-	Add a row below
+Añadir una columna a la derecha	-	Add a column to the right
+Quitar la fila	-	Delete the row
+Quitar la columna	-	Delete the column
+Acercar           Ctrl+más	-	Zoom in           Ctrl+plus
+Alejar            Ctrl+menos	-	Zoom out          Ctrl+minus
+Tamaño real (100 %)	-	Actual size (100 %)
+Ajustar al ancho	-	Fit to width
+Sencillo (1,0)	-	Single (1.0)
+1,15	-	1.15
+1,5	-	1.5
+Doble (2,0)	-	Double (2.0)
+Escribiendo en la cabecera. Esc: volver al texto	-	Writing in the header. Esc: back to the text
+Escribiendo en el pie de página. Esc: volver al texto	-	Writing in the footer. Esc: back to the text
+A4 (21 x 29,7 cm)	-	A4 (21 x 29.7 cm)
+Carta (21,6 x 27,9 cm)	-	Letter (8.5 x 11 in)
+Normales (2,5 cm)	-	Normal (1 in)
+Estrechos (1,27 cm)	-	Narrow (0.5 in)
+Anchos (3,8 cm)	-	Wide (1.5 in)
+Cambiar el campo...	-	Change the field...
+Imagen más grande	-	Bigger image
+Imagen más pequeña	-	Smaller image
+Cambiar el enlace...	-	Change the link...
+Enlace...	-	Link...
+Estilo del párrafo (Ctrl+0 normal, Ctrl+1 a Ctrl+3 títulos)	-	Paragraph style (Ctrl+0 normal, Ctrl+1 to Ctrl+3 headings)
+Tipo de letra	-	Font
+Tamaño de la letra	-	Font size
+Negrita (Ctrl+B)	-	Bold (Ctrl+B)
+Cursiva (Ctrl+I)	-	Italic (Ctrl+I)
+Subrayado (Ctrl+U)	-	Underline (Ctrl+U)
+Color del texto	-	Text color
+Resaltar	-	Highlight
+Alinear a la izquierda (Ctrl+L)	-	Align left (Ctrl+L)
+Centrar (Ctrl+E)	-	Center (Ctrl+E)
+Alinear a la derecha (Ctrl+R)	-	Align right (Ctrl+R)
+Justificar (Ctrl+J)	-	Justify (Ctrl+J)
+Lista con viñetas	-	Bulleted list
+Lista numerada	-	Numbered list
+Menos sangría (Mayús+Tab)	-	Decrease indent (Shift+Tab)
+Más sangría (Tab)	-	Increase indent (Tab)
+Insertar una tabla	-	Insert a table
+Deshacer (Ctrl+Z)	-	Undo (Ctrl+Z)
+Rehacer (Ctrl+Y)	-	Redo (Ctrl+Y)
+Buscar y cambiar (Ctrl+F)	-	Find and replace (Ctrl+F)
+Título	-	Title
+Subtítulo	-	Subtitle
+Título 1	-	Heading 1
+Título 2	-	Heading 2
+Título 3	-	Heading 3
+Cita	-	Quote
+Código	-	Code
+Otro...	-	Other...
+Tamaño en puntos (por ejemplo 13 o 10,5):	-	Size in points (for example 13 or 10.5):
+%s (sin guardar)	-	%s (not saved)
+Página %d de %d	-	Page %d of %d
+%d palabra	-	%d word
+Cabecera (Esc: volver al texto)	-	Header (Esc: back to the text)
+Pie de página (Esc: volver al texto)	-	Footer (Esc: back to the text)
+Ancho	-	Width
+Falta el programa de la tarjeta: ZUNZUN/FIRMWARE	-	The card's firmware is missing: ZUNZUN/FIRMWARE
+Encendiendo la tarjeta...	-	Turning the card on...
+La tarjeta WiFi ha fallado	-	The WiFi card has failed
+La radio está apagada con el interruptor	-	The radio is turned off with the switch
+Conectada a %s	-	Connected to %s
+Comprobando la contraseña de %s	-	Checking the password for %s
+Conectando a %s	-	Connecting to %s
+Esperando a %s	-	Waiting for %s
+Sin conectar	-	Not connected
+Buscando redes...	-	Looking for networks...
+No se ve ninguna red	-	No networks in range
+abierta	-	open
+WPA2 empresa	-	WPA2 enterprise
+no compatible	-	not supported
+Olvidar	-	Forget
+Ru Flux todavía no sabe entrar en este tipo de red	-	Ru Flux can't join this kind of network yet
+Vacía: la que se recuerda	-	Empty: use the saved one
+Contraseña de la red	-	Network password
+Sin conectar a ninguna red	-	Not connected to any network
+La contraseña de una red WPA2 tiene de 8 a 63 letras	-	A WPA2 password has 8 to 63 characters
+Escribe la contraseña de la red	-	Type the network password
+Solo el administrador puede cambiar la red WiFi	-	Only the administrator can change the WiFi network
+Conectada a la red WiFi %s	-	Connected to the WiFi network %s
+comprobando la contraseña	-	checking the password
+el punto de acceso no contesta	-	the access point doesn't answer
+la contraseña no es correcta	-	the password is wrong
+el punto de acceso no manda las claves	-	the access point doesn't send the keys
+se ha perdido la señal	-	the signal was lost
+el punto de acceso no deja entrar	-	the access point won't let this computer in
+el punto de acceso está lleno	-	the access point is full
+el punto de acceso no acepta la asociación	-	the access point rejects the association
+el punto de acceso ha echado al equipo	-	the access point disconnected this computer
+el punto de acceso se ha apagado o ha cambiado	-	the access point was turned off or changed
+el punto de acceso ha echado al equipo por inactividad	-	the access point disconnected this computer for inactivity
+el punto de acceso ha cortado la conexión	-	the access point closed the connection
+el punto de acceso no es el que dice ser	-	the access point isn't who it claims to be
+conectada	-	connected
+* recordada: se conecta sola al estar cerca	-	* saved: joins on its own when in range
