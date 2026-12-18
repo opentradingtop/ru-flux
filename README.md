@@ -2,7 +2,7 @@
 
 **A 64-bit operating system with its own kernel, written from scratch and moving to Rust piece by piece.**
 
-Version **0.8.4** · Created by **Tony Fluxá** · License **0BSD**
+Version **0.8.4** · Created by **Tony Fluxá** · License **0BSD** · [Website](https://opentradingtop.github.io/ru-flux/) · [Download](https://github.com/opentradingtop/ru-flux/releases/tag/v0.8.4)
 
 Ru Flux is not based on Linux, BSD or any other existing kernel. Boot loader, kernel, drivers, window manager,
 network stack, cryptography and applications are original code. It is the big brother of
@@ -172,4 +172,5 @@ data layout, but none of its code was copied.
 
 ## Author
 
-Ru Flux and ZunzúnOS are created by **Tony Fluxá**.
+Ru Flux and ZunzúnOS are created by **Tony Fluxá**, who designs them, directs their development and tests them on real
+hardware. They are developed with the help of AI.
