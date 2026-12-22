@@ -6,10 +6,11 @@ D="$1"; RC="$2"; R="$(cd "$(dirname "$0")" && pwd)"
 command -v xcrun >/dev/null || { echo "pdf: sin Xcode, no se comprueba con Vista Previa"; exit 0; }
 rm -rf "$D"; mkdir -p "$D"
 $RC --edition 2024 -O -C overflow-checks=on --test -D warnings -o "$D/pdf" "$R/../../../rust/pdf/lib.rs"
-xcrun swift "$R/mira.swift" crea "$D/mac.pdf"
+xcrun swiftc -o "$D/mira" "$R/mira.swift"
+"$D/mira" crea "$D/mac.pdf"
 RU_PDF_SALIDA="$D" RU_PDF_ENTRADA="$D/mac.pdf" "$D/pdf" -q --test-threads 1 >"$D/rust.txt" 2>&1 || { cat "$D/rust.txt"; exit 1; }
 mal=0
-mira() { xcrun swift "$R/mira.swift" mira "$D/$1" 2>/dev/null >"$D/$1.txt"; for e in "${@:2}"; do grep -qxF "$e" "$D/$1.txt" || { echo "pdf: en $1 falta \"$e\""; mal=1; }; done; }
+mira() { "$D/mira" mira "$D/$1" 2>/dev/null >"$D/$1.txt"; for e in "${@:2}"; do grep -qxF "$e" "$D/$1.txt" || { echo "pdf: en $1 falta \"$e\""; mal=1; }; done; }
 mira formulario-0.pdf "campo nombre = José Peña Ibáñez" "campo nif = 12345678Z" "campo acepto = marcada" "campo sexo = marcada" "campo idioma = Deutsch"
 mira formulario-90.pdf "campo nombre = José Peña Ibáñez" "campo acepto = marcada"
 mira notas-0.pdf "nota FreeText Hola, Tony" "nota Stamp ✓" "nota Stamp Firma"

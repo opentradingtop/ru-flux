@@ -1,0 +1,34 @@
+# Las webs del modo niños: dominio | desde qué edad | materia | nombre | qué es | en inglés | página de entrada | otros dominios que necesita
+# Las elige una persona. Quien administre el equipo puede quitar y añadir en Configuración, Modo niños
+es.vikidia.org|8|Enciclopedias|Vikidia|La enciclopedia escrita por y para niños|The encyclopedia written by and for children (in Spanish)|https://es.vikidia.org/|vikidia.org,upload.wikimedia.org
+en.vikidia.org|8|Enciclopedias|Vikidia in English|La misma, en inglés sencillo|The same one, in simple English|https://en.vikidia.org/|vikidia.org,upload.wikimedia.org
+kids.britannica.com|8|Enciclopedias|Britannica Kids|Enciclopedia por edades, en inglés|Encyclopedia by age|https://kids.britannica.com/|britannica.com,eb.com
+simple.wikipedia.org|11|Enciclopedias|Simple Wikipedia|Wikipedia en inglés fácil|Wikipedia in simple English|https://simple.wikipedia.org/|upload.wikimedia.org,thumb.wikimedia.org,login.wikimedia.org
+es.wikipedia.org|12|Enciclopedias|Wikipedia|La enciclopedia libre|The free encyclopedia (in Spanish)|https://es.wikipedia.org/|upload.wikimedia.org,thumb.wikimedia.org,login.wikimedia.org,es.m.wikipedia.org
+es.khanacademy.org|8|Matemáticas|Khan Academy|Lecciones y ejercicios de matemáticas y ciencias|Maths and science lessons and exercises|https://es.khanacademy.org/|khanacademy.org,kastatic.org
+www.disfrutalasmatematicas.com|8|Matemáticas|Disfruta las matemáticas|Explicaciones claras, juegos y rompecabezas|Clear explanations, games and puzzles (in Spanish)|https://www.disfrutalasmatematicas.com/|disfrutalasmatematicas.com
+www.mathsisfun.com|8|Matemáticas|Maths is Fun|Lo mismo, en inglés: dos asignaturas a la vez|Clear explanations, games and puzzles|https://www.mathsisfun.com/|mathsisfun.com
+www.geogebra.org|11|Matemáticas|GeoGebra|Dibujar figuras y funciones|Draw shapes and functions|https://www.geogebra.org/|geogebra.org
+phet.colorado.edu|10|Ciencias|PhET|Experimentos de física y química en pantalla|Physics and chemistry simulations|https://phet.colorado.edu/es/|fonts.googleapis.com,fonts.gstatic.com
+spaceplace.nasa.gov|8|Ciencias|NASA Space Place|El espacio y la Tierra, con juegos|Space and Earth, with games|https://spaceplace.nasa.gov/sp/|ajax.googleapis.com,fonts.googleapis.com,fonts.gstatic.com
+www.nasa.gov|10|Ciencias|NASA|Las misiones y las fotos del espacio|Missions and photos from space|https://ciencia.nasa.gov/|nasa.gov,fonts.googleapis.com,fonts.gstatic.com
+kids.esa.int|8|Ciencias|ESA Kids|El espacio, de la Agencia Europea|Space, from the European agency|https://www.esa.int/kids/es/home|esa.int
+kids.nationalgeographic.com|8|Ciencias|National Geographic Kids|Animales y países, en inglés|Animals and countries|https://kids.nationalgeographic.com/|assets-cdn.nationalgeographic.com,i.natgeofe.com
+learnenglishkids.britishcouncil.org|8|Inglés|LearnEnglish Kids|Canciones, cuentos y juegos en inglés|Songs, stories and games to learn English|https://learnenglishkids.britishcouncil.org/|britishcouncil.org
+learnenglishteens.britishcouncil.org|13|Inglés|LearnEnglish Teens|Para seguir a partir de los 13|From the age of 13|https://learnenglishteens.britishcouncil.org/|britishcouncil.org
+dictionary.cambridge.org|9|Inglés|Cambridge Dictionary|Diccionario inglés-español con pronunciación|English-Spanish dictionary with audio|https://dictionary.cambridge.org/es/|cambridge.org
+dle.rae.es|8|Lengua|Diccionario de la RAE|Qué significa cada palabra|Dictionary of the Spanish language|https://dle.rae.es/|rae.es
+es.wiktionary.org|11|Lengua|Wikcionario|Palabras, sinónimos y de dónde vienen|Words, synonyms and origins (in Spanish)|https://es.wiktionary.org/|upload.wikimedia.org,thumb.wikimedia.org
+cvc.cervantes.es|10|Lengua|Centro Virtual Cervantes|Lecturas paso a paso y pasatiempos|Graded readings and word games (in Spanish)|https://cvc.cervantes.es/aula/pasatiempos/|
+www.cervantesvirtual.com|11|Lengua|Biblioteca Virtual Cervantes|Cuentos y libros enteros, gratis|Whole books and stories, free (in Spanish)|https://www.cervantesvirtual.com/|cervantesvirtual.com,fonts.googleapis.com,fonts.gstatic.com
+www.gutenberg.org|12|Inglés|Proyecto Gutenberg|Libros clásicos gratis|Classic books, free|https://www.gutenberg.org/|gutenberg.org
+www.ign.es|10|Geografía|Instituto Geográfico Nacional|Mapas, terremotos y volcanes de España|Maps, earthquakes and volcanoes of Spain|https://www.ign.es/|ign.es,cnig.es
+www.openstreetmap.org|9|Geografía|OpenStreetMap|El mapa del mundo entero, calle a calle|The map of the whole world|https://www.openstreetmap.org/|openstreetmap.org
+scratch.mit.edu|8|Informática|Scratch|Programar tus juegos con bloques|Program your own games with blocks|https://scratch.mit.edu/|scratch.org
+studio.code.org|8|Informática|Code.org|Cursos para aprender a programar|Courses to learn programming|https://studio.code.org/courses|code.org,global.localizecdn.com
+blockly.games|8|Informática|Juegos de Blockly|Laberintos y tortugas que se programan|Mazes and turtles you program|https://blockly.games/?lang=es|
+makecode.microbit.org|10|Informática|MakeCode micro:bit|Programar una placa, también simulada|Program a small board, also simulated|https://makecode.microbit.org/|makecode.com,microbit.org
+www.typing.com|9|Informática|Typing.com|Escribir con todos los dedos|Touch typing|https://www.typing.com/|typing.com,fonts.googleapis.com,fonts.gstatic.com
+www.incibe.es|8|Informática|Internet segura|Consejos y juegos para no tener sustos en la red|Advice and games to stay safe online (in Spanish)|https://www.incibe.es/menores/|incibe.es,is4k.es
+www.museodelprado.es|10|Arte|Museo del Prado|Los cuadros del museo, de cerca|The paintings of the museum, up close|https://www.museodelprado.es/|museodelprado.es
+www.kiddle.co|12|Buscadores|Kiddle|Buscador pensado para niños|A search engine made for children|https://es.kiddle.co/|kiddle.co

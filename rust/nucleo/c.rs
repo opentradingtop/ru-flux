@@ -51,6 +51,9 @@ pub struct Tarea {
     pub espera: *const MutexC,
     /// Cuántos cerrojos tiene cogidos.
     pub candados: u32,
+    /// Ciclos trabajados y ciclos esperando a la memoria, si alguien lo está mirando (`bus.rs`).
+    pub ciclos: u64,
+    pub parados: u64,
 }
 pub const SUCESOS: usize = 128;
 pub const LISTA: i32 = 0;
@@ -121,7 +124,7 @@ pub struct Arranque {
 }
 
 const _: () = assert!(offset_of!(Tarea, nombre) == 16 && offset_of!(Tarea, proceso) == 48 && offset_of!(Tarea, fx) == 608 && offset_of!(Tarea, ev_lee) == 4720);
-const _: () = assert!(offset_of!(Tarea, tics) == 4736 && offset_of!(Tarea, con_bases) == 4764 && offset_of!(Tarea, ceder) == 4766 && offset_of!(Tarea, lazo) == 4776 && size_of::<Tarea>() == 4824);
+const _: () = assert!(offset_of!(Tarea, tics) == 4736 && offset_of!(Tarea, con_bases) == 4764 && offset_of!(Tarea, ceder) == 4766 && offset_of!(Tarea, lazo) == 4776 && size_of::<Tarea>() == 4840);
 const _: () = assert!(offset_of!(Proceso, nombre) == 4 && offset_of!(Proceso, cr3) == 40 && offset_of!(Proceso, archivos) == 80 && offset_of!(Proceso, matado) == 336);
 const _: () = assert!(offset_of!(Proceso, paginas) == 1368 && offset_of!(Proceso, zonas) == 1400 && offset_of!(Proceso, lx) == 2176 && offset_of!(Proceso, idos) == 2184 && offset_of!(Proceso, fabrica) == 2192 && size_of::<Proceso>() == 2200);
 const _: () = assert!(size_of::<Marco>() == 176 && size_of::<InfoProceso>() == 56);

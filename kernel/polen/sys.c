@@ -44,11 +44,12 @@ void lx_return(regs_t *r) { if (!cur->lx || !lx_pending()) return; cur->nopre++;
 
 /* llamada 123 del sistema, solo para el programa "polen": 0 preparar la capa con un paquete, 1 lanzar un programa de Linux, 2 descriptor
    que avisa de los sucesos de ventana, 3 segundos que hay que sumar a la hora, 4 estado (procesos, hilos, memoria), 5 traza,
-   6 parar (1) o seguir (0) todos los programas de Linux: para copiar sus archivos en un instante coherente */
+   6 parar (1) o seguir (0) todos los programas de Linux: para copiar sus archivos en un instante coherente, 7 dejarles ver una carpeta,
+   8 la proxima vez, montar el paquete de cero */
 static int nt; static void cnt(task_t *t, void *a) { nt++; }
 long lx_native(u64 op, u64 a, u64 b) {
-    if (strcmp(cur->proc->name, "polen") || sess_guest()) return E_ACCES; cur->nopre++; long r = E_INVAL; char p[256];
-    if (op == 0) { if (user_str((char *)a, p, 256) >= 0) r = lx_enable(p); }
+    if (strcmp(cur->proc->name, "polen") || sess_modo() == 2) return E_ACCES; cur->nopre++; long r = E_INVAL; char p[256];
+    if (op == 0) { if (user_str((char *)a, p, 256) >= 0) r = sess_ninos() && strcmp(p, "/sys/PROGRAMAS/FIREFOX.ZPK") ? E_ACCES : lx_enable(p); }   /* con los ninos, solo el Firefox que haya instalado el administrador */
     else if (!LP) r = E_INVAL;
     else if (op == 1) { if (b && b < 65536 && user_ok((void *)a, b) && !((char *)a)[b - 1]) r = lx_spawn((char *)a, b); }
     else if (op == 2) r = ipc_evq();
@@ -57,5 +58,6 @@ long lx_native(u64 op, u64 a, u64 b) {
     else if (op == 5) { if (a == 1) { for (int k = 0; k < 24; k++) { int m = 0; for (int i = 1; i < 512; i++) if (tcount[i] > tcount[m]) m = i; if (!tcount[m]) break; kprintf("polen: llamada %d: %lu veces, %lu ms\n", m, count[m], tcount[m] / tsc_khz); tcount[m] = 0; count[m] = 0; } } else if (a == 2) { if (b == 1) smp_dump(); lx_sampling = b == 2 ? 0 : b == 3 ? 3 : 1; } else lx_trace = b; r = 0; }
     else if (op == 6) { lx_hielo(a != 0); r = 0; }
     else if (op == 7) { if (user_str((char *)a, p, 256) >= 0) r = fs_permite(p); }
+    else if (op == 8) { fs_olvida(LP->root); r = 0; }
     cur->nopre--; return r;
 }

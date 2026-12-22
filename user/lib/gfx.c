@@ -68,6 +68,8 @@ int g_text2(zwin *w, int x, int y, const char *s, u32 c, int sc) { s = trl(s); i
     }
     return x - x0;
 }
+/* texto en varios renglones de mw de ancho, cortado por los espacios; devuelve donde acaba */
+int g_parrafo(zwin *w, int x, int y, int mw, const char *s, u32 c) { char l[200]; int n = 0, sp = -1; const char *p = s; while (*p) { n = 0; sp = -1; int cw = 0; const char *q = p; while (*q && *q != '\n' && cw < mw / 8 && n < 198) { if (*q == ' ') sp = n; if ((*q & 0xC0) != 0x80) cw++; l[n++] = *q++; } if (*q && *q != '\n' && sp > 0) n = sp; l[n] = 0; g_text(w, x, y, l, c); y += 20; p += n; while (*p == ' ') p++; if (*p == '\n') p++; } return y; }
 int g_textw(const char *s) { s = trl(s); int n = 0; while (utf8_next(&s)) n += 8; return n; }
 void g_image(zwin *w, int x, int y, int a, int b, const u32 *p) {
     int x0 = MAX(x, w->cx0), y0 = MAX(y, w->cy0), x1 = MIN(x + a, w->cx1), y1 = MIN(y + b, w->cy1);
@@ -156,21 +158,25 @@ int ui_input_menu(zwin *w, char *b, int cap, int *cur, zevent *e) { static const
     int r = ui_menu(sx, sy, it, 4); if (r < 0) return 0; static const int ch[] = {24, 3, 22, 1}; zevent k = {0}; k.type = EV_KEY; k.ch = ch[r]; k.mods = M_CTRL; return ui_input_key(b, cap, cur, &k); }
 /* dialogos modales: ventana propia con su bucle */
 static int dialog(const char *title, const char *msg, char *buf, int cap) {
-    msg = tr(msg);
-    int w = MAX(340, g_textw(msg) + 40), h = buf ? 130 : 104; zsys s; z_sysinfo(&s);
+    msg = tr(msg); char m[600]; strncpy0(m, msg, sizeof m); char *l[8] = {m}; int nl = 1;
+    if (g_textw(m) > 720) for (char *p = m, *sp = 0; *p; p++) {   /* los mensajes largos, en varias lineas: en una no caben en pantallas pequenas */
+        if (*p != ' ') continue;
+        *p = 0; if (sp && nl < 8 && g_textw(l[nl - 1]) > 560) { *sp = 0; l[nl++] = sp + 1; } *p = ' '; sp = p;
+        if (!strchr(p + 1, ' ') && nl < 8 && g_textw(l[nl - 1]) > 560) { *p = 0; l[nl++] = p + 1; } }
+    int w = 340, h = (buf ? 130 : 104) + (nl - 1) * 20; for (int i = 0; i < nl; i++) w = MAX(w, g_textw(l[i]) + 40); zsys s; z_sysinfo(&s);
     zwin *d = zw_new(title, (s.scr_w - w) / 2, (s.scr_h - h) / 2, w, h, WF_DECOR); if (!d) return 0;
-    int cur = buf ? strlen(buf) : 0, res = -1, redraw = 1, by = h - 38; zevent e;
+    int cur = buf ? strlen(buf) : 0, res = -1, redraw = 1, by = h - 38, iy = 40 + (nl - 1) * 20; zevent e;
     while (res < 0) {
         if (redraw) {
-            g_clear(d, UI_BG); g_text(d, 16, 14, msg, UI_TEXT);
-            if (buf) ui_input(d, 16, 40, w - 32, 26, buf, cur, 1);
+            g_clear(d, UI_BG); for (int i = 0; i < nl; i++) g_text(d, 16, 14 + i * 20, l[i], UI_TEXT);
+            if (buf) ui_input(d, 16, iy, w - 32, 26, buf, cur, 1);
             ui_button(d, w - 196, by, 84, 28, "Cancelar", 0); ui_button(d, w - 100, by, 84, 28, "Aceptar", 2); zw_present(d); redraw = 0;
         }
         if (!z_event(&e, -1) || e.win != (u32)d->id) continue;
         if (e.type == EV_CLOSE) res = 0;
         else if (e.type == EV_KEY) { if (e.ch == '\n') res = 1; else if (e.ch == 27) res = 0; else if (buf && ui_input_key(buf, cap, &cur, &e)) redraw = 1; }
         else if (e.type == EV_DOWN) { if (ui_in(e.x, e.y, w - 100, by, 84, 28)) res = 1; else if (ui_in(e.x, e.y, w - 196, by, 84, 28)) res = 0;
-            else if (buf && ui_in(e.x, e.y, 16, 40, w - 32, 26)) { if (e.btn & 2) ui_input_menu(d, buf, cap, &cur, &e); else ui_input_click(d, &e, buf, &cur); redraw = 1; } }
+            else if (buf && ui_in(e.x, e.y, 16, iy, w - 32, 26)) { if (e.btn & 2) ui_input_menu(d, buf, cap, &cur, &e); else ui_input_click(d, &e, buf, &cur); redraw = 1; } }
     }
     zw_close(d); return res;
 }

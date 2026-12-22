@@ -106,6 +106,8 @@ native_w:   .word 0
 native_h:   .word 0
 load_dest:  .long 0
 load_left:  .long 0
+load_tries: .byte 0
+    .balign 4
 
 stage2:
     # CPU de 64 bits? Si no, se carga el sistema de 32 bits
@@ -372,7 +374,8 @@ load_high:
     cmp $64, %ecx
     jbe 2f
     mov $64, %ecx
-2:  mov %cx, dap_n
+2:  movb $8, load_tries             # un error suelto de la memoria USB no impide arrancar: se reinicia el disco y se repite
+4:  mov %cx, dap_n
     movw $0, dap_off
     movw $BUF_SEG, dap_seg
     push %ecx
@@ -382,7 +385,15 @@ load_high:
     int $0x13
     pop %ecx
     jnc 3f
-    mov $msg_read, %si
+    decb load_tries
+    jz  5f
+    push %ecx
+    xor %ax, %ax
+    mov boot_drive, %dl
+    int $0x13
+    pop %ecx
+    jmp 4b
+5:  mov $msg_read, %si
     jmp fatal
 3:  addl %ecx, dap_lba
     subl %ecx, load_left

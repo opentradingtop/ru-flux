@@ -87,25 +87,79 @@ Cambridge, formerly ORL). The weights contain no photos.
 -------------------------------------------------------------------------
 WiFi / WiFi
 
-El controlador de la tarjeta Intel Centrino Advanced-N 6205 (rust/nucleo/wifi.rs)
+El controlador de las tarjetas Intel Centrino 6205, 1000, 6200 y 6300 (rust/nucleo/wifi.rs)
 y todo rust/wifi son código propio. Para el orden de los pasos al encender la
 tarjeta y el sitio de cada dato se consultó el controlador iwn de OpenBSD
 (sys/dev/pci/if_iwn.c, Copyright (c) 2007-2010 Damien Bergamini, licencia ISC);
 no se ha copiado su código.
 
-The driver for the Intel Centrino Advanced-N 6205 card (rust/nucleo/wifi.rs)
+The driver for the Intel Centrino 6205, 1000, 6200 and 6300 cards (rust/nucleo/wifi.rs)
 and all of rust/wifi are original code. The OpenBSD iwn driver
 (sys/dev/pci/if_iwn.c, Copyright (c) 2007-2010 Damien Bergamini, ISC license)
 was consulted for the bring-up order and the layout of the card's data; none of
 its code was copied.
 
-Ru Flux no incluye el programa de Intel que se carga dentro de la tarjeta
-(iwlwifi-6000g2a-6.ucode). Se copia aparte en la memoria, en ZUNZUN/FIRMWARE/,
+Ru Flux no incluye los programas de Intel que se cargan dentro de la tarjeta
+(iwlwifi-6000g2a-6.ucode, iwlwifi-1000-5.ucode, iwlwifi-6000-4.ucode). Se copian aparte en la memoria, en ZUNZUN/FIRMWARE/,
 junto con su licencia (LICENCE.iwlwifi-firmware, Copyright (c) Intel
-Corporation), que permite redistribuirlo sin modificarlo.
+Corporation), que permite redistribuirlos sin modificarlos.
 
 Ru Flux does not include the Intel firmware loaded into the card
-(iwlwifi-6000g2a-6.ucode). It is copied separately to the USB stick, in
+(iwlwifi-6000g2a-6.ucode, iwlwifi-1000-5.ucode, iwlwifi-6000-4.ucode). It is copied separately to the USB stick, in
 ZUNZUN/FIRMWARE/, together with its license (LICENCE.iwlwifi-firmware,
 Copyright (c) Intel Corporation), which allows redistribution without
 modification.
+
+-------------------------------------------------------------------------
+Hora, ajedrez, música, llavero, contactos, niños y Escuela /
+Time, chess, music, keychain, contacts, children and School
+
+Todo es código propio. Las reglas de las zonas horarias (user/lib/zonas_tab.h)
+salen de la base de datos tz, que es de dominio público (iana.org/time-zones).
+ESCAQUE es de Tony Fluxá: las lecciones y los textos son los suyos. El reproductor
+de música se inspira en la forma de usar los de los años 90; no lleva código,
+imágenes ni nombres de ninguno. El llavero sigue las normas públicas RFC 7914
+(scrypt), RFC 8439 (ChaCha20) y RFC 2104 (HMAC). Los ejercicios, los textos, las
+banderas y los mapas de la Escuela se han hecho para Ru Flux. El filtro familiar
+del modo niños pregunta al servicio público 1.1.1.3 de Cloudflare, solo si se
+elige. Las webs de user/res/ninos.txt son de sus dueños; aquí solo van sus
+direcciones. WhatsApp es una marca de WhatsApp LLC: Contactos solo abre su web.
+
+All of it is original code. The time zone rules (user/lib/zonas_tab.h) come from
+the tz database, which is in the public domain (iana.org/time-zones). ESCAQUE is
+by Tony Fluxá: its lessons and texts are the author's. The music player is inspired by
+how the players of the nineties were used; it carries no code, images or names
+from any of them. The keychain follows the public standards RFC 7914 (scrypt),
+RFC 8439 (ChaCha20) and RFC 2104 (HMAC). The School's exercises, texts, flags and
+maps were made for Ru Flux. The family filter of the children's mode asks
+Cloudflare's public 1.1.1.3 service, only if chosen. The websites in
+user/res/ninos.txt belong to their owners; only their addresses are included.
+WhatsApp is a trademark of WhatsApp LLC: Contacts only opens its website.
+
+-------------------------------------------------------------------------
+Panel táctil, Monitor, modelos locales y Actualizar Firefox /
+Touchpad, Monitor, local models and Update Firefox
+
+Todo es código propio. Se consultaron, sin copiar código: el controlador de
+paneles Synaptics de Haiku (licencia MIT), por el formato de los datos del
+panel; la documentación de Intel, de coreboot y de OProfile, por los contadores
+del procesador y del controlador de memoria; la descripción del formato GGUF
+(ggml, licencia MIT); y la de los paquetes de Alpine Linux.
+
+All of it is original code. The following were consulted, with no code copied:
+Haiku's Synaptics touchpad driver (MIT license), for the format of the pad's
+data; the documentation of Intel, coreboot and OProfile, for the processor and
+memory controller counters; the description of the GGUF format (ggml, MIT
+license); and that of Alpine Linux packages.
+
+user/res/alpine.txt lleva la clave pública con la que Alpine Linux firma sus
+listas de paquetes. Ru Flux no incluye ni distribuye Firefox ni paquetes de
+Alpine: los descarga el equipo de cada usuario, de Alpine y de Mozilla. Los
+modelos de lenguaje tampoco van incluidos: cada uno tiene su propia licencia,
+que LUMEN enseña antes de descargarlo.
+
+user/res/alpine.txt contains the public key Alpine Linux signs its package
+lists with. Ru Flux neither includes nor distributes Firefox or Alpine
+packages: each user's computer downloads them from Alpine and Mozilla. Language
+models are not included either: each has its own license, which LUMEN shows
+before downloading it.

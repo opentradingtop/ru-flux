@@ -98,6 +98,9 @@ $(patsubst %,$(B)/rd/%,$(JSAPPS)): EXTRA := $(CBOBJ)
 $(patsubst %,$(B)/rd/%,$(JSAPPS)): $(CBOBJ)
 # Alquimia: el motor esta en user/apps/alquimia/*.c y entra por #include en user/apps/alquimia.c
 $(B)/a/alquimia.o: $(wildcard user/apps/alquimia/*.c) user/lib/zcrypto.h
+# Configuracion: user/apps/config/*.c entra por #include en user/apps/config.c
+$(B)/a/config.o: $(wildcard user/apps/config/*.c)
+$(B)/a/term.o: $(wildcard user/apps/term/*.c user/apps/term/*.h)
 # Escritorio remoto: user/apps/remoto/*.c entra por #include en user/apps/remoto.c (lo mismo se compila para Linux)
 $(B)/a/remoto.o: $(wildcard user/apps/remoto/*.c user/apps/remoto/*.h) user/lib/zcrypto.h
 # Polen (programas de Linux): el servidor de ventanas entra por #include en user/apps/polen.c; la capa del kernel, en kernel/polen
@@ -114,12 +117,12 @@ $(B)/rd/apps: EXTRA := $(WOBJ)
 $(B)/rd/apps: $(WOBJ)
 $(B)/rd/browser: EXTRA := $(WOBJ)
 $(B)/rd/browser: $(WOBJ)
-# programas de prueba (tools/pruebas/nucleos y camara): no van en el sistema
+# programas de prueba (tools/pruebas/nucleos, camara y panel): no van en el sistema
 define de_prueba
 $(B)/pru/%: tools/pruebas/$(1)/%.c $(LOBJ) user/lib/z.h user/lib/app.ld
 	mkdir -p $(B)/pru && $(CC) $(UCFLAGS) -c $$< -o $$@.o && $(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $$@ $(LOBJ) $$@.o
 endef
-$(foreach d,nucleos camara,$(eval $(call de_prueba,$(d))))
+$(foreach d,nucleos camara panel,$(eval $(call de_prueba,$(d))))
 $(B)/rd/%: $(B)/a/%.o $(LOBJ) user/lib/app.ld | $(B)/rd
 	$(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $@ $(LOBJ) $< $(EXTRA)
 

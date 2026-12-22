@@ -11,16 +11,16 @@ R := $(B)/rs
 RFL := --edition 2024 -C opt-level=2 -C panic=abort -C overflow-checks=on -C relocation-model=static -C force-unwind-tables=no -C codegen-units=1 -D warnings -A dead_code --sysroot $(R)/base
 KRFL := $(RFL) --target x86_64-unknown-none -C code-model=kernel -L $(R)/k
 URFL := $(RFL) --target x86_64-unknown-linux-gnu -C code-model=small -L $(R)/u
-KRPIEZAS := comun ventanas entrada memoria nucleos usb sonido red cara wifi
+KRPIEZAS := comun ventanas entrada memoria nucleos usb sonido red cara wifi filtro
 RUAPPS := $(patsubst rust/programas/%.rs,%,$(wildcard rust/programas/*.rs))
 
 $(R)/base/listo: tools/rust_base.sh
 	PATH="$(dir $(RUSTUP)):$$PATH" RU_RUST=$(RU_RUST) bash tools/rust_base.sh "$(CURDIR)/$(R)/base"
-$(R)/k/libru_comun.rlib: rust/comun/lib.rs $(R)/base/listo
+$(R)/k/libru_comun.rlib: rust/comun/lib.rs $(wildcard rust/comun/*.rs) $(R)/base/listo
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_comun --crate-type rlib --out-dir $(R)/k $<
 $(R)/k/libru_ventanas.rlib: $(wildcard rust/ventanas/*.rs) kernel/font8x16.h $(R)/base/listo
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_ventanas --crate-type rlib --out-dir $(R)/k rust/ventanas/lib.rs
-$(R)/k/libru_entrada.rlib: rust/entrada/lib.rs $(R)/base/listo
+$(R)/k/libru_entrada.rlib: rust/entrada/lib.rs $(wildcard rust/entrada/*.rs) $(R)/base/listo
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_entrada --crate-type rlib --out-dir $(R)/k $<
 $(R)/k/libru_memoria.rlib: rust/memoria/lib.rs $(R)/base/listo
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_memoria --crate-type rlib --out-dir $(R)/k $<
@@ -34,11 +34,16 @@ $(R)/k/libru_red.rlib: rust/red/lib.rs $(R)/base/listo
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_red --crate-type rlib --out-dir $(R)/k $<
 $(R)/k/libru_wifi.rlib: $(wildcard rust/wifi/*.rs) $(R)/base/listo
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_wifi --crate-type rlib --out-dir $(R)/k rust/wifi/lib.rs
+# el modo niños: a que sitios se puede ir (el nucleo) y la portada (el escritorio)
+$(R)/k/libru_filtro.rlib: $(wildcard rust/filtro/*.rs) $(R)/base/listo
+	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_filtro --crate-type rlib --out-dir $(R)/k rust/filtro/lib.rs
+$(R)/u/libru_filtro.rlib: $(wildcard rust/filtro/*.rs) $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_filtro --crate-type rlib --out-dir $(R)/u rust/filtro/lib.rs
 $(R)/k/libru_cara.rlib: $(wildcard rust/cara/*.rs rust/cara/*.bin) $(R)/base/listo
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_cara --crate-type rlib --out-dir $(R)/k rust/cara/lib.rs
 $(R)/u/libru_cara.rlib: $(wildcard rust/cara/*.rs rust/cara/*.bin) $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_cara --crate-type rlib --out-dir $(R)/u rust/cara/lib.rs
-$(R)/u/libru_comun.rlib: rust/comun/lib.rs $(R)/base/listo
+$(R)/u/libru_comun.rlib: rust/comun/lib.rs $(wildcard rust/comun/*.rs) $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_comun --crate-type rlib --out-dir $(R)/u $<
 $(R)/u/libru_gps.rlib: $(wildcard rust/gps/*.rs) $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_gps --crate-type rlib --out-dir $(R)/u rust/gps/lib.rs
@@ -49,16 +54,16 @@ $(R)/u/libru_pdf.rlib: $(wildcard rust/pdf/*.rs) $(R)/base/listo
 $(R)/u/libru_sonido.rlib: rust/sonido/lib.rs rust/sonido/cambio.rs $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_sonido --crate-type rlib --out-dir $(R)/u $<
 UPIEZAS := comun gps vision sonido cara
-$(R)/u/libru_programa.rlib: rust/programa/lib.rs $(addprefix rust/programa/,serie.rs camara.rs microfono.rs video.rs ojo.rs) $(foreach p,$(UPIEZAS),$(R)/u/libru_$(p).rlib)
-	$(RC) $(URFL) --crate-name ru_programa --crate-type rlib $(foreach p,$(UPIEZAS),--extern ru_$(p)=$(R)/u/libru_$(p).rlib) --out-dir $(R)/u $<
+$(R)/u/libru_programa.rlib: $(filter-out rust/programa/lugar_c.rs,$(wildcard rust/programa/*.rs)) $(foreach p,$(UPIEZAS),$(R)/u/libru_$(p).rlib)
+	$(RC) $(URFL) --crate-name ru_programa --crate-type rlib $(foreach p,$(UPIEZAS),--extern ru_$(p)=$(R)/u/libru_$(p).rlib) --out-dir $(R)/u rust/programa/lib.rs
 # nucleo
 $(R)/k/libru_nucleo.a: $(wildcard rust/nucleo/*.rs rust/nucleo/usb/*.rs) $(foreach p,$(KRPIEZAS),$(R)/k/libru_$(p).rlib)
 	$(RC) $(KRFL) -C lto=fat --crate-name ru_nucleo --crate-type staticlib $(foreach p,$(KRPIEZAS),--extern ru_$(p)=$(R)/k/libru_$(p).rlib) --out-dir $(R)/k rust/nucleo/lib.rs
 # la imagen de Ru Flux, y lo que el escritorio (que sigue en C) tiene ya en Rust
 $(R)/u/libru_marca.rlib: rust/marca/lib.rs $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_marca --crate-type rlib --out-dir $(R)/u $<
-$(R)/u/libescritorio_c.a: $(wildcard rust/escritorio/*.rs) $(R)/u/libru_marca.rlib $(R)/u/libru_programa.rlib
-	$(RC) $(URFL) -C lto=fat --crate-name escritorio_c --crate-type staticlib --extern ru_marca=$(R)/u/libru_marca.rlib --extern ru_programa=$(R)/u/libru_programa.rlib -o $@ rust/escritorio/lib.rs
+$(R)/u/libescritorio_c.a: $(wildcard rust/escritorio/*.rs) $(R)/u/libru_marca.rlib $(R)/u/libru_llavero.rlib $(R)/u/libru_programa.rlib
+	$(RC) $(URFL) -C lto=fat --crate-name escritorio_c --crate-type staticlib --extern ru_marca=$(R)/u/libru_marca.rlib --extern ru_llavero=$(R)/u/libru_llavero.rlib --extern ru_programa=$(R)/u/libru_programa.rlib -o $@ rust/escritorio/lib.rs
 $(B)/rd/desktop: EXTRA := $(R)/u/libescritorio_c.a
 $(B)/rd/desktop: $(R)/u/libescritorio_c.a
 # Lector PDF: rellenar formularios, escribir, marcar y firmar (rust/lector, con rust/pdf)
@@ -77,6 +82,21 @@ $(R)/u/libescritor_c.a: rust/escritor/c.rs $(R)/u/libru_escritor.rlib $(R)/u/lib
 	$(RC) $(URFL) -C lto=fat --crate-name escritor_c --crate-type staticlib --extern ru_escritor=$(R)/u/libru_escritor.rlib --extern ru_oficina=$(R)/u/libru_oficina.rlib --extern ru_programa=$(R)/u/libru_programa.rlib -o $@ $<
 $(B)/rd/escritor: EXTRA := $(R)/u/libescritor_c.a
 $(B)/rd/escritor: $(R)/u/libescritor_c.a
+# LUMEN: modelos en el propio equipo (rust/modelo: el motor; user/apps/lumen/local.c: elegir, buscar y descargar). Las cuentas van mas optimizadas
+$(R)/u/libru_modelo.rlib: $(filter-out rust/modelo/c.rs,$(wildcard rust/modelo/*.rs)) $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(subst opt-level=2,opt-level=3,$(URFL)) --crate-name ru_modelo --crate-type rlib --out-dir $(R)/u rust/modelo/lib.rs
+$(R)/u/libmodelo_c.a: rust/modelo/c.rs $(R)/u/libru_modelo.rlib $(R)/u/libru_programa.rlib
+	$(RC) $(subst opt-level=2,opt-level=3,$(URFL)) -C lto=fat --crate-name modelo_c --crate-type staticlib --extern ru_modelo=$(R)/u/libru_modelo.rlib --extern ru_programa=$(R)/u/libru_programa.rlib -o $@ $<
+$(B)/a/lumen.o: user/apps/lumen/local.c user/apps/lumen/local.h
+$(B)/rd/lumen: EXTRA := $(R)/u/libmodelo_c.a
+$(B)/rd/lumen: $(R)/u/libmodelo_c.a
+# Actualizar Firefox (rust/paquete: comprobar los paquetes de Alpine y rehacer el .zpk; user/apps/renueva.c: la ventana y las descargas)
+$(R)/u/libru_paquete.rlib: $(filter-out rust/paquete/c.rs,$(wildcard rust/paquete/*.rs)) $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(subst opt-level=2,opt-level=3,$(URFL)) --crate-name ru_paquete --crate-type rlib --out-dir $(R)/u rust/paquete/lib.rs
+$(R)/u/libpaquete_c.a: rust/paquete/c.rs $(R)/u/libru_paquete.rlib $(R)/u/libru_programa.rlib
+	$(RC) $(subst opt-level=2,opt-level=3,$(URFL)) -C lto=fat --crate-name paquete_c --crate-type staticlib --extern ru_paquete=$(R)/u/libru_paquete.rlib --extern ru_programa=$(R)/u/libru_programa.rlib -o $@ $<
+$(B)/rd/renueva: EXTRA := $(R)/u/libpaquete_c.a
+$(B)/rd/renueva: $(R)/u/libpaquete_c.a
 # Polen: el GPS para Firefox, y dos bibliotecas de Linux hechas aqui desde cero: la libudev con la que Firefox encuentra los puertos serie
 # y el modulo de ALSA con el que suena y oye el microfono. Van dentro del programa y se dejan en el arbol del paquete al abrirlo
 $(R)/u/liblugar_c.a: rust/programa/lugar_c.rs $(R)/u/libru_programa.rlib
@@ -95,34 +115,47 @@ $(R)/u/alsa.so: rust/polen/alsa.rs rust/polen/base.rs rust/sonido/cambio.rs rust
 $(B)/a/polen.o: $(R)/u/libudev.so.1 $(R)/u/alsa.so tools/polen/asound.conf
 $(B)/rd/polen: EXTRA := $(R)/u/liblugar_c.a
 $(B)/rd/polen: $(R)/u/liblugar_c.a
+# ESCAQUE, el ajedrez con entrenador (rust/ajedrez: reglas, motor, lecciones y dibujo de las piezas)
+$(R)/u/libru_ajedrez.rlib: $(wildcard rust/ajedrez/*.rs rust/ajedrez/*.txt) $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(subst opt-level=2,opt-level=3,$(URFL)) --crate-name ru_ajedrez --crate-type rlib --out-dir $(R)/u rust/ajedrez/lib.rs
+# el reproductor de música (rust/musica: formatos, etiquetas, ecualizador, biblioteca y lista) y el llavero (rust/llavero: cifrado, fichas y generador)
+$(R)/u/libru_llavero.rlib: $(wildcard rust/llavero/*.rs) rust/paquete/sumas.rs rust/comun/llano.rs rust/comun/tabla.rs $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(subst opt-level=2,opt-level=3,$(URFL)) --crate-name ru_llavero --crate-type rlib --out-dir $(R)/u rust/llavero/lib.rs
+$(R)/u/libru_musica.rlib: $(wildcard rust/musica/*.rs) rust/comun/llano.rs $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(subst opt-level=2,opt-level=3,$(URFL)) --crate-name ru_musica --crate-type rlib --out-dir $(R)/u rust/musica/lib.rs
+# la libreta de contactos (rust/contactos: tarjetas vCard, teléfonos y tablas)
+$(R)/u/libru_contactos.rlib: $(wildcard rust/contactos/*.rs) rust/comun/llano.rs rust/comun/tabla.rs $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_contactos --crate-type rlib --out-dir $(R)/u rust/contactos/lib.rs
+# la Escuela: lo que se pregunta y las reglas de los juegos (rust/escuela)
+$(R)/u/libru_escuela.rlib: $(wildcard rust/escuela/*.rs rust/escuela/datos/*) $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_escuela --crate-type rlib --out-dir $(R)/u rust/escuela/lib.rs
+$(R)/u/escuela.a: $(wildcard rust/programas/escuela/*.rs)
 # programas
-$(R)/u/%.a: rust/programas/%.rs $(R)/u/libru_programa.rlib $(R)/u/libru_marca.rlib rust.mk user/lib/version.h
-	RU_VERSION="$(RU_VERSION)" RU_FECHA="$(RU_FECHA)" RU_BASE="$(RU_BASE)" $(RC) $(URFL) -C lto=fat --crate-name $* --crate-type staticlib --extern ru_programa=$(R)/u/libru_programa.rlib --extern ru_marca=$(R)/u/libru_marca.rlib -o $@ $<
+$(R)/u/%.a: rust/programas/%.rs $(R)/u/libru_programa.rlib $(R)/u/libru_marca.rlib $(R)/u/libru_ajedrez.rlib $(R)/u/libru_musica.rlib $(R)/u/libru_llavero.rlib $(R)/u/libru_contactos.rlib $(R)/u/libru_escuela.rlib rust.mk user/lib/version.h
+	RU_VERSION="$(RU_VERSION)" RU_FECHA="$(RU_FECHA)" RU_BASE="$(RU_BASE)" $(RC) $(URFL) -C lto=fat --crate-name $* --crate-type staticlib --extern ru_programa=$(R)/u/libru_programa.rlib --extern ru_marca=$(R)/u/libru_marca.rlib --extern ru_ajedrez=$(R)/u/libru_ajedrez.rlib --extern ru_musica=$(R)/u/libru_musica.rlib --extern ru_llavero=$(R)/u/libru_llavero.rlib --extern ru_contactos=$(R)/u/libru_contactos.rlib --extern ru_escuela=$(R)/u/libru_escuela.rlib -o $@ $<
 $(patsubst %,$(B)/rd/%,$(RUAPPS)): $(B)/rd/%: $(R)/u/%.a $(LOBJ) user/lib/app.ld | $(B)/rd
 	$(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $@ $(LOBJ) --whole-archive $< --no-whole-archive
 
 # pruebas de las piezas puras, en el Mac. Las ventanas, ademas, contra las de C: misma imagen y mismos eventos
+# cada pieza es independiente de las demas: se prueban varias a la vez, y lo que dice cada una sale entero al acabar
+RP_PIEZAS := ventanas marca memoria nucleos usb gps vision sonido red cara wifi modelo paquete ajedrez musica llavero contactos filtro escuela
+RP_CONTRA_C := usb memoria ventanas entrada ajedrez
+RP := rp-c-ventanas $(patsubst %,rp-%,comun entrada $(RP_PIEZAS) pdf oficina) $(patsubst %,rp-c-%,$(filter-out ventanas,$(RP_CONTRA_C)))
+RP_DICE = >$(R)/h/$@.txt 2>&1; s=$$?; cat $(R)/h/$@.txt; exit $$s
 rust-probar:
-	@mkdir -p $(R)/h && $(RC) --edition 2024 --test -D warnings -o $(R)/h/comun rust/comun/lib.rs && $(R)/h/comun
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/ventanas rust/ventanas/lib.rs && $(R)/h/ventanas
-	@$(RC) --edition 2024 --test -D warnings -o $(R)/h/entrada rust/entrada/lib.rs && $(R)/h/entrada
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/marca rust/marca/lib.rs && $(R)/h/marca
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/memoria rust/memoria/lib.rs && $(R)/h/memoria
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/nucleos rust/nucleos/lib.rs && $(R)/h/nucleos
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/usb rust/usb/lib.rs && $(R)/h/usb
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/gps rust/gps/lib.rs && $(R)/h/gps
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/vision rust/vision/lib.rs && $(R)/h/vision
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/sonido rust/sonido/lib.rs && $(R)/h/sonido
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/red rust/red/lib.rs && $(R)/h/red
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/cara rust/cara/lib.rs && $(R)/h/cara
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/wifi rust/wifi/lib.rs && $(R)/h/wifi
-	@tools/pruebas/pdf/prueba.sh $(R)/h/pdfk "$(RC)"
-	@mkdir -p $(R)/h/of && $(RC) --edition 2024 -O --crate-type rlib --crate-name ru_pdf -o $(R)/h/of/libru_pdf.rlib rust/pdf/lib.rs
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings --extern ru_pdf=$(R)/h/of/libru_pdf.rlib -o $(R)/h/of/oficina rust/oficina/lib.rs && $(R)/h/of/oficina
-	@$(RC) --edition 2024 -O --crate-type rlib --crate-name ru_oficina --extern ru_pdf=$(R)/h/of/libru_pdf.rlib -o $(R)/h/of/libru_oficina.rlib rust/oficina/lib.rs
-	@$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -L $(R)/h/of --extern ru_oficina=$(R)/h/of/libru_oficina.rlib --extern ru_pdf=$(R)/h/of/libru_pdf.rlib -o $(R)/h/of/escritor rust/escritor/lib.rs && $(R)/h/of/escritor
-	@tools/pruebas/usb/prueba.sh $(R)/h/u "$(RC)"
-	@tools/pruebas/memoria/prueba.sh $(R)/h/m "$(RC)"
-	@tools/pruebas/ventanas/prueba.sh $(R)/h/c "$(RC)"
-	@tools/pruebas/entrada/prueba.sh $(R)/h/e "$(RC)"
+	@mkdir -p $(R)/h/of && $(MAKE) -s -k -j5 $(RP)
+rp-comun rp-entrada: rp-%:
+	@( $(RC) --edition 2024 --test -D warnings -o $(R)/h/$* rust/$*/lib.rs && $(R)/h/$* ) $(RP_DICE)
+$(patsubst %,rp-%,$(RP_PIEZAS)): rp-%:
+	@( $(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -o $(R)/h/$* rust/$*/lib.rs && $(R)/h/$* ) $(RP_DICE)
+rp-pdf:
+	@tools/pruebas/pdf/prueba.sh $(R)/h/pdfk "$(RC)" $(RP_DICE)
+rp-oficina:
+	@( $(RC) --edition 2024 -O --crate-type rlib --crate-name ru_pdf -o $(R)/h/of/libru_pdf.rlib rust/pdf/lib.rs && \
+	$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings --extern ru_pdf=$(R)/h/of/libru_pdf.rlib -o $(R)/h/of/oficina rust/oficina/lib.rs && $(R)/h/of/oficina && \
+	$(RC) --edition 2024 -O --crate-type rlib --crate-name ru_oficina --extern ru_pdf=$(R)/h/of/libru_pdf.rlib -o $(R)/h/of/libru_oficina.rlib rust/oficina/lib.rs && \
+	$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -L $(R)/h/of --extern ru_oficina=$(R)/h/of/libru_oficina.rlib --extern ru_pdf=$(R)/h/of/libru_pdf.rlib -o $(R)/h/of/escritor rust/escritor/lib.rs && $(R)/h/of/escritor ) $(RP_DICE)
+$(patsubst %,rp-c-%,$(RP_CONTRA_C)): rp-c-%:
+	@tools/pruebas/$*/prueba.sh $(R)/h/c-$* "$(RC)" $(RP_DICE)
+.PHONY: $(RP)
 .PHONY: rust-probar

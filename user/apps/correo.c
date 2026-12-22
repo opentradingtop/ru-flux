@@ -302,7 +302,7 @@ static void act(int b) { char t[400];
     else if (b == 5) strcpy(msg, _("Abre un mensaje para imprimirlo"));
     else if (b == 6) { setup = 1; sf = 1; scur = strlen(A.user); int i = prov_i(A.prov); strcpy(s_imap, A.imap); strcpy(s_smtp, A.smtp); snprintf(s_sport, 8, "%d", A.sport ? A.sport : PROV[i].sport); if (!A.prov[0]) strcpy(A.prov, "gmail"); } }
 int main(const char *a) { zsys s; z_sysinfo(&s); W = zw_new("Correo", -1, 0, MIN(980, (int)s.scr_w - 40), MIN(660, (int)s.scr_h - 80), WF_DECOR | WF_RESIZE); acct_ok_cache = acct_load();
-    if (!acct_ok_cache) { strcpy(A.prov, "gmail"); act(6); } draw(); if (acct_ok_cache) { refresh(); draw(); } zevent e;
+    if (!acct_ok_cache) { strcpy(A.prov, "gmail"); act(6); } draw(); if (acct_ok_cache && !strncmp(a, "--para ", 7)) { compose(a + 7, "", "", 0); z_log("[prueba] correo: mensaje nuevo desde Contactos"); } else if (acct_ok_cache) { refresh(); draw(); } zevent e;
     for (;;) { if (!z_event(&e, 60000)) { if (ic_ok && !setup) { imap(0, "NOOP"); } continue; } if (e.type == EV_REDRAW) { draw(); if (CW) draw_compose(); continue; }
         if (CW && e.win == (u32)CW->id) { compose_ev(&e); continue; } if (e.win != (u32)W->id) continue; if (e.type == EV_CLOSE) { if (ic_ok) { imap(0, "LOGOUT"); cn_close(&IC); } return 0; } if (e.type == EV_RESIZE) { zw_resized(W, e.x, e.y); wrap((W->w - 32) / 8); draw(); continue; }
         if (e.type == EV_KEY && e.ch == 16) { act(5); draw(); continue; } if (e.type == EV_KEY && e.ch == 14) { act(1); draw(); continue; }

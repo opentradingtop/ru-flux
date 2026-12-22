@@ -1,14 +1,19 @@
-/* Sesiones: administrador con PIN de 4 cifras e invitado.
+/* Sesiones: administrador con PIN de 4 cifras, invitado y ninos.
    El PIN se guarda como SHA-256 con sal en /sys/ZUNZUN/SESION.TXT, que ningun programa puede leer.
    El invitado trabaja en /rd/tmp/invitado (memoria RAM): sus rutas /sys/... se redirigen ahi,
    no puede abrir los programas de administracion ni leer discos internos, y todo se borra al salir.
+   Los ninos (solo en 64 bits) son como un invitado al que no se le borran las cosas: su carpeta es /sys/NINOS, solo abren los programas que
+   dicen los ajustes (NINOS.TXT, que escribe Configuracion) y solo salen a las webs permitidas (rust/filtro). Con ellos activados no hay invitado.
    Es una proteccion contra el uso casual: quien lea la memoria USB en otro equipo ve los archivos. */
 #include "kernel.h"
 #define PINF "/sys/ZUNZUN/SESION.TXT"
 #define CARAF "/sys/ZUNZUN/CARA.DAT"
+#define LLAVF "/sys/ZUNZUN/LLAVERO."   /* el llavero de contrasenas (rust/programas/llavero.rs), cifrado: .DAT, y .ANT y .NUE al guardar */
 #define WIFIF "/sys/ZUNZUN/WIFI.TXT"   /* redes WiFi recordadas: nombre y clave sacada de la contrasena (rust/nucleo/wifi.rs) */
 #define HOME "/rd/tmp/invitado"
-static int mode; /* 0 sin sesion, 1 administrador, 2 invitado */
+#define NINOS "/sys/NINOS"
+#define NINOSF "/sys/ZUNZUN/NINOS.TXT"
+static int mode; /* 0 sin sesion, 1 administrador, 2 invitado, 3 ninos */
 static int fails, fails_c, apagar; static u64 wait_until;
 #define SESS_APAGAR (-200)   /* igual que en user/lib/z.h */
 static char *sstr(const char *h, const char *n) { int l = strlen(n); for (; *h; h++) if (!strncmp(h, n, l)) return (char *)h; return 0; }
@@ -80,7 +85,7 @@ long sess_cara(u64 op, u64 b, u64 c, u64 d) {
     if (op == 11) { int n = cara_nuevas; cara_nuevas = 0; return n; }
     if (op == 9) { if (mode != 1) return E_ACCES; if (cara_f) kfree(cara_f); cara_f = 0; cara_leida = 1; int e = vfs_unlink(CARAF); vfs_sync(); blk_sync(); kprintf("sesion: cara borrada (%d)\n", e); return e == E_NOENT ? 0 : e; }
     u64 tope = cara_tope(); if (!c || c > tope || !user_ok((void *)b, c) || apagar) return E_INVAL; if (!sess_has_pin()) return E_NOENT;
-    if (op == 7 || op == 10) { if (mode == 2 || !cara_hay()) return E_NOENT; if (op == 10 && mode != 1) return E_ACCES; }
+    if (op == 7 || op == 10) { if (mode >= 2 || !cara_hay()) return E_NOENT; if (op == 10 && mode != 1) return E_ACCES; }
     else { char p[8]; if (mode != 1 || user_str((char *)d, p, 8) < 0) return E_ACCES; int r = pin_check(p, 0); if (r) return r > 0 ? E_ACCES : r; }
     u8 *r = kmalloc(c); if (!r) return E_NOMEM; memcpy(r, (void *)b, c); long e;
     if (op == 10) { e = cara_parecido(cara_f, cara_n, r, c); kfree(r); return e < 0 ? E_INVAL : e | (long)cara_umbral(cara_f, cara_n) << 16; }
@@ -107,10 +112,15 @@ static void guest_home(void) {
 static int ieq(const char *a, const char *b, int n) { for (int i = 0; i < n; i++) { char x = a[i], y = b[i]; if (x >= 'a' && x <= 'z') x -= 32; if (y >= 'a' && y <= 'z') y -= 32; if (x != y) return 0; if (!x) return 1; } return 1; }
 /* rest es lo que sigue a "/sys/"; coincide con un nombre exacto o con una carpeta y lo de dentro */
 static int under(const char *rest, const char *n) { int l = strlen(n); return ieq(rest, n, l) && (rest[l] == 0 || rest[l] == '/'); }
+/* el Llavero que trae el sistema, con el administrador; y el escritorio, que al cambiar el PIN cambia tambien el del llavero */
+static int del_llavero(void) { proc_t *p = cur->proc; return !p || (mode == 1 && (p->pid == 1 || (p->fabrica && !strcmp(p->name, "llavero")))); }
 int sess_path(char *p, int write) {
     /* el archivo del PIN, la ficha de la cara y las redes WiFi no son accesibles para ningun programa */
-    { char *q = p; char t[256]; int k = 0; for (; *q && k < 255; q++) if (!(*q == '/' && k && t[k - 1] == '/')) t[k++] = *q; t[k] = 0; if (ieq(t, PINF, 23) || ieq(t, CARAF, 21) || ieq(t, WIFIF, 21)) return E_ACCES; }
-    if (mode != 2) return 0;
+    { char t[256]; int k = 0;   /* t: la ruta sin "//", "/./" ni "/../", que llevan al mismo sitio (las carpetas de FAT tienen dentro "." y "..") */
+      for (const char *q = p; *q;) { while (*q == '/') q++; int l = 0; while (q[l] && q[l] != '/') l++; if (!l) break;
+          if (l == 2 && q[0] == '.' && q[1] == '.') { while (k && t[--k] != '/'); } else if (!(l == 1 && *q == '.') && k + l < 254) { t[k++] = '/'; memcpy(t + k, q, l); k += l; } q += l; }
+      t[k] = 0; if (ieq(t, PINF, 23) || ieq(t, CARAF, 21) || ieq(t, WIFIF, 21) || (ieq(t, LLAVF, 20) && !del_llavero())) return E_ACCES; }
+    if (mode < 2) return 0;
     /* normaliza barras dobles; rechaza "." y ".." */
     char t[256]; int k = 0; for (char *q = p; *q && k < 255; q++) { if (*q == '/' && k && t[k - 1] == '/') continue; t[k++] = *q; } while (k > 1 && t[k - 1] == '/') k--; t[k] = 0;
     for (char *q = t; (q = sstr(q, "/.")); q++) if (q[2] == 0 || q[2] == '/' || (q[2] == '.' && (q[3] == 0 || q[3] == '/'))) return E_ACCES;
@@ -120,7 +130,7 @@ int sess_path(char *p, int write) {
         if (under(r, "ZUNZUN-PUNTOS")) return E_ACCES;
         if (under(r, "DIAGNOST.TXT") || under(r, "DIAGANT.TXT") || under(r, "DIAGACPI.BIN")) { strcpy(p, t); return 0; }
         if (under(r, "PROGRAMAS") || under(r, "EFI") || under(r, "LEEME.TXT") || under(r, "ZUNZUN/KERNEL.BIN") || under(r, "ZUNZUN/INITRD.BIN") || under(r, "ZUNZUN/KERNEL32.BIN") || under(r, "ZUNZUN/INITRD32.BIN")) { strcpy(p, t); return write ? E_ROFS : 0; }
-        char o[256]; if (snprintf(o, 256, HOME "/%s", r) >= 256) return E_INVAL; strcpy(p, o); return 0;
+        char o[256]; if (snprintf(o, 256, "%s/%s", mode == 3 ? NINOS : HOME, r) >= 256) return E_INVAL; strcpy(p, o); return 0;
     }
     /* /rd: solo lectura salvo /rd/tmp */
     if (ieq(t, "/rd/", 4) || ieq(t, "/rd", 4)) { if (write && !ieq(t, "/rd/tmp/", 8)) return E_ROFS; strcpy(p, t); return 0; }
@@ -129,21 +139,46 @@ int sess_path(char *p, int write) {
     if (m && m->dev && !m->dev->removable && !(m->dev->parent && m->dev->parent->removable)) return E_ACCES;
     strcpy(p, t); return 0;
 }
-static const char *ADMIN_ONLY[] = {"config", "instalar", "discos", "rescate", "restaurar"};
+static const char *ADMIN_ONLY[] = {"config", "instalar", "discos", "rescate", "restaurar", "llavero"};
 int sess_spawn_ok(const char *path) {
-    if (mode != 2) return 1; const char *n = strrchr(path, '/'); n = n ? n + 1 : path;
+    if (mode < 2) return 1; const char *n = strrchr(path, '/'); n = n ? n + 1 : path;
+#ifdef __x86_64__
+    if (mode == 3 && (strncmp(path, "/rd/bin/", 8) || n != path + 8 || !ninos_programa(n))) return 0;
+#endif
     for (unsigned i = 0; i < sizeof ADMIN_ONLY / sizeof *ADMIN_ONLY; i++) if (ieq(n, ADMIN_ONLY[i], strlen(ADMIN_ONLY[i]) + 1)) return 0;
     return 1;
 }
-int sess_guest(void) { return mode == 2; }
+int sess_guest(void) { return mode >= 2; }   /* invitado o ninos: ni discos, ni aparatos, ni ajustes del sistema */
+/* con los ninos: lo que hace el escritorio (poner en hora) no se filtra, lo que hacen los programas si */
+int sess_ninos(void) { return mode == 3 && cur && cur->proc && cur->proc->pid != 1 && !(cur->proc->fabrica && !strcmp(cur->proc->name, "hora")); }
+int sess_modo(void) { return mode; }
+#ifdef __x86_64__
+static int ninos_on(void) { u64 n; void *b = vfs_slurp(NINOSF, &n); if (!b) return 0; int r = ninos_activo(b, n); kfree(b); return r && sess_has_pin(); }
+/* la carpeta de los ninos: la primera vez, con los mismos colores y ajustes que el administrador. Las impresoras, siempre las que haya */
+static int ninos_entra(void) {
+    u64 n, m; void *b = vfs_slurp(NINOSF, &n), *l = vfs_slurp("/rd/res/ninos.txt", &m); if (!b) { if (l) kfree(l); return E_NOENT; } ninos_pon(b, n, l, l ? m : 0); kfree(b); if (l) kfree(l);
+    vfs_mkdir(NINOS); vfs_mkdir(NINOS "/DOCS"); vfs_mkdir(NINOS "/ESCRITORIO"); vfs_mkdir(NINOS "/ZUNZUN"); zdirent_t d;
+    if (vfs_stat(NINOS "/ZUNZUN/AJUSTES.TXT", &d)) { copy_file("/sys/ZUNZUN/AJUSTES.TXT", NINOS "/ZUNZUN/AJUSTES.TXT"); copy_file("/sys/ZUNZUN/TEMA.TXT", NINOS "/ZUNZUN/TEMA.TXT"); }
+    copy_file("/sys/ZUNZUN/IMPRESORAS.TXT", NINOS "/ZUNZUN/IMPRESORAS.TXT"); copy_file(NINOSF, NINOS "/ZUNZUN/NINOS.TXT"); vfs_sync(); return vfs_stat(NINOS "/ZUNZUN", &d) ? E_IO : 0; }
+#else
+static int ninos_on(void) { return 0; }
+#endif
 static void kill_apps(void) { zproc_t l[64]; int n = proc_list(l, 64); for (int i = 0; i < n; i++) if (l[i].pid != cur->proc->pid) proc_kill(l[i].pid); for (int t = 0; t < 50; t++) { n = proc_list(l, 64); if (n <= 1) break; msleep(20); } }
 /* llamada 109: a = operacion. Las que cambian la sesion solo las puede pedir el escritorio (proceso 1) */
 long sess_syscall(u64 op, const char *b, const char *c) {
-    if (op == 0) return mode | (sess_has_pin() ? 8 : 0) | (has_sys() ? 16 : 0) | cara_hay();   /* 32: hay una cara, 64: y ya solo vale el PIN */
+    if (op == 0) return mode | (sess_has_pin() ? 8 : 0) | (has_sys() ? 16 : 0) | cara_hay() | (ninos_on() ? 128 : 0);   /* 32: hay una cara, 64: y ya solo vale el PIN, 128: el modo ninos esta activado */
+#ifdef __x86_64__
+    if (op == 13) return mode != 3 || (b && ninos_programa(b));   /* si en esta sesion se puede abrir ese programa */
+#endif
+    if (op == 15) return cur->proc && b && !strcmp(cur->proc->name, b);   /* si quien pregunta se ha abierto con ese nombre: la Escuela tiene seis */
+    if (op == 12) return del_llavero() && sess_has_pin() ? pin_check(b, 0) : E_ACCES;   /* abrir el llavero: el mismo PIN, y las mismas esperas si se falla */
     if (cur->proc->pid != 1) return E_ACCES;
     if (op == 1) { int r = pin_check(b, 1); if (r) return r; mode = 1; kprintf("sesion: administrador\n"); return 0; }
-    if (op == 2) { if (mode == 1) kill_apps(); guest_home(); mode = 2; kprintf("sesion: invitado\n"); return 0; }
-    if (op == 3) { kill_apps(); if (mode == 2) rm_tree(HOME); kprintf("sesion: cerrada (%s)\n", mode == 2 ? "invitado" : "administrador"); mode = 0; return 0; }
+#ifdef __x86_64__
+    if (op == 14) { if (!ninos_on()) return E_ACCES; if (mode == 1) kill_apps(); int e = ninos_entra(); if (e) return e; mode = 3; kprintf("sesion: ninos\n"); return 0; }
+#endif
+    if (op == 2) { if (ninos_on()) return E_ACCES; if (mode == 1) kill_apps(); guest_home(); mode = 2; kprintf("sesion: invitado\n"); return 0; }
+    if (op == 3) { kill_apps(); if (mode == 2) rm_tree(HOME); kprintf("sesion: cerrada (%s)\n", mode == 3 ? "ninos" : mode == 2 ? "invitado" : "administrador"); mode = 0; return 0; }
     if (op == 4) { if (mode != 1) return E_ACCES; if (!c || !pin_ok_fmt(c)) return E_INVAL; if (sess_has_pin()) { int r = pin_check(b, 0); if (r) return r; } int e = pin_save(c); kprintf("sesion: PIN guardado (%d)\n", e); return e; }
     if (op == 5) return mode ? pin_check(b, 1) : E_ACCES; /* desbloquear la pantalla sin cambiar de sesion */
     if (op == 6) return mode == 1 ? pin_check(b, 0) : E_ACCES; /* PIN actual antes de cambiarlo */

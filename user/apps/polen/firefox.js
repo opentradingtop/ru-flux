@@ -1,8 +1,8 @@
 // Enlace entre Firefox y ZunzunOS (Polen). polen.c lo deja como zunzun.cfg y Firefox lo ejecuta al arrancar.
-// Habla por /run/user/1000/zunzun, una orden por linea. Recibe: "abrir URL", "ventana [URL]", "imprimir URL", "lugar ..." (ver abajo). Envia: "listo", "imprimir RUTA.pdf", "lugar si|no", "log TEXTO".
+// Habla por /run/user/1000/zunzun, una orden por linea. Recibe: "abrir URL", "ventana [URL]", "imprimir URL", "lugar ..." (ver abajo), "revisar", "vuelta". Envia: "listo", "actualizar", "imprimir RUTA.pdf", "lugar si|no", "log TEXTO".
 (function () {
   "use strict";
-  const CASA = "/zunzun/rd/tmp/polen/", ES = @ES@;
+  const CASA = "/zunzun/rd/tmp/polen/", ES = @ES@, NINOS = @NINOS@;   // NINOS: null, o en el modo niños las webs permitidas y las páginas de inicio y de «esta no» (polen/ninos.c)
   const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
   const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
   const IOUtils = Cu.getGlobalForObject(Services).IOUtils, SISTEMA = Services.scriptSecurityManager.getSystemPrincipal();
@@ -15,15 +15,20 @@
   // ----- abrir -----
   async function cargada(b, u) {   // espera a que esa pestana tenga cargada la pagina u (o cualquiera, sin u)
     for (let i = 0; i < 300; i++) { await espera(200); const s = b.currentURI ? b.currentURI.spec : ""; if (!b.webProgress.isLoadingDocument && (u ? s == u || s.startsWith(u + "#") : s && s != "about:blank")) return true; } return false; }
-  const anota = (b, u) => cargada(b, u).then(si => log((si ? "abierta " : "sin abrir ") + b.contentTitle)).catch(() => {});
+  // al registro, de las webs solo va el sitio: ni la direccion entera (puede llevar un telefono o una clave) ni el titulo
+  const sitio = u => { try { const x = Services.io.newURI(u); return /^https?$/.test(x.scheme) ? x.host : u; } catch (e) { return "?"; } };
+  const anota = (b, u) => cargada(b, u).then(si => log((si ? "abierta " : "sin abrir ") + (b.currentURI.schemeIs("https") ? sitio(b.currentURI.spec) : b.contentTitle))).catch(() => {});
   function abrir(u) {
     const w = ventana(); if (!w) return;
+    // WhatsApp Web solo funciona en una pestana: si ya esta abierto, la conversacion que se pide (Contactos) va a esa
+    if (/^https:\/\/web\.whatsapp\.com\//.test(u)) for (const v of Services.wm.getEnumerator("navigator:browser")) for (const t of v.gBrowser.tabs) if (/^https:\/\/web\.whatsapp\.com\//.test(t.linkedBrowser.currentURI.spec)) {
+      v.gBrowser.selectedTab = t; t.linkedBrowser.fixupAndLoadURIString(u, { triggeringPrincipal: SISTEMA }); v.focus(); log("misma pestana " + sitio(u)); return; }
     w.switchToTabHavingURI(u, true, { triggeringPrincipal: SISTEMA }); w.focus(); anota(w.gBrowser.selectedBrowser, Services.io.newURI(u).spec);
   }
   function abrirVentana(u) {   // otra ventana, con la pagina u o con la de inicio
     const w = ventana(); if (!w) return;
     if (u) w.openTrustedLinkIn(u, "window"); else if (w.OpenBrowserWindow) w.OpenBrowserWindow(); else w.openTrustedLinkIn("about:home", "window");
-    log("ventana nueva " + u);
+    log("ventana nueva " + sitio(u));
   }
   async function abrirImprimir(u) {
     abrir(u); const w = ventana(), b = w.gBrowser.selectedBrowser;
@@ -32,7 +37,7 @@
   }
   function orden(l) {
     const i = l.indexOf(" "), o = i < 0 ? l : l.slice(0, i), a = i < 0 ? "" : l.slice(i + 1);
-    if (o == "abrir") abrir(a); else if (o == "ventana") abrirVentana(a); else if (o == "imprimir") abrirImprimir(a).catch(e => log("imprimir: " + e)); else if (o == "lugar") lugar(a);
+    if (o == "abrir") abrir(a); else if (o == "ventana") abrirVentana(a); else if (o == "imprimir") abrirImprimir(a).catch(e => log("imprimir: " + e)); else if (o == "lugar") lugar(a); else if (o == "revisar") recuerda(); else if (o == "vuelta") vuelta();
   }
 
   // ----- donde estamos: lo dice el GPS que haya enchufado. Firefox pregunta al usuario por cada pagina, como siempre; solo cambia de donde sale la respuesta -----
@@ -85,12 +90,40 @@
     const r = await ruta(d.filename && d.filename != "document.pdf" ? d.filename : titulo); await IOUtils.write(r, b); di("imprimir " + r);
   }
   function navegador(w) {
-    const U = w.PrintUtils; if (!U || U.zunzun) return; U.zunzun = true; const S = U.startPrintWindow;
+    const U = w.PrintUtils; if (!U || U.zunzun) return; U.zunzun = true; try { vigila(w); } catch (e) { log("vigila: " + e); } const S = U.startPrintWindow;
     U.startPrintWindow = function (bc, o) {
       let pdf = false; try { pdf = !(o && o.windowDotPrintOpenWindowInfo) && bc.currentWindowGlobal.documentPrincipal.spec == "resource://pdf.js/web/viewer.html"; } catch (e) {}
       if (!pdf) return S.call(U, bc, o); original(bc).catch(e => { log("pdf: " + e); S.call(U, bc, o); }); return null;
     };
   }
+
+  // ----- actualizar: este Firefox viene sin actualizador y lo que da Mozilla para Linux aqui no funciona. Lo hace Ru Flux (user/apps/renueva.c) -----
+  const T = (es, en) => ES ? es : en;
+  function avisa(caja, id, texto) {
+    if (caja.getNotificationWithValue(id)) return;
+    caja.appendNotification(id, { label: texto, priority: caja.PRIORITY_INFO_HIGH }, [{ label: T("Buscar actualización", "Check for updates"), callback: () => { di("actualizar"); } }]).then(() => log("aviso " + id), e => log("aviso: " + e));
+  }
+  const MOZILLA = () => T("Lo que se descarga en esta página no funciona en Ru Flux: es para otros Linux. Firefox se actualiza desde aquí.", "What this page downloads does not work on Ru Flux: it is for other Linux systems. Firefox is updated from here.");
+  const recuerda = () => { const w = ventana(); if (w) avisa(w.gNotificationBox, "zunzun-revisar", T("Hace más de un mes que no se busca una versión nueva de Firefox. Las nuevas traen arreglos de seguridad.", "It has been over a month since Firefox was last checked for a new version. New versions bring security fixes.")); };
+  const vuelta = () => { const w = ventana(); if (w) w.gNotificationBox.appendNotification("zunzun-vuelta", { label: T("La versión de Firefox que se puso no llegó a abrirse, así que Ru Flux ha vuelto a la anterior, que sí funciona. Tus marcadores y contraseñas están como estaban.", "The version of Firefox that was put in place did not open, so Ru Flux has gone back to the previous one, which works. Your bookmarks and passwords are as they were."), priority: w.gNotificationBox.PRIORITY_INFO_HIGH }, []).then(() => log("aviso vuelta"), e => log("aviso: " + e)); };
+  const daFirefox = u => { try { return /(^|\.)firefox\.com$/.test(u.host) || (/^(www\.)?mozilla\.org$/.test(u.host) && /\/firefox(\/|$)/.test(u.filePath)); } catch (e) { return false; } };
+  // en el modo niños, si una pagina no se abre porque no esta en la lista, se explica con palabras en vez de con un error
+  const fuera = u => { try { return /^https?$/.test(u.scheme) && !NINOS.todo && !NINOS.webs.some(d => u.host == d || u.host.endsWith("." + d)); } catch (e) { return false; } };
+  function guarda(w) {
+    const mal = (b, u) => { if (fuera(u)) setTimeout(() => { b.fixupAndLoadURIString(NINOS.no + "#" + encodeURIComponent(u.host), { triggeringPrincipal: SISTEMA }); log("fuera de la lista: " + u.host); }, 0); };
+    w.gBrowser.addTabsProgressListener({
+      onLocationChange(b, p, r, u, f) { if (p.isTopLevel && f & Ci.nsIWebProgressListener.LOCATION_CHANGE_ERROR_PAGE) mal(b, u); },
+      onStateChange(b, p, r, f, s) { if (p.isTopLevel && f & Ci.nsIWebProgressListener.STATE_STOP && s == Cr.NS_ERROR_BLOCKED_BY_POLICY && r instanceof Ci.nsIChannel) mal(b, r.URI); } });
+  }
+  function vigila(w) {
+    if (NINOS) { guarda(w); return; }
+    w.gBrowser.addTabsProgressListener({ onLocationChange(b, p, r, u) { if (p.isTopLevel && daFirefox(u)) setTimeout(() => { try { if (daFirefox(b.currentURI)) avisa(w.gBrowser.getNotificationBox(b), "zunzun-mozilla", MOZILLA()); } catch (e) { log("aviso: " + e); } }, 500); } });
+  }
+  function acerca(win) {   // Acerca de Firefox: donde otros llevan el boton de actualizar
+    const c = win.document.getElementById("updateBox"); if (!c || c.firstElementChild) return; const b = win.document.createXULElement("button"); b.id = "zunzunActualizar"; b.setAttribute("label", T("Buscar actualizaciones…", "Check for updates…"));
+    b.addEventListener("command", () => { di("actualizar"); win.close(); }); c.append(b); log("acerca con boton");
+  }
+  Services.obs.addObserver(win => { try { if (win.location.href == "chrome://browser/content/aboutDialog.xhtml") win.addEventListener("load", () => { try { acerca(win); } catch (e) { log("acerca: " + e); } }, { once: true }); } catch (e) {} }, "chrome-document-global-created");
 
   // ----- conexion -----
   function conecta() {

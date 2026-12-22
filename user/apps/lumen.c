@@ -75,7 +75,12 @@ static int cpy_utf8(char *o, int cap, const char *s, long n) { int k = 0; for (l
 static void dnorm_str(const char *s, char *o, int cap) { sb_t b = {0}; dnorm(&b, s, strlen(s)); cpy_utf8(o, cap, b.p, b.n); free(b.p); }
 
 /* ---------- ajustes ---------- */
-typedef struct { char key[256], model[128], api[200], sys[1024]; int temp, maxtok, stream, side; int prov; char k2[3][256], m2[3][128], custom[200]; } cfg_t;   /* prov: 0 OpenRouter, 1 Lyceum, 2 otro servidor */
+typedef struct { char key[256], model[128], api[200], sys[1024]; int temp, maxtok, stream, side; int prov; char k2[4][256], m2[4][128], custom[200]; char disco[16], hf[160]; int piensa; } cfg_t;   /* prov: 0 OpenRouter, 1 Lyceum, 2 otro servidor, 3 un modelo en este equipo (lumen/local.c); hf: otro servidor en vez de Hugging Face */
+#ifdef __x86_64__
+#define PROVS 4
+#else
+#define PROVS 3
+#endif
 static cfg_t C; static int kst; static char kdet[300]; /* kst: 0 sin clave, 1 comprobando, 2 valida, 3 no valida, 4 sin verificar */
 static void path_of(char *o, int cap, const char *f) { snprintf(o, cap, "%s/%s", base, f); }
 static void kv(const char *t, const char *k, char *o, int cap) { int l = strlen(k); for (const char *p = t; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : 0) if (!strncmp(p, k, l) && p[l] == '=') { int i = 0; p += l + 1; while (p[i] && p[i] != '\n' && i < cap - 1) { o[i] = p[i]; i++; } o[i] = 0; return; } }
@@ -83,18 +88,20 @@ static void unesc_nl(char *s) { char *w = s; for (char *r = s; *r; r++) { if (r[
 static void esc_nl(sb_t *b, const char *s) { for (; *s; s++) { if (*s == '\n') sb_s(b, "\\n"); else if (*s == '\\') sb_s(b, "\\\\"); else if (*s != '\r') sb_add(b, s, 1); } }
 /* el proveedor activo usa C.key / C.model / C.api; los otros guardan los suyos en k2 / m2 */
 static void prov_keep(void) { strcpy(C.k2[C.prov], C.key); strcpy(C.m2[C.prov], C.model); if (C.prov == 2) strncpy0(C.custom, C.api, 200); }
-static void prov_use(int p) { C.prov = p; strcpy(C.key, C.k2[p]); strcpy(C.model, C.m2[p][0] ? C.m2[p] : p == 0 ? DEF_MODEL : p == 1 ? LYC_MODEL : ""); strncpy0(C.api, p == 0 ? DEF_API : p == 1 ? LYC_API : C.custom[0] ? C.custom : "http://", 200); }
+static void prov_use(int p) { C.prov = p; strcpy(C.key, C.k2[p]); strcpy(C.model, C.m2[p][0] ? C.m2[p] : p == 0 ? DEF_MODEL : p == 1 ? LYC_MODEL : ""); strncpy0(C.api, p == 3 ? "local" : p == 0 ? DEF_API : p == 1 ? LYC_API : C.custom[0] ? C.custom : "http://", 200); }
 static void cfg_load(void) { memset(&C, 0, sizeof C); strcpy(C.model, DEF_MODEL); strcpy(C.api, DEF_API); C.temp = 7; C.stream = 1; C.side = 1; char p[96]; path_of(p, 96, "LUMEN.TXT"); char *t = z_readfile(p, 0); if (!t) return; char v[32];
     kv(t, "clave", C.key, 256); kv(t, "modelo", C.model, 128); kv(t, "servidor", C.api, 200); kv(t, "sistema", C.sys, 1024); unesc_nl(C.sys);
     { char pv[8] = ""; kv(t, "proveedor", pv, 8); strcpy(C.m2[1], LYC_MODEL);
-      if (pv[0]) { C.prov = atoi(pv) % 3; strcpy(C.k2[0], C.key); strcpy(C.m2[0], C.model); kv(t, "clave_lyceum", C.k2[1], 256); kv(t, "clave_otro", C.k2[2], 256); kv(t, "modelo_lyceum", C.m2[1], 128); kv(t, "modelo_otro", C.m2[2], 128); if (!C.m2[1][0]) strcpy(C.m2[1], LYC_MODEL); }
+      kv(t, "modelo_local", C.m2[3], 128); kv(t, "disco_modelos", C.disco, 16); kv(t, "huggingface", C.hf, 160); { char pi[8] = ""; kv(t, "piensa", pi, 8); C.piensa = atoi(pi); }
+      if (pv[0]) { C.prov = atoi(pv) % PROVS; strcpy(C.k2[0], C.key); strcpy(C.m2[0], C.model); kv(t, "clave_lyceum", C.k2[1], 256); kv(t, "clave_otro", C.k2[2], 256); kv(t, "modelo_lyceum", C.m2[1], 128); kv(t, "modelo_otro", C.m2[2], 128); if (!C.m2[1][0]) strcpy(C.m2[1], LYC_MODEL); }
       else { C.prov = strstr(C.api, "openrouter.ai") ? 0 : strstr(C.api, "lyceum.technology") ? 1 : 2; strcpy(C.k2[C.prov], C.key); strcpy(C.m2[C.prov], C.model); if (!C.m2[0][0]) strcpy(C.m2[0], DEF_MODEL); }   /* formato anterior */
       if (C.prov == 2) strncpy0(C.custom, C.api, 200); prov_use(C.prov); }
     v[0] = 0; kv(t, "temperatura", v, 32); if (v[0]) C.temp = atoi(v); v[0] = 0; kv(t, "max_tokens", v, 32); if (v[0]) C.maxtok = atoi(v); v[0] = 0; kv(t, "en_vivo", v, 32); if (v[0]) C.stream = atoi(v); v[0] = 0; kv(t, "lateral", v, 32); if (v[0]) C.side = atoi(v);
-    if (!C.model[0]) strcpy(C.model, DEF_MODEL); if (!C.api[0]) strcpy(C.api, DEF_API); free(t); }
-static int cfg_save(void) { prov_keep(); sb_t b = {0}; sb_f(&b, "proveedor=%d\nclave=%s\nclave_lyceum=%s\nclave_otro=%s\nmodelo=%s\nmodelo_lyceum=%s\nmodelo_otro=%s\nservidor=%s\ntemperatura=%d\nmax_tokens=%d\nen_vivo=%d\nlateral=%d\nsistema=", C.prov, C.k2[0], C.k2[1], C.k2[2], C.m2[0], C.m2[1], C.m2[2], C.custom, C.temp, C.maxtok, C.stream, C.side); esc_nl(&b, C.sys); sb_s(&b, "\n");
+    if (!C.model[0] && C.prov != 3) strcpy(C.model, DEF_MODEL); if (!C.api[0]) strcpy(C.api, DEF_API); free(t); }
+static int cfg_save(void) { prov_keep(); sb_t b = {0}; sb_f(&b, "proveedor=%d\nclave=%s\nclave_lyceum=%s\nclave_otro=%s\nmodelo=%s\nmodelo_lyceum=%s\nmodelo_otro=%s\nmodelo_local=%s\ndisco_modelos=%s\npiensa=%d\nservidor=%s\ntemperatura=%d\nmax_tokens=%d\nen_vivo=%d\nlateral=%d\nsistema=", C.prov, C.k2[0], C.k2[1], C.k2[2], C.m2[0], C.m2[1], C.m2[2], C.m2[3], C.disco, C.piensa, C.custom, C.temp, C.maxtok, C.stream, C.side); esc_nl(&b, C.sys); sb_s(&b, "\n"); if (C.hf[0]) sb_f(&b, "huggingface=%s\n", C.hf);
     char p[96]; path_of(p, 96, "LUMEN.TXT"); int e = z_writefile(p, b.p, b.n); free(b.p); z_sync(); return e; }
 static int is_or(void) { return strstr(C.api, "openrouter.ai") != 0; }
+static int is_lo(void) { return C.prov == 3; }
 static int is_ly(void) { return strstr(C.api, "lyceum.technology") != 0; }
 /* la clave tal como se pego: sin espacios, comillas, caracteres invisibles ni "Bearer" delante */
 static void clean_key(char *k) { char o[256]; int n = 0; for (const char *p = k; *p && n < 255; ) { const char *q = p; u32 c = utf8_next(&q); if (c > ' ' && c < 127 && c != '"' && c != '\'' && c != '`') o[n++] = c; p = q; } o[n] = 0;
@@ -155,12 +162,12 @@ static void md_fallback(void) { if (is_ly()) { md_fallback_ly(); return; } md_fa
 static void md_fallback_or(void) { static const struct { const char *id, *name; long ctx; } F[] = {{"openrouter/free", "Free Models Router", 200000}, {"deepseek/deepseek-v4.1-flash", "DeepSeek: DeepSeek V4.1 Flash", 1048576}, {"deepseek/deepseek-r1:free", "DeepSeek: R1 (free)", 163840}, {"deepseek/deepseek-chat-v3-0324:free", "DeepSeek: DeepSeek V3 0324 (free)", 163840}, {"google/gemma-4-31b-it:free", "Google: Gemma 4 31B (free)", 262144}, {"meta-llama/llama-3.3-70b-instruct:free", "Meta: Llama 3.3 70B Instruct (free)", 131072}, {"qwen/qwen3-235b-a22b:free", "Qwen: Qwen3 235B A22B (free)", 131072}, {"mistralai/mistral-small-3.2-24b-instruct:free", "Mistral: Mistral Small 3.2 24B (free)", 131072}};
     nmd = 0; for (unsigned i = 0; i < sizeof F / sizeof *F; i++) md_add(F[i].id, F[i].name, F[i].ctx, i == 1 ? 0.00000005 : 0, i == 1 ? 0.0000002 : 0, i != 1); qsort(MD, nmd, sizeof *MD, md_cmp); }
 static void md_save(void) { sb_t b = {0}; sb_f(&b, "LUMENM1\n%ld\n%s\n", md_at, C.api); for (int i = 0; i < nmd; i++) sb_f(&b, "%s\t%s\t%ld\t%.12f\t%.12f\t%d\n", MD[i].id, MD[i].name, MD[i].ctx, MD[i].pin, MD[i].pout, MD[i].fr); char p[96]; path_of(p, 96, "LUMEN-MODELOS.TXT"); z_writefile(p, b.p, b.n); free(b.p); }
-static void md_load(void) { char p[96]; path_of(p, 96, "LUMEN-MODELOS.TXT"); char *t = z_readfile(p, 0); md_fallback(); md_at = 0; if (!t) return; if (strncmp(t, "LUMENM1\n", 8)) { free(t); return; }
+static void md_load(void) { char p[96]; path_of(p, 96, "LUMEN-MODELOS.TXT"); char *t = z_readfile(p, 0); md_fallback(); md_at = 0; if (is_lo()) nmd = 0; if (!t) return; if (strncmp(t, "LUMENM1\n", 8)) { free(t); return; }
     char *l = t + 8, *e = strchr(l, '\n'); if (!e) { free(t); return; } long at = atol(l); l = e + 1; e = strchr(l, '\n'); if (!e) { free(t); return; } *e = 0; if (strcmp(l, C.api)) { free(t); return; } l = e + 1; int n0 = nmd; nmd = 0;
     for (; l && *l; l = e ? e + 1 : 0) { e = strchr(l, '\n'); if (e) *e = 0; char *f[6]; int k = 0; f[k++] = l; for (char *q = l; *q && k < 6; q++) if (*q == '\t') { *q = 0; f[k++] = q + 1; } if (k == 6) md_add(f[0], f[1], atol(f[2]), num(f[3], 0), num(f[4], 0), atoi(f[5])); }
     if (!nmd) { nmd = n0; md_fallback(); } else { md_at = at; md_pinned(); } free(t); qsort(MD, nmd, sizeof *MD, md_cmp); }
 static model_t *md_find(const char *id) { for (int i = 0; i < nmd; i++) if (!strcmp(MD[i].id, id)) return &MD[i]; return 0; }
-static const char *model_name(const char *id) { model_t *m = md_find(id); if (m) return m->name; const char *s = strrchr(id, '/'); return s ? s + 1 : id; }
+static const char *model_name(const char *id) { model_t *m = md_find(id); if (m) return m->name; const char *s = strrchr(id, '/'); s = s ? s + 1 : id; if (!z_ends(s, ".gguf")) return s; static char o[4][128]; static int k; k = (k + 1) & 3; strncpy0(o[k], s, 128); o[k][strlen(o[k]) - 5] = 0; return o[k]; }
 static void fmt_ctx(long c, char *o, int cap) { if (c >= 1000000) snprintf(o, cap, "%ldM", (c + 500000) / 1000000); else if (c >= 1000) snprintf(o, cap, "%ldK", (c + 500) / 1000); else snprintf(o, cap, "%ld", c); }
 static void fmt_price(const model_t *m, char *o, int cap) { if (m->fr) { strncpy0(o, tr("Gratis"), cap); return; } if (m->pin < 0 || m->pout < 0) { strncpy0(o, tr("precio variable"), cap); return; } snprintf(o, cap, "$%.2f / $%.2f M", m->pin * 1e6, m->pout * 1e6); }
 
@@ -260,7 +267,7 @@ static void rag_del(int i) { conv_t *c = CC(); if (!c || i < 0 || i >= c->natt) 
 static sb_t RAGT; static int rag_n, rag_docs;
 static void rag_build(conv_t *c, const char *q) { free(RAGT.p); RAGT = (sb_t){0}; rag_n = rag_docs = 0; if (!c->natt) return; zrdoc tmp[MAXATT]; int nd = 0;
     for (int i = 0; i < c->natt; i++) { char er[80]; zrdoc *d = rag_doc(c->att[i], er, 80); if (d) tmp[nd++] = *d; }
-    if (!nd) return; model_t *md = md_find(C.model); long budget = md && md->ctx ? MIN(24000LL, md->ctx * 4 / 3) : 16000; budget = MAX(budget, 3000LL);
+    if (!nd) return; model_t *md = md_find(C.model); long budget = md && md->ctx ? MIN(24000LL, md->ctx * 4 / 3) : 16000; budget = is_lo() ? 3000 : MAX(budget, 3000LL);   /* en este equipo, leer mucho tarda */
     sb_t f = {0}; sb_s(&f, ""); rag_n = zr_search(tmp, nd, q, budget, &f, &rag_docs);
     for (int i = 0; i < nd; i++) for (int k = 0; k < nrd; k++) if (!strcmp(RD[k].path, tmp[i].path)) { RD[k].co = tmp[i].co; RD[k].cl = tmp[i].cl; RD[k].nch = tmp[i].nch; }
     sb_s(&RAGT, tr("Fragmentos de archivos que he adjuntado. Úsalos para responder y cita el archivo entre corchetes; si la respuesta no está en ellos, dilo.")); sb_s(&RAGT, "\n"); sb_add(&RAGT, f.p, f.n); free(f.p);
@@ -279,18 +286,25 @@ static void build_req(conv_t *c, sb_t *b) { sb_s(b, "{\"model\":"); jesc(b, C.mo
     sb_f(b, "],\"temperature\":%d.%d,\"stream\":%s", C.temp / 10, C.temp % 10, C.stream ? "true" : "false"); if (C.maxtok > 0) sb_f(b, ",\"max_tokens\":%d", C.maxtok);
     if (C.stream) sb_s(b, ",\"stream_options\":{\"include_usage\":true}"); if (is_or()) sb_s(b, ",\"usage\":{\"include\":true}"); sb_s(b, "}"); }
 static int mode, stick = 1, scy, tot_h, view_h; static te_t CT;
+#ifdef __x86_64__
+static void lo_pregunta(conv_t *c, msg_t *m, char *er);
+#else
+static void lo_pregunta(conv_t *c, msg_t *m, char *er) { (void)c; (void)m; (void)er; }
+#endif
 static void ask(void) { conv_t *c = CC(); if (!c || busy) return; while (c->n && c->m[c->n - 1]->role == 2) msg_del(c, c->n - 1); if (!c->n || c->m[c->n - 1]->role != 0) return;
     msg_t *m = msg_add(c, 1); strncpy0(m->model, C.model, 128); strncpy0(c->model, C.model, 128); SM = m; busy = 1; stop_req = 0; stick = 1; t_send = z_ms();
     { free(RAGT.p); RAGT = (sb_t){0}; rag_n = 0; int lu = -1; for (int i = c->n - 1; i >= 0; i--) if (c->m[i]->role == 0) { lu = i; break; } if (c->natt && lu >= 0) rag_build(c, c->m[lu]->t.p); }
+    char er[300] = ""; sse_t x = {0}; x.m = m; if (is_lo()) { lo_pregunta(c, m, er); goto fin; }
     char u[260]; api_url(u, 260, "/chat/completions"); sb_t b = {0}; build_req(c, &b); sb_t h = {0}; sb_s(&h, ""); hdrs(&h);
-    sse_t x = {0}; x.m = m; zhttp_opt o = {h.p, C.stream ? sse_cb : 0, pump, &x, 120000}; zhttp_info inf; char *body = 0; long bl = 0;
+    zhttp_opt o = {h.p, C.stream ? sse_cb : 0, pump, &x, 120000}; zhttp_info inf; char *body = 0; long bl = 0;
     if (rag_n) snprintf(msg, 300, tr("Preguntando a %s con %d fragmentos de %d archivos...  (Esc para detener)"), model_name(C.model), rag_n, rag_docs); else snprintf(msg, 300, "%s %s...  (%s)", tr("Preguntando a"), model_name(C.model), tr("Esc para detener")); draw();
-    int e = z_http_ex("POST", u, b.p, b.n, "application/json", &o, &body, &bl, &inf); m->ms = z_ms() - t_send; char er[300] = "";
+    int e = z_http_ex("POST", u, b.p, b.n, "application/json", &o, &body, &bl, &inf); m->ms = z_ms() - t_send;
     if (e == -125 || stop_req) m->stopped = 1; else if (e) net_err(e, &inf, er, 300); else if (inf.status < 200 || inf.status > 299) { char am[160]; api_msg(body, am, 160); err_text(inf.status, am, er, 300); if (inf.status == 401 || inf.status == 403) { kst = 3; snprintf(kdet, 300, "%s", er); } char lg[200]; snprintf(lg, 200, "[prueba] lumen chat HTTP %d: %s (clave de %d letras)", inf.status, am, (int)strlen(C.key)); z_log(lg); }
     else if (!C.stream && body) { sse_json(&x, body); }
     if (x.err[0] && !er[0]) strcpy(er, x.err); free(body); free(b.p); free(h.p); free(x.line.p); SM = 0;
     if (C.stream && !x.sse && x.raw.n && !er[0]) sse_json(&x, x.raw.p); /* servidores que ignoran "stream" y responden de una vez */
-    free(x.raw.p); int empty = !m->t.n && !m->r.n, stopped = m->stopped; if (er[0] || empty) { if (empty) msg_del(c, c->n - 1); if (er[0] || !stopped) { msg_t *x2 = msg_add(c, 2); sb_s(&x2->t, er[0] ? er : tr("El modelo no devolvió texto. Prueba de nuevo o elige otro modelo.")); } }
+fin:
+    SM = 0; free(x.raw.p); int empty = !m->t.n && !m->r.n, stopped = m->stopped; if (er[0] || empty) { if (empty) msg_del(c, c->n - 1); if (er[0] || !stopped) { msg_t *x2 = msg_add(c, 2); sb_s(&x2->t, er[0] ? er : tr("El modelo no devolvió texto. Prueba de nuevo o elige otro modelo.")); } }
     m = c->n && c->m[c->n - 1]->role == 1 ? c->m[c->n - 1] : 0; if (m) m->dirty = 1; busy = 0; stop_req = 0; c->upd = now_num(); conv_title(c); conv_sort(); int se = conv_save(c);
     if (er[0]) snprintf(msg, 300, "%s", er); else if (!m) strcpy(msg, tr("Detenido")); else snprintf(msg, 300, "%s %s · %ld.%ld s%s", tr("Respuesta de"), model_name(m->model), m->ms / 1000, m->ms % 1000 / 100, m->stopped ? tr(" (detenida)") : "");
     if (se) snprintf(msg + strlen(msg), 300 - strlen(msg), "  ·  %s: %s", tr("no se pudo guardar el chat"), z_errstr(se));
@@ -387,7 +401,7 @@ static void dtext(int x, int y, const char *s, int st, u32 fg) { char seg[512]; 
     for (const char *p = s; ; p++) { if (!*p || *p == 1 || *p == 2 || k >= 500) { seg[k] = 0; if (k) { int w = g_textw(seg); if (cd) g_rect(W, x - 1, y - 1, w + 2, 17, UI_PANEL); (b ? g_textb : g_text)(W, x, y, seg, cd ? UI_ACC : fg); x += w; } k = 0; if (!*p) break; if (*p == 1) b ^= 1; else if (*p == 2) cd ^= 1; else seg[k++] = *p; continue; } seg[k++] = *p; } }
 static void draw_tb(void) { g_rect(W, 0, 0, W->w, TB, UI_PANEL); g_rect(W, 0, TB - 1, W->w, 1, UI_LINE); int x = 8, w;
     w = bw("Nuevo chat"); btn(x, 7, w, 26, "Nuevo chat", 2, B_NEW); x += w + 6; w = bw("Chats"); btn(x, 7, w, 26, "Chats", side_on() ? 1 : 0, B_SIDE); x += w + 6;
-    char t[160], nm[60]; const char *mn = model_name(C.model); if (cpy_utf8(nm, 34, mn, strlen(mn)) < (int)strlen(mn)) strcat(nm, "..."); snprintf(t, 160, "%s: %s \xE2\x96\xBC", tr("Modelo"), nm); w = g_textw(t) + 22; btn(x, 7, w, 26, t, mode == 2 ? 1 : 0, B_MODEL); x += w + 6;
+    char t[160], nm[60]; const char *mn = C.model[0] ? model_name(C.model) : tr("elegir"); if (cpy_utf8(nm, 34, mn, strlen(mn)) < (int)strlen(mn)) strcat(nm, "..."); snprintf(t, 160, "%s: %s \xE2\x96\xBC", tr("Modelo"), nm); w = g_textw(t) + 22; btn(x, 7, w, 26, t, mode == 2 ? 1 : 0, B_MODEL); x += w + 6;
     w = bw("Ajustes"); btn(x, 7, w, 26, "Ajustes", mode == 1 ? 1 : 0, B_SET); if (!C.key[0] && is_or()) g_circle(W, x + w - 5, 10, 4, 0xDC2626, 1); x += w + 6;
     w = bw("Exportar"); if (x + w + bw("Imprimir") < W->w) { btn(x, 7, w, 26, "Exportar", 0, B_EXP); x += w + 6; w = bw("Imprimir"); btn(x, 7, w, 26, "Imprimir", 0, B_PRINT); } }
 static void fmt_upd(long u, char *o, int cap) { u32 t[6] = {u % 100, u / 100 % 100, u / 10000 % 100, u / 1000000 % 100, u / 100000000 % 100, u / 10000000000LL}; char a[24]; z_fmt_time(t, 1, 0, a, 24); if (u / 1000000 == now_num() / 1000000) snprintf(o, cap, "%s %s", tr("Hoy"), a); else { char d[40]; z_fmt_date(t, 1, d, 40); snprintf(o, cap, "%s %s", d, a); } }
@@ -416,7 +430,8 @@ static void dline(msg_t *m, dl_t *l, int x, int y, int rw) {
 static void draw_empty(int x0, int y0, int w, int h) { int cx = x0 + w / 2, y = y0 + MAX(16, h / 2 - 160);
     g_text2(W, cx - 60, y, "LUMEN", UI_ACC, 3); y += 58; ctext(cx, y, "Chat con IA para Ru Flux", UI_MUTED); y += 30;
     if ((is_or() || is_ly()) && !C.key[0]) { ctext(cx, y, is_ly() ? "Añade tu API key de Lyceum para empezar." : "Añade tu API key gratuita de OpenRouter para empezar.", UI_TEXT); y += 26; int b = bw("Añadir API key") + 20; btn(cx - b / 2, y, b, 30, "Añadir API key", 2, B_ADDKEY); y += 46; }
-    else { char t[200]; snprintf(t, 200, "%s: %s", tr("Modelo"), model_name(C.model)); ctext(cx, y, t, UI_TEXT); y += 34; }
+    else if (is_lo() && !C.model[0]) { ctext(cx, y, "Elige un modelo para usarlo sin internet en este equipo.", UI_TEXT); y += 26; int b = bw("Elegir modelo") + 20; btn(cx - b / 2, y, b, 30, "Elegir modelo", 2, B_MODEL); y += 46; }
+    else { char t[200]; snprintf(t, 200, "%s: %s%s", tr("Modelo"), model_name(C.model), is_lo() ? tr("  ·  en este equipo, sin internet") : ""); ctext(cx, y, t, UI_TEXT); y += 34; }
     for (int i = 0; i < 4 && y + 34 < y0 + h; i++, y += 38) { int b = MIN(w - 40, g_textw(tr(SUG[i])) + 30); btn(cx - b / 2, y, b, 30, SUG[i], 0, B_SUG + i); } }
 static void draw_chat(void) { int x0 = CX0(), cw = W->w - x0, y0 = TB, y1 = W->h - SBH - CH_H; conv_t *c = CC(); view_h = y1 - y0;
     if (!c || !c->n) { tot_h = 0; scy = 0; draw_empty(x0, y0, cw, y1 - y0); return; }
@@ -431,22 +446,27 @@ static void draw_comp(void) { int x0 = CX0(), cw = W->w - x0, y = W->h - SBH - C
     btn(bx + bww + 10, by, 96, 34, busy && SM ? "Detener" : "Enviar", 2, B_SEND); if (!busy) { conv_t *c = CC(); char t[40]; if ((c && c->natt) || npimg) snprintf(t, 40, "%s (%d)", tr("Archivos"), (c ? c->natt : 0) + npimg); else strcpy(t, tr("Archivos")); btn(bx + bww + 10, by + 40, 96, 28, t, (c && c->natt) || npimg ? 1 : 0, B_FILES); } if (busy && SM) { char t[40]; snprintf(t, 40, "%ld s", (long)((z_ms() - t_send) / 1000)); ctext(bx + bww + 58, by + 44, t, UI_MUTED); } }
 static void fld(int x, int y, int w, int id, const char *v, int foc) { ui_input(W, x, y, w, 26, v, foc ? scur : 0, foc); hz(x, y, w, 26, id); }
 static void spin(int x, int y, const char *val, int idm, int idp) { btn(x, y, 28, 26, "-", 0, idm); g_rect(W, x + 32, y, 74, 26, UI_WHITE); g_frame(W, x + 32, y, 74, 26, UI_LINE); ctext(x + 69, y + 5, val, UI_TEXT); btn(x + 110, y, 28, 26, "+", 0, idp); }
+#ifdef __x86_64__
+static int draw_set_local(int x0, int y, int w);
+#else
+static int draw_set_local(int x0, int y, int w) { (void)x0; (void)w; return y; }
+#endif
 static void draw_settings(void) { int x0 = 28, w = MIN(W->w - 56, 760), y = TB + 14; g_rect(W, 0, TB, W->w, W->h - TB - SBH, UI_BG);
     g_text2(W, x0, y, "Ajustes", UI_TEXT, 2); btn(W->w - 28 - bw("Cerrar"), y, bw("Cerrar"), 28, "Cerrar", 0, B_CLOSE);
-    { static const char *PV[] = {"OpenRouter", "Lyceum (UE)", "Otro servidor"}; int px = x0 + 150; g_text(W, px, y + 6, "Proveedor:", UI_MUTED); px += g_textw(tr("Proveedor:")) + 10; for (int i = 0; i < 3; i++) { btn(px, y, bw(PV[i]), 28, PV[i], C.prov == i ? 2 : 0, B_PROV + i); px += bw(PV[i]) + 6; } } y += 42;
-    g_textb(W, x0, y, is_or() ? "API key de OpenRouter" : is_ly() ? "API key de Lyceum" : "API key (opcional en servidores locales)", UI_TEXT); y += 22; char mk[256]; const char *kv_ = s_key; if (!show_key) { int n = MIN((int)strlen(s_key), 255); memset(mk, '*', n); mk[n] = 0; if (n > 12) memcpy(mk, s_key, 6); kv_ = mk; }
+    { static const char *PV[] = {"OpenRouter", "Lyceum (UE)", "Otro servidor", "En este equipo"}; int px = x0 + 150, tw = g_textw(tr("Proveedor:")) + 10; for (int i = 0; i < PROVS; i++) tw += bw(PV[i]) + 6; if (px + tw > W->w - 28 - bw("Cerrar")) { px = x0; y += 36; } g_text(W, px, y + 6, "Proveedor:", UI_MUTED); px += g_textw(tr("Proveedor:")) + 10; for (int i = 0; i < PROVS; i++) { btn(px, y, bw(PV[i]), 28, PV[i], C.prov == i ? 2 : 0, B_PROV + i); px += bw(PV[i]) + 6; } } y += 42;
+    if (is_lo()) y = draw_set_local(x0, y, w); else { g_textb(W, x0, y, is_or() ? "API key de OpenRouter" : is_ly() ? "API key de Lyceum" : "API key (opcional en servidores locales)", UI_TEXT); y += 22; char mk[256]; const char *kv_ = s_key; if (!show_key) { int n = MIN((int)strlen(s_key), 255); memset(mk, '*', n); mk[n] = 0; if (n > 12) memcpy(mk, s_key, 6); kv_ = mk; }
     int iw = w - bw("Pegar") - bw("Mostrar") - 16; ui_input(W, x0, y, iw, 26, kv_, sf == 0 ? (show_key ? scur : (int)strlen(kv_)) : 0, sf == 0); hz(x0, y, iw, 26, F_KEY); btn(x0 + iw + 8, y, bw("Pegar"), 26, "Pegar", 0, B_KPASTE); btn(x0 + iw + 16 + bw("Pegar"), y, bw("Mostrar"), 26, show_key ? "Ocultar" : "Mostrar", 0, B_KSHOW); y += 34;
     g_circle(W, x0 + 6, y + 8, 5, KC[kst], 1); g_textb(W, x0 + 18, y, KS[kst], KC[kst]); y += 20; if (kdet[0]) y += para(x0 + 18, y, w - 18, kdet, UI_MUTED) * 18; y += 6;
     int x = x0; btn(x, y, bw("Guardar y comprobar"), 28, "Guardar y comprobar", 2, B_KSAVE); x += bw("Guardar y comprobar") + 8; btn(x, y, bw("Probar de nuevo"), 28, "Probar de nuevo", 0, B_KTEST); x += bw("Probar de nuevo") + 8; btn(x, y, bw("Borrar clave"), 28, "Borrar clave", 0, B_KDEL); y += 38;
     y += para(x0, y, w, tr(is_or() ? "Crea una clave gratuita en openrouter.ai/keys (empieza por sk-or-v1-). Se guarda solo en esta memoria (ZUNZUN/LUMEN.TXT) y solo se envía al servidor de la API."
         : is_ly() ? "Crea la clave en dashboard.lyceum.technology (empieza por lk_). Lyceum funciona en servidores de la UE (París y Finlandia) y dice que no guarda los mensajes ni los usa para entrenar. Se paga por uso."
-        : "Servidor compatible con OpenAI, por ejemplo Ollama o LM Studio en otro equipo de la red local. La clave solo hace falta si el servidor la pide."), UI_MUTED) * 18 + 12;
+        : "Servidor compatible con OpenAI, por ejemplo Ollama o LM Studio en otro equipo de la red local. La clave solo hace falta si el servidor la pide."), UI_MUTED) * 18 + 12; }
     g_textb(W, x0, y, "Instrucciones de sistema para todos los chats", UI_TEXT); y += 22; fld(x0, y, w, F_SYS, s_sys, sf == 1); y += 36;
     if (CC()) { g_textb(W, x0, y, "Instrucciones solo para este chat (tienen prioridad)", UI_TEXT); y += 22; fld(x0, y, w, F_CSYS, s_csys, sf == 2); y += 36; }
     char v[32]; g_textb(W, x0, y, "Temperatura", UI_TEXT); g_textb(W, x0 + 190, y, "Máximo de tokens", UI_TEXT); g_textb(W, x0 + 380, y, "Respuesta en vivo", UI_TEXT); y += 22;
     snprintf(v, 32, "%d.%d", C.temp / 10, C.temp % 10); spin(x0, y, v, B_TMINUS, B_TPLUS); if (C.maxtok) snprintf(v, 32, "%d", C.maxtok); else strcpy(v, tr("auto")); spin(x0 + 190, y, v, B_MMINUS, B_MPLUS);
     btn(x0 + 380, y, 60, 26, "Sí", C.stream ? 2 : 0, B_LIVE1); btn(x0 + 444, y, 60, 26, "No", C.stream ? 0 : 2, B_LIVE0); y += 40;
-    g_textb(W, x0, y, "Servidor de la API (compatible con OpenAI; también en la red local)", UI_TEXT); y += 22; int aw = w - bw("Restablecer") - 8; fld(x0, y, aw, F_API, s_api, sf == 3); btn(x0 + aw + 8, y, bw("Restablecer"), 26, "Restablecer", 0, B_APIRESET); y += 40;
+    if (!is_lo()) { g_textb(W, x0, y, "Servidor de la API (compatible con OpenAI; también en la red local)", UI_TEXT); y += 22; int aw = w - bw("Restablecer") - 8; fld(x0, y, aw, F_API, s_api, sf == 3); btn(x0 + aw + 8, y, bw("Restablecer"), 26, "Restablecer", 0, B_APIRESET); y += 40; }
     g_textb(W, x0, y, "Datos", UI_TEXT); y += 22; btn(x0, y, bw("Borrar todos los chats"), 28, "Borrar todos los chats", 0, B_WIPE); char t[120]; snprintf(t, 120, tr("%d chats en %s/LUMEN"), ncv, base); g_text(W, x0 + bw("Borrar todos los chats") + 12, y + 6, t, UI_MUTED); }
 static int md_filter(int *o) { int n = 0; for (int i = 0; i < nmd; i++) { if (md_tab == 0 && !MD[i].fr) continue; if (md_q[0] && !strcasestr(MD[i].name, md_q) && !strcasestr(MD[i].id, md_q)) continue; o[n++] = i; } return n; }
 static int md_rows(void) { return MAX(1, (W->h - SBH - (TB + 112)) / 40); }
@@ -483,7 +503,14 @@ static void draw_files(void) { int x0 = 28, w = MIN(W->w - 56, 860), y = TB + 14
         g_text(W, x0 + 10, ry + 5, t, e->is_dir ? UI_ACC : UI_TEXT); hz(x0 + 1, ry, w - 2, 26, B_FROW + fb_top + i); }
     if (nfbe > rows) { char t[60]; snprintf(t, 60, tr("%d de %d (rueda para ver más)"), MIN(rows, nfbe - fb_top), nfbe); g_text(W, x0, y + rows * 26 + 10, t, UI_MUTED); } }
 static void fb_pick(int i) { if (i < 0 || i >= nfbe) return; char p[260]; snprintf(p, 260, "%s%s%s", fb_dir, strcmp(fb_dir, "/") ? "/" : "", FBE[i].name); if (FBE[i].is_dir) { fb_go(p); return; } if (IMG_OK(p)) { img_add(p); return; } rag_add(p); }
-void draw(void) { nhz = 0; need = 0; last_draw = z_ms(); g_clear(W, UI_WHITE); zs_area(W, 0, 0, 0, 0, 0); zs_stop(W); draw_tb(); if (mode == 1) draw_settings(); else if (mode == 2) draw_models(); else if (mode == 3) draw_files(); else { if (side_on()) draw_side(); draw_chat(); draw_comp(); }
+static int wait_busy(void);
+#ifdef __x86_64__
+#include "lumen/local.c"
+#else   /* en los equipos de 32 bits no hay modelos locales */
+static void draw_local(void) { } static void lo_act(int id) { (void)id; } static void lo_panel(void) { } static void lo_tecla(zevent *e) { (void)e; } static void lo_reposo(void) { } static int lo_cur; static int mo_abierto(void) { return 0; }
+#define B_LTAB0 5000
+#endif
+void draw(void) { nhz = 0; need = 0; last_draw = z_ms(); g_clear(W, UI_WHITE); zs_area(W, 0, 0, 0, 0, 0); zs_stop(W); draw_tb(); if (mode == 1) draw_settings(); else if (mode == 2) { if (is_lo()) draw_local(); else draw_models(); } else if (mode == 3) draw_files(); else { if (side_on()) draw_side(); draw_chat(); draw_comp(); }
     g_rect(W, 0, W->h - SBH, W->w, SBH, UI_PANEL); g_rect(W, 0, W->h - SBH, W->w, 1, UI_LINE); zw_clip(W, 0, W->h - SBH, W->w - 200, SBH); g_text(W, 8, W->h - 19, msg, UI_TEXT); zw_noclip(W);
     conv_t *c = CC(); if (c && c->n) { char t[60]; snprintf(t, 60, tr("%d mensajes"), c->n); g_text(W, W->w - 8 - g_textw(t), W->h - 19, t, UI_MUTED); } if (mode == 0) zs_show(W); zw_present(W); }
 
@@ -496,13 +523,14 @@ static void export_md(conv_t *c) { if (!c || !c->n) { strcpy(msg, tr("No hay nad
     snprintf(p, 200, "%s/%s.md", d, nm); if (!ui_prompt("Exportar", "Guardar el chat como Markdown en:", p, 190) || !p[0]) return; if (!z_ends(p, ".md")) strcat(p, ".md"); sb_t b = {0}; conv_md(c, &b); int e = z_writefile(p, b.p, b.n); free(b.p); z_sync();
     if (e) snprintf(msg, 300, "%s: %s", tr("No se pudo guardar"), z_errstr(e)); else snprintf(msg, 300, "%s %s", tr("Guardado en"), p); char lg[260]; snprintf(lg, 260, "[prueba] lumen exportado %s: %d", p, e); z_log(lg); }
 static void print_conv(conv_t *c) { if (!c || !c->n) { strcpy(msg, tr("No hay nada que imprimir")); return; } if (wait_busy()) return; sb_t b = {0}; conv_md(c, &b); char sub[120]; char d[60]; fmt_upd(c->upd, d, 60); snprintf(sub, 120, "LUMEN  \xC2\xB7  %s", d); zp_print_text(c->title[0] ? c->title : "LUMEN", sub, b.p, 0); free(b.p); }
-static void open_settings(void) { strncpy0(s_key, C.key, 256); strncpy0(s_sys, C.sys, 1024); strncpy0(s_csys, CC() && CC()->sys ? CC()->sys : "", 1024); strncpy0(s_api, C.api, 200); mode = 1; sf = C.key[0] ? -1 : 0; scur = strlen(s_key); show_key = 0; if (C.key[0] && !kst) kst = 5; }
-static void apply_settings(void) { clean_key(s_key); int changed = strcmp(s_key, C.key) != 0; strcpy(C.key, s_key); strcpy(C.sys, s_sys); char *a = s_api; while (*a == ' ') a++; int l = strlen(a); while (l && (a[l - 1] == ' ' || a[l - 1] == '/')) a[--l] = 0; if (*a && strcmp(a, C.api) && C.prov != 2 && strcmp(a, DEF_API) && strcmp(a, LYC_API)) { char pm[128]; strcpy(pm, C.model); prov_keep(); strncpy0(C.custom, a, 200); prov_use(2); strcpy(C.key, s_key); if (!C.model[0]) strcpy(C.model, pm); } else if (C.prov == 2) strncpy0(C.api, *a ? a : C.custom, 200); else strncpy0(C.api, C.prov == 1 ? LYC_API : DEF_API, 200);
+static void open_settings(void) { strncpy0(s_key, C.key, 256); strncpy0(s_sys, C.sys, 1024); strncpy0(s_csys, CC() && CC()->sys ? CC()->sys : "", 1024); strncpy0(s_api, C.api, 200); mode = 1; sf = C.key[0] || is_lo() ? -1 : 0; scur = strlen(s_key); show_key = 0; if (C.key[0] && !kst) kst = 5; }
+static void apply_settings(void) { clean_key(s_key); int changed = strcmp(s_key, C.key) != 0; strcpy(C.key, s_key); strcpy(C.sys, s_sys); char *a = s_api; while (*a == ' ') a++; int l = strlen(a); while (l && (a[l - 1] == ' ' || a[l - 1] == '/')) a[--l] = 0; if (is_lo()) { } else if (*a && strcmp(a, C.api) && C.prov != 2 && strcmp(a, DEF_API) && strcmp(a, LYC_API)) { char pm[128]; strcpy(pm, C.model); prov_keep(); strncpy0(C.custom, a, 200); prov_use(2); strcpy(C.key, s_key); if (!C.model[0]) strcpy(C.model, pm); } else if (C.prov == 2) strncpy0(C.api, *a ? a : C.custom, 200); else strncpy0(C.api, C.prov == 1 ? LYC_API : DEF_API, 200);
     if (CC()) { free(CC()->sys); CC()->sys = strdup(s_csys); if (CC()->n) conv_save(CC()); } if (changed) { kst = C.key[0] ? 5 : 0; kdet[0] = 0; } int e = cfg_save(); if (e) snprintf(msg, 300, "%s: %s", tr("No se pudieron guardar los ajustes"), z_errstr(e)); }
 static void close_panel(void) { if (mode == 1) apply_settings(); mode = 0; sf = -1; }
 static void retry(void) { conv_t *c = CC(); if (!c || wait_busy()) return; while (c->n && c->m[c->n - 1]->role != 0) msg_del(c, c->n - 1); if (c->n) ask(); }
 static void send_text(void) { if (wait_busy()) return; char *t = CT.t ? CT.t : (char *)""; while (*t == ' ' || *t == '\n') t++; long n = strlen(t); while (n && (t[n - 1] == ' ' || t[n - 1] == '\n')) n--; if (!n) return;
     if ((is_or() || is_ly()) && !C.key[0]) { open_settings(); strcpy(msg, tr("Primero añade tu API key de OpenRouter (gratis en openrouter.ai/keys)")); return; }
+    if (is_lo() && !C.model[0]) { mode = 2; lo_panel(); strcpy(msg, tr("Primero elige un modelo")); return; }
     conv_t *c = CC(); if (!c) c = conv_new(); msg_t *m = msg_add(c, 0); sb_add(&m->t, t, n); if (npimg) { m->img = strdup(pimg); pimg[0] = 0; npimg = 0; } te_set(&CT, "", 0); conv_title(c); c->upd = now_num(); stick = 1; mode = 0; ask(); }
 static void new_chat(void) { if (wait_busy()) return; mode = 0; if (CC() && !CC()->n) return; for (int i = 0; i < ncv; i++) if (!CV[i]->n) { cur = i; return; } cur = -1; stick = 1; te_set(&CT, "", 0); }
 static void code_block(const char *t, int k, sb_t *o) { int blk = 0, in = 0; for (const char *p = t; *p; ) { const char *e = strchr(p, '\n'); long n = e ? e - p : (long)strlen(p); const char *s = p; while (s < p + n && *s == ' ') s++;
@@ -511,6 +539,7 @@ static void wipe(void) { if (wait_busy() || !ncv || !ui_confirm("Borrar todos lo
 static void pick_model(int i) { if (i < 0 || i >= nmd) return; strncpy0(C.model, MD[i].id, 128); cfg_save(); mode = 0; snprintf(msg, 300, "%s: %s (%s)", tr("Modelo"), MD[i].name, MD[i].id); char lg[200]; snprintf(lg, 200, "[prueba] lumen modelo %s", MD[i].id); z_log(lg); }
 static int models_stale(void) { return !md_at || now_num() - md_at > 60000; }
 static void act(int id) {
+    if (id >= B_LTAB0) { lo_act(id); return; }
     if (id >= B_FROW) { fb_pick(id - B_FROW); return; } if (id >= B_FDEL) { rag_del(id - B_FDEL); return; }
     if (id >= B_MROW) { pick_model(id - B_MROW); return; } if (id >= B_SUG && id < B_SUG + 4) { te_set(&CT, tr(SUG[id - B_SUG]), strlen(tr(SUG[id - B_SUG]))); send_text(); return; }
     switch (id) {
@@ -519,7 +548,7 @@ static void act(int id) {
     case B_FDOCS: { char d[120]; z_docdir(d); fb_go(d); break; } case B_FDESK: fb_go("/sys/ESCRITORIO"); break; case B_FSYS: fb_go("/sys"); break; case B_FROOT: fb_go("/"); break;
     case B_FPATH: { char p[200]; strcpy(p, fb_dir); if (ui_prompt("Añadir archivo", "Ruta del archivo o de la carpeta:", p, 190) && p[0]) { zdirent e; if (!z_stat(p, &e) && e.is_dir) fb_go(p); else if (IMG_OK(p)) img_add(p); else rag_add(p); } break; }
     case B_NEW: new_chat(); break; case B_SIDE: C.side = !side_on(); if (C.side && W->w < 640) C.side = 1; cfg_save(); break;
-    case B_MODEL: if (mode == 1) apply_settings(); mode = mode == 2 ? 0 : 2; if (mode == 2) { md_q[0] = 0; qcur = 0; md_top = 0; model_t *m = md_find(C.model); md_tab = m && !m->fr ? 1 : 0; md_cur = 0; int fl[2048], n = nmd < 2048 ? md_filter(fl) : 0; for (int k = 0; k < n; k++) if (!strcmp(MD[fl[k]].id, C.model)) md_cur = k; if (models_stale() && !busy) { draw(); fetch_models(); } } break;
+    case B_MODEL: if (mode == 1) apply_settings(); if (is_lo() && wait_busy()) break; mode = mode == 2 ? 0 : 2; if (mode == 2 && is_lo()) lo_panel(); else if (mode == 2) { md_q[0] = 0; qcur = 0; md_top = 0; model_t *m = md_find(C.model); md_tab = m && !m->fr ? 1 : 0; md_cur = 0; int fl[2048], n = nmd < 2048 ? md_filter(fl) : 0; for (int k = 0; k < n; k++) if (!strcmp(MD[fl[k]].id, C.model)) md_cur = k; if (models_stale() && !busy) { draw(); fetch_models(); } } break;
     case B_SET: if (mode == 1) close_panel(); else open_settings(); break; case B_ADDKEY: open_settings(); sf = 0; break;
     case B_EXP: { if (wait_busy()) break; static const char *it[] = {"Guardar como Markdown", "Copiar todo el chat"}; int x = 0; for (int i = 0; i < nhz; i++) if (HZ[i].id == B_EXP) x = HZ[i].x; int sx, sy; zw_screen(W, x, TB - 4, &sx, &sy); int r = ui_menu(sx, sy, it, 2);
         if (r == 0) export_md(CC()); else if (r == 1 && CC() && CC()->n) { sb_t b = {0}; conv_md(CC(), &b); z_clip_set(b.p, b.n); free(b.p); strcpy(msg, tr("Chat copiado al portapapeles")); } break; }
@@ -529,7 +558,7 @@ static void act(int id) {
     case B_KDEL: s_key[0] = 0; scur = 0; apply_settings(); strcpy(msg, tr("Clave borrada")); break;
     case B_TMINUS: C.temp = MAX(0, C.temp - 1); cfg_save(); break; case B_TPLUS: C.temp = MIN(20, C.temp + 1); cfg_save(); break;
     case B_MMINUS: case B_MPLUS: { int k = 0; for (int i = 0; i < 9; i++) if (MAXT[i] == C.maxtok) k = i; k = id == B_MPLUS ? MIN(8, k + 1) : MAX(0, k - 1); C.maxtok = MAXT[k]; cfg_save(); break; }
-    case B_PROV: case B_PROV + 1: case B_PROV + 2: { if (wait_busy()) break; apply_settings(); prov_keep(); prov_use(id - B_PROV); strncpy0(s_key, C.key, 256); scur = strlen(s_key); strncpy0(s_api, C.api, 200); kst = C.key[0] ? 5 : 0; kdet[0] = 0; md_load(); cfg_save(); snprintf(msg, 300, "%s: %s", tr("Proveedor"), id == B_PROV ? "OpenRouter" : id == B_PROV + 1 ? "Lyceum (UE)" : tr("Otro servidor")); char lg[80]; snprintf(lg, 80, "[prueba] lumen proveedor %d", C.prov); z_log(lg); break; }
+    case B_PROV: case B_PROV + 1: case B_PROV + 2: case B_PROV + 3: { if (wait_busy()) break; apply_settings(); prov_keep(); prov_use(id - B_PROV); strncpy0(s_key, C.key, 256); scur = strlen(s_key); strncpy0(s_api, C.api, 200); kst = C.key[0] ? 5 : 0; kdet[0] = 0; md_load(); cfg_save(); snprintf(msg, 300, "%s: %s", tr("Proveedor"), id == B_PROV ? "OpenRouter" : id == B_PROV + 1 ? "Lyceum (UE)" : tr(id == B_PROV + 2 ? "Otro servidor" : "En este equipo")); char lg[80]; snprintf(lg, 80, "[prueba] lumen proveedor %d", C.prov); z_log(lg); if (is_lo() && !C.model[0]) { mode = 2; lo_panel(); } break; }
     case B_LIVE1: C.stream = 1; cfg_save(); break; case B_LIVE0: C.stream = 0; cfg_save(); break; case B_APIRESET: strcpy(s_api, C.prov == 1 ? LYC_API : DEF_API); scur = strlen(s_api); break; case B_WIPE: wipe(); break;
     case B_USEID: { char id[112]; strncpy0(id, md_q, 112); char *t = id; while (*t == ' ') t++; md_add(t, t, 0, 0, 0, z_ends(t, ":free")); md_save(); pick_model(nmd - 1); break; }
     case B_TABFREE: md_tab = 0; md_top = md_cur = 0; break; case B_TABALL: md_tab = 1; md_top = md_cur = 0; break; case B_REFRESH: if (!wait_busy()) fetch_models(); break;
@@ -555,7 +584,8 @@ static void click(zevent *e) { int right = e->btn & 2;
 static void key(zevent *e) {
     if (e->ch == 27) { if (busy) { stop_req = 1; strcpy(msg, tr("Deteniendo...")); } else if (mode) close_panel(); return; }
     if (e->ch == 14) { act(B_NEW); return; } if (e->ch == 16 && !mode) { print_conv(CC()); return; } if (e->ch == 12) { act(B_MODEL); return; }
-    if (mode == 1) { if (e->key == K_TAB) { int n = CC() ? 4 : 3; do sf = (sf + 1) % 4; while (sf == 2 && !CC()); (void)n; int cap; scur = strlen(sfield(sf, &cap)); return; } if (e->ch == '\n') { if (!wait_busy()) { apply_settings(); if (sf == 0) check_key(); else mode = 0; } return; } if (sf >= 0) { int cap; ui_input_key(sfield(sf, &cap), cap, &scur, e); } return; }
+    if (mode == 1) { if (e->key == K_TAB) { int n = CC() ? 4 : 3; do sf = (sf + 1) % 4; while ((sf == 2 && !CC()) || (is_lo() && (sf == 0 || sf == 3))); (void)n; int cap; scur = strlen(sfield(sf, &cap)); return; } if (e->ch == '\n') { if (!wait_busy()) { apply_settings(); if (sf == 0) check_key(); else mode = 0; } return; } if (sf >= 0) { int cap; ui_input_key(sfield(sf, &cap), cap, &scur, e); } return; }
+    if (mode == 2 && is_lo()) { lo_tecla(e); return; }
     if (mode == 2) { int fl[2048], n = nmd < 2048 ? md_filter(fl) : 0, rows = md_rows(); if (e->key == K_DOWN) md_cur++; else if (e->key == K_UP) md_cur--; else if (e->key == K_PGDN) md_cur += rows; else if (e->key == K_PGUP) md_cur -= rows; else if (e->ch == '\n') { if (n) pick_model(fl[MAX(0, MIN(md_cur, n - 1))]); } else if (ui_input_key(md_q, 70, &qcur, e)) { md_cur = md_top = 0; } md_cur = MAX(0, MIN(md_cur, n - 1)); return; }
     if (mode == 3) return;
     if (e->ch == 19) { export_md(CC()); return; } if (e->ch == 18) { retry(); return; }
@@ -569,11 +599,11 @@ static void handle(zevent *e) {
     if (e->type == EV_MOVE && comp_drag) { if (!e->btn) comp_drag = 0; else { te_click(&CT, e->x - comp_x - 8, e->y - comp_y - 7, 1, 1); need = 1; } return; }
     if (e->type == EV_UP) { comp_drag = 0; return; }
     if (e->type == EV_KEY) { key(e); need = 1; } else if (e->type == EV_DOWN) { click(e); need = 1; }
-    else if (e->type == EV_WHEEL) { int d = (int)e->key; if (mode == 2) md_cur -= d * 3; else if (mode == 3) fb_top -= d * 3; else if (mode == 0 && side_on() && e->x < SW) sb_top -= d; else if (mode == 0) { scy -= d * 3 * LH; stick = scy >= tot_h - view_h; } need = 1; } }
+    else if (e->type == EV_WHEEL) { int d = (int)e->key; if (mode == 2 && is_lo()) lo_cur -= d * 3; else if (mode == 2) md_cur -= d * 3; else if (mode == 3) fb_top -= d * 3; else if (mode == 0 && side_on() && e->x < SW) sb_top -= d; else if (mode == 0) { scy -= d * 3 * LH; stick = scy >= tot_h - view_h; } need = 1; } }
 int main(const char *a) { zdirent d; if (!z_stat("/sys", &d)) strcpy(base, "/sys/ZUNZUN"); else { z_mkdir("/rd/tmp"); strcpy(base, "/rd/tmp/ZUNZUN"); } z_mkdir(base);
     cfg_load(); md_load(); conv_load_all(); te_init(&CT); if (C.key[0]) kst = 5;
     zsys s; z_sysinfo(&s); W = zw_new("LUMEN", -1, 0, MIN(1000, (int)s.scr_w - 40), MIN(680, (int)s.scr_h - 80), WF_DECOR | WF_RESIZE); if (!W) return 1;
-    if ((is_or() || is_ly()) && !C.key[0]) strcpy(msg, tr("Bienvenido a LUMEN. Añade tu API key de OpenRouter en Ajustes.")); else snprintf(msg, 300, "%s: %s", tr("Modelo"), model_name(C.model));
+    if ((is_or() || is_ly()) && !C.key[0]) strcpy(msg, tr("Bienvenido a LUMEN. Añade tu API key de OpenRouter en Ajustes, o elige allí un modelo en este equipo.")); else if (!C.model[0]) strcpy(msg, tr("Elige un modelo para usarlo sin internet en este equipo.")); else snprintf(msg, 300, "%s: %s", tr("Modelo"), model_name(C.model));
     draw(); char lg[80]; snprintf(lg, 80, "[prueba] lumen listo, %d chats", ncv); z_log(lg); zevent e;
-    while (!quit) { if (!z_event(&e, busy ? 300 : -1)) { if (busy) draw(); continue; } handle(&e); if (need && !quit) draw(); }
+    while (!quit) { if (!z_event(&e, busy ? 300 : mo_abierto() ? 20000 : -1)) { lo_reposo(); if (busy || need) draw(); continue; } lo_reposo(); handle(&e); if (need && !quit) draw(); }
     return 0; }

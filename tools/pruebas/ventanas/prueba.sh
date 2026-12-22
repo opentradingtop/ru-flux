@@ -18,4 +18,6 @@ PY
 /usr/bin/clang -O2 -w -c "$H/enlace.c" -o "$H/enlace.o" && rm -f "$H/libwm_c.a" && /usr/bin/ar rcs "$H/libwm_c.a" "$H/enlace.o"
 $RC --crate-name ru_ventanas --crate-type rlib --out-dir "$H" rust/ventanas/lib.rs
 $RC --test -D warnings -L "$H" --extern ru_ventanas="$H/libru_ventanas.rlib" -o "$H/igual" tools/pruebas/ventanas/igual.rs
-"$H/igual"
+mal=0; P=(); for k in 0 1 2 3; do RU_PARTE=$k/4 "$H/igual" >"$H/parte$k.txt" 2>&1 & P+=($!); done
+for k in 0 1 2 3; do wait "${P[$k]}" || mal=1; cat "$H/parte$k.txt"; done
+exit $mal

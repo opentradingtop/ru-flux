@@ -1,7 +1,7 @@
 #include "kernel.h"
 typedef struct PACKED { char sig[4]; u32 len; u8 rev, sum; char oem[6], tid[8]; u32 orev, cid, crev; } sdt_t;
 static u32 pm1a, pm1b; static u16 slp_a, slp_b; static int have_s5; static u8 reset_val; static u64 reset_addr; static int reset_space = -1;
-static u32 smi_cmd; static u8 acpi_en; u32 acpi_pm_tmr;
+static u32 smi_cmd; static u8 acpi_en, acpi_dis; static u16 pm1a_ev, pm1b_ev, gpe0; static u8 pm1_n, gpe0_n; u32 acpi_pm_tmr;
 const u8 *acpi_madt; u32 acpi_madt_n;   /* tabla de procesadores: la lee rust/nucleo/nucleos.rs */
 static u8 *dsdt_p; static u32 dsdt_len; static u16 ec_cmd = 0x66, ec_dat = 0x62;
 static sdt_t *otras[24]; static int n_otras;   /* SSDT y ECDT, para guardarlas con el diagnostico (acpi_guarda) */
@@ -19,7 +19,8 @@ static u64 find_rsdp(void) {
     return 0;
 }
 static void parse_fadt(u8 *f, u32 len) {
-    acpi_pm_tmr = *(u32 *)(f + 76); pm1a = *(u32 *)(f + 64); pm1b = *(u32 *)(f + 68); smi_cmd = *(u32 *)(f + 48); acpi_en = f[52];
+    acpi_pm_tmr = *(u32 *)(f + 76); pm1a = *(u32 *)(f + 64); pm1b = *(u32 *)(f + 68); smi_cmd = *(u32 *)(f + 48); acpi_en = f[52]; acpi_dis = f[53];
+    pm1a_ev = *(u32 *)(f + 56); pm1b_ev = *(u32 *)(f + 60); pm1_n = f[88]; gpe0 = *(u32 *)(f + 80); gpe0_n = f[92];
     u64 dsdt = *(u32 *)(f + 40);
     if (len >= 148 && *(u64 *)(f + 140)) dsdt = *(u64 *)(f + 140);
     if (len >= 129 && (*(u32 *)(f + 112) & (1 << 10))) { reset_space = f[116]; reset_addr = *(u64 *)(f + 120); reset_val = f[128]; }
@@ -177,6 +178,81 @@ void acpi_usb_interno(void) {
     for (int i = 0; i < pci_count; i++) { pci_t *p = &pci_devs[i]; if (p->bus || p->vendor != 0x8086 || p->cls != 0x0C || p->sub != 3 || p->pif != 0x20) continue;
         u32 v[16]; for (int j = 0; j < 16; j++) v[j] = pci_read(p, 0x40 + j * 4);   /* configuracion propia de Intel de cada EHCI */
         kprintf("ehci %02x.%d: %08x %08x %08x %08x %08x %08x %08x %08x  %08x %08x %08x %08x %08x %08x %08x %08x\n", p->dev, p->fn, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15]); } }
+/* ===== La camara del X220 que no aparece =====
+   En el X220 principal, la toma USB de la camara tiene corriente y nadie contesta; en otro X220 aparece sola. Dos cosas:
+   1. Preguntar a la BIOS si la tiene permitida (Security > I/O Port Access > Integrated Camera). Su DSDT dice como: la zona de
+      memoria MNVS lleva la peticion (CMD, PAR0-3), se escribe 0xF5 en el puerto 0xB2 y contesta el firmware; es lo que hacen
+      Windows y Linux (think-lmi) para leer los ajustes. Es solo leer: la orden 0x10 con PAR0 = 0 no cambia nada.
+      Los sitios se buscan por su nombre en el DSDT, que cambia con cada version de la BIOS.
+   2. Si el usuario lo pide (programa Camara), probar lo que hace Debian y Ru Flux no: quitar y dar corriente a su toma, cortar y
+      dar la de todos los USB (EC 3b bit 4: en el DSDT es el interruptor PUBS de los dos controladores, que Linux maneja; se
+      salta si hay un disco USB), y pasar un momento a modo ACPI. Siempre se vuelve al modo de antes: sin quien atienda los avisos, en modo ACPI no irian las
+      teclas de brillo ni el boton de apagar. Todo queda en el registro. */
+#if defined(__x86_64__) || defined(ZZ_PRUEBA)
+static int es_x220(void) { return es_thinkpad() && !memcmp(dsdt_p + 16, "TP-8D", 5); }
+static long campo(const char *region, const char *nombre) {   /* en que bit de su region esta un campo; -1 si no esta */
+    for (u32 i = 36; i + 12 < dsdt_len; i++) if (dsdt_p[i] == 0x5B && dsdt_p[i + 1] == 0x81) {
+        u8 *q = dsdt_p + i + 2, *st = q; u32 len = pkglen(&q); u8 *end = st + len; if (len < 8 || end > dsdt_p + dsdt_len) continue;
+        char rn[5]; nameseg_last(&q, rn); if (memcmp(rn, region, 4)) continue; q++; u32 bit = 0;
+        while (q < end) { if (*q == 0x00) { q++; bit += pkglen(&q); } else if (*q == 0x01) q += 3; else if (*q == 0x03) q += 4; else if (*q == 0x02) break;
+            else { int es = !memcmp(q, nombre, 4); q += 4; u32 w = pkglen(&q); if (es) return bit; bit += w; } } }
+    return -1; }
+static u32 region_mem(const char *n, u32 *largo) {   /* direccion de una zona de memoria del DSDT: OperationRegion (n, SystemMemory, u32, u16) */
+    for (u32 i = 36; i + 16 < dsdt_len; i++) { u8 *q = dsdt_p + i; if (q[0] == 0x5B && q[1] == 0x80 && !memcmp(q + 2, n, 4) && q[6] == 0 && q[7] == 0x0C && q[12] == 0x0B) { *largo = q[13] | q[14] << 8; return q[8] | q[9] << 8 | q[10] << 16 | (u32)q[11] << 24; } }
+    return 0; }
+static int ajuste_num(const char *nombre) {   /* que numero hace un ajuste en la lista ITEM del DSDT: un paquete de (tipo, "nombre") */
+    for (u32 i = 36; i + 16 < dsdt_len; i++) if (!memcmp(dsdt_p + i, "\x08ITEM\x12", 6)) {
+        u8 *q = dsdt_p + i + 6, *st = q; u8 *end = st + pkglen(&q); if (end > dsdt_p + dsdt_len) return -1; int n = strlen(nombre); q++;
+        for (int k = 0; q + 4 < end && *q == 0x12; k++) { q++; u8 *a = q; u8 *fin = a + pkglen(&q); if (fin > end || fin <= q) return -1;
+            for (u8 *t = q; t + n + 2 <= fin; t++) if (*t == 0x0D && !memcmp(t + 1, nombre, n + 1)) return k;
+            q = fin; }
+        return -1; }
+    return -1; }
+static int bios_ajuste(const char *nombre) {   /* lo que tiene puesto la BIOS: 0 desactivado, 1 activado; -1 no se sabe */
+    static u8 *z; static int mal; static long cmd, err, par, item, val; int k; if (mal || (k = ajuste_num(nombre)) < 0) return -1;
+    if (!z) { u32 n = 0, pa = region_mem("MNVS", &n); cmd = campo("MNVS", "CMD_"); err = campo("MNVS", "ERR_"); par = campo("MNVS", "PAR0"); item = campo("MNVS", "WITM"); val = campo("MNVS", "WSEL");
+        if (!pa || smi_cmd != 0xB2 || cmd < 0 || err < 0 || par < 0 || item < 0 || val < 0 || (cmd | err | par | item | val) & 7 || par / 8 + 16 > n || err / 8 + 4 > n) { mal = 1; kprintf("bios: no se sabe preguntar por sus ajustes (%x, %x)\n", pa, smi_cmd); return -1; }
+        z = ioremap(pa, n); cmd /= 8; err /= 8; par /= 8; item /= 8; val /= 8; }
+    /* se pregunta por la posicion k; si la BIOS las cuenta de otra manera (lo dice WITM), se recorren hasta dar con el ajuste */
+    int bien = 0; for (int p = -1; p < 160 && !bien; p++) {
+        u32 v[4] = {0, p < 0 ? k : p, 0, 0}, e = 0, r; z[cmd] = 0x10; memcpy(z + par, v, 16); outb(0xB2, 0xF5);
+        for (int i = 0; i < 20; i++) { memcpy(&e, z + err, 4); if (e != 1) break; msleep(100); outb(0xB2, 0xF5); }
+        memcpy(&r, z + par, 4); if (e == 1) { kprintf("bios: %s: no contesta\n", nombre); return -1; }
+        if (r) { if (p >= 0) break; continue; } bien = z[item] == k; }
+    if (!bien) { kprintf("bios: %s: no da ese ajuste\n", nombre); return -1; }
+    kprintf("bios: %s: %s\n", nombre, z[val] == 1 ? "activado" : z[val] == 0 ? "desactivado" : "?"); return z[val] > 1 ? -1 : z[val]; }
+int camara_cuantas(void); void usb_toma_camara(void);   /* rust/nucleo/usb */
+static volatile int cam_bios = -2, cam_busca;   /* -2: sin preguntar; busqueda: 0 no se ha hecho, 1 en marcha, 2 hecha */
+static int cam_espera(int ms) { for (; ms > 0 && !camara_cuantas(); ms -= 100) msleep(100); return camara_cuantas(); }
+static int modo_acpi(int si) { if (!!(inw(pm1a) & 1) == si) return 1; outb(smi_cmd, si ? acpi_en : acpi_dis); for (int i = 0; i < 300 && !!(inw(pm1a) & 1) != si; i++) msleep(10); return !!(inw(pm1a) & 1) == si; }
+static void cam_ec(const char *cuando) { u64 f = irq_save(); int a = ec_rd(0x3a), b = ec_rd(0x3b); irq_restore(f); kprintf("camara: %s: EC 3a=%x 3b=%x, modo ACPI %d\n", cuando, a, b, inw(pm1a) & 1); }
+static int disco_usb(void) { for (int i = 0; i < blk_count; i++) if (blkdevs[i] && !strncmp(blkdevs[i]->name, "usb", 3)) return 1; return 0; }
+static int cam_corriente(void) {   /* 1 si se ha cortado y dado la corriente de los USB. Se insiste en volver a darla */
+    if (disco_usb()) { kprintf("camara: hay un disco USB: no se corta la corriente de los USB\n"); return 0; }
+    u64 f = irq_save(); int b = ec_rd(0x3b), r = b < 0 ? -1 : ec_wr(0x3b, b & ~0x10); irq_restore(f); if (b < 0) return 0; if (!r) msleep(1000);
+    for (int i = 0; i < 5; i++) { f = irq_save(); int e = ec_wr(0x3b, b | 0x10), c = ec_rd(0x3b); irq_restore(f); if (!e && c >= 0 && c & 0x10) return !r; msleep(200); }
+    kprintf("camara: la corriente de los USB NO vuelve (vuelve al reiniciar)\n"); return 0; }
+static void cam_prueba(void *x) { (void)x;
+    kprintf("camara: se busca la de dentro del X220 (la BIOS dice %s)\n", cam_bios == 1 ? "activada" : cam_bios == 0 ? "desactivada" : "que no se sabe"); cam_ec("antes");
+    usb_toma_camara(); int hay = cam_espera(4000); kprintf("camara: al quitar y dar corriente a su toma: %s\n", hay ? "APARECE" : "nada");
+    if (!hay && cam_corriente()) { hay = cam_espera(6000); cam_ec("tras cortar la corriente de los USB"); kprintf("camara: al cortar y dar la corriente de los USB: %s\n", hay ? "APARECE" : "nada"); }
+    if (!hay && smi_cmd && acpi_en && acpi_dis && pm1a && pm1a_ev && pm1_n >= 4 && !(inw(pm1a) & 1)) {
+        /* sin avisos: nadie los atiende */
+        u16 ea = inw(pm1a_ev + pm1_n / 2), eb = pm1b_ev ? inw(pm1b_ev + pm1_n / 2) : 0; u8 g[16]; int ng = gpe0 ? MIN(gpe0_n / 2, 16) : 0;
+        outw(pm1a_ev + pm1_n / 2, 0); if (pm1b_ev) outw(pm1b_ev + pm1_n / 2, 0); for (int i = 0; i < ng; i++) { g[i] = inb(gpe0 + gpe0_n / 2 + i); outb(gpe0 + gpe0_n / 2 + i, 0); }
+        int r = modo_acpi(1); cam_ec(r ? "en modo ACPI" : "no entra en modo ACPI"); hay = cam_espera(3000); if (!hay) { usb_toma_camara(); hay = cam_espera(4000); }
+        kprintf("camara: en modo ACPI: %s\n", hay ? "APARECE" : "nada");
+        r = modo_acpi(0); outw(pm1a_ev + pm1_n / 2, ea); if (pm1b_ev) outw(pm1b_ev + pm1_n / 2, eb); for (int i = 0; i < ng; i++) outb(gpe0 + gpe0_n / 2 + i, g[i]);
+        cam_ec(r ? "otra vez como antes" : "NO vuelve al modo de antes (vuelve al reiniciar)"); if (hay) { msleep(3000); kprintf("camara: fuera del modo ACPI %s\n", camara_cuantas() ? "sigue" : "se va"); } }
+    cam_busca = 2; kprintf("camara: busqueda terminada: %s\n", camara_cuantas() ? "aparece" : "no aparece"); }
+/* Llamada 126, operacion 5. a = 1: buscarla. Bits: 0 es un X220 sin camara a la vista, 1 la BIOS la tiene desactivada, 2 la tiene
+   activada, 3 se esta buscando, 4 ya se ha buscado y no aparece */
+int acpi_camara(int a) {
+    if (!es_x220() || camara_cuantas()) return 0;
+    static volatile int turno; if (cam_bios == -2 && !__sync_lock_test_and_set(&turno, 1)) cam_bios = bios_ajuste("IntegratedCameraAccess");
+    if (a == 1 && cam_bios != -2 && __sync_bool_compare_and_swap(&cam_busca, cam_busca == 2 ? 2 : 0, 1) && !kthread("camara", cam_prueba, 0)) cam_busca = 0;
+    return 1 | (cam_bios == 0 ? 2 : 0) | (cam_bios == 1 ? 4 : 0) | (cam_busca == 1 ? 8 : 0) | (cam_busca == 2 ? 16 : 0); }
+#endif
 /* El DSDT, las SSDT y la ECDT seguidas, cada una con su cabecera (firma y largo): para leerlas en otro equipo */
 long acpi_guarda(const char *ruta) {
     if (!dsdt_p) return E_NOENT; file_t *fl; int e = vfs_open(ruta, O_WRITE | O_CREATE | O_TRUNC, &fl); if (e) return e;

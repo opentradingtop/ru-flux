@@ -1,10 +1,12 @@
 /* Polen, parte nativa: llamadas de Linux desde un programa de ZunzunOS. Tras pl_enable() el programa puede usar a la vez las
    llamadas propias (int 0x40, z.h) y las de Linux (syscall): sockets Unix, memoria compartida, poll... con los programas que lanza. */
 #pragma once
+#ifndef LX_PRUEBA   /* en las pruebas del Mac las contesta la propia prueba */
 static inline long lsc(long n, long a, long b, long c, long d, long e, long f) {
     register long r10 __asm__("r10") = d, r8 __asm__("r8") = e, r9 __asm__("r9") = f; long r;
     __asm__ volatile("syscall" : "=a"(r) : "a"(n), "D"(a), "S"(b), "d"(c), "r"(r10), "r"(r8), "r"(r9) : "rcx", "r11", "memory", "cc"); return r;
 }
+#endif
 #define L0(n) lsc(n, 0, 0, 0, 0, 0, 0)
 #define L1(n, a) lsc(n, (long)(a), 0, 0, 0, 0, 0)
 #define L2(n, a, b) lsc(n, (long)(a), (long)(b), 0, 0, 0, 0)
@@ -20,6 +22,7 @@ static inline long lsc(long n, long a, long b, long c, long d, long e, long f) {
 #define l_wait(st) L4(61, -1, st, 1, 0)
 #define l_kill(p, s) L2(62, p, s)
 #define pl_enable(z) SC2(123, 0, z)
+#define pl_olvida() SC2(123, 8, 0)   /* que la proxima vez se monte el paquete de cero */
 #define pl_spawn(b, n) SC3(123, 1, b, n)
 #define pl_evfd() SC1(123, 2)
 #define pl_offset(s) SC2(123, 3, s)

@@ -10,13 +10,14 @@ def ok(t, c, e=''):
     else: fallo = 1; print('FALLO: ' + t + (' ' + repr(e) if e != '' else ''))
 src = open('tools/abrir_test.py').read(); ns = {'os': os, 'sys': sys, 'subprocess': subprocess, 'imgfs': imgfs, 'out': out, 'F': F, 'APP': ''}
 exec(src[src.index("D = 'DOCS/"):src.index('def otro():')] + src[src.index('def vm('):src.index("if __name__ == '__main__'")], ns); vm, INI, TERM, disco = ns['vm'], ns['INI'], ns['TERM'], ns['disco']
+sf = ns['FAM'][-1]; quita = 'renueva' in sf and not sf.remove('renueva'); SINFF = ns['M']('term') + ['sleep:1.5', 'click:400,300', 'sleep:0.3']; quita and sf.append('renueva')   # sin Firefox, el menu Sistema tiene un programa menos
 def lee(img, n):
     try: return imgfs.get(img, n).decode()
     except Exception as e: return 'no esta: %r' % e
 # ---- sin Firefox
 LARGO = ' '.join('palabra%d' % i for i in range(1, 31))
-img = out + '/a.img'; shutil.copy('build/zunzun.img', img)
-rc, log = vm('r1', img, INI + ['key:volumedown', 'sleep:.3', 'key:volumedown', 'sleep:.3', 'shot:vol', 'key:audiomute', 'sleep:.4', 'shot:mudo', 'key:audiomute', 'sleep:.3', 'key:volumeup', 'sleep:2.5'] + TERM + [
+img = out + '/a.img'; shutil.copy('build/zunzun.img', img); imgfs.put(img, {'ZUNZUN/AJUSTES.TXT': b'terminal_logo=0\n'})   # sin el logo, que mueve las filas
+rc, log = vm('r1', img, INI + ['key:volumedown', 'sleep:.3', 'key:volumedown', 'sleep:.3', 'shot:vol', 'key:audiomute', 'sleep:.4', 'shot:mudo', 'key:audiomute', 'sleep:.3', 'key:volumeup', 'sleep:2.5'] + SINFF + [
     'type:echo uno > /sys/P1.TXT', 'key:ctrl-a', 'key:ctrl-insert', 'key:ret', 'sleep:.5', 'type:rm /sys/P1.TXT\n', 'sleep:.3', 'key:shift-insert', 'sleep:.3', 'key:ret', 'sleep:.5',      # Ctrl+Ins y Mayus+Ins
     'type:echo dos > /sys/P2.TXT\n', 'sleep:.4', 'rclick:300,150', 'sleep:.6', 'click:350,190', 'sleep:.4', 'type:rm /sys/P2.TXT\n', 'sleep:.3', 'shot:copialinea', 'rclick:500,300', 'sleep:.6', 'click:540,312', 'sleep:.4', 'key:ret', 'sleep:.5',   # Copiar la linea pulsada y Pegar, con el menu
     'type:echo tres > /sys/P3.TXT', 'key:ctrl-a', 'key:ctrl-c', 'key:ret', 'sleep:.4', 'type:rm /sys/P3.TXT\n', 'sleep:.3', 'mclick:500,350', 'sleep:.4', 'key:ret', 'sleep:.4',      # boton central

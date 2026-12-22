@@ -214,7 +214,7 @@ int main(const char *a) { int wp; if (!strncmp(a, "--firefox ", 10)) return de_f
         if (IMG && zs_event(W, &e)) { draw(); continue; }
         int b = -1, vh = W->h - TB - 60; if (e.type == EV_DOWN && e.y < TB) { for (int i = NBT - 1; i >= 0; i--) if (e.x >= bx(i)) { if (e.x < bx(i) + g_textw(_(BT[i])) + 14) b = i; break; } }
         if (e.type == EV_KEY) { if (e.key == K_PGDN || e.ch == ' ') { if (scy < maxy()) scroll(vh); else b = 2; } else if (e.key == K_PGUP) { if (scy > 0) scroll(-vh); else if (cur > 0) go(cur - 1, 1); } else if (e.key == K_RIGHT) { if (maxx()) { scx += 60; clampv(); } else b = 2; } else if (e.key == K_LEFT) { if (maxx()) { scx -= 60; clampv(); } else b = 1; } else if (e.key == K_DOWN) scroll(50); else if (e.key == K_UP) scroll(-50); else if (e.key == K_HOME) go(0, 0); else if (e.key == K_END) go(NPG - 1, 0); else if (e.key == K_F1 + 2) search(1); else if (e.ch == 6) b = 8; else if (e.ch == 16) b = 6; else if (e.ch == 15) b = 0; else if (e.ch == '+') b = 4; else if (e.ch == '-') b = 3; else continue; }
-        else if (e.type == EV_WHEEL) scroll(-(int)e.key * 60); else if (e.type != EV_DOWN) continue;
+        else if (e.type == EV_WHEEL && e.mods & M_CTRL) b = (int)e.key > 0 ? 4 : 3; else if (e.type == EV_WHEEL) scroll(-(int)e.key * 60); else if (e.type != EV_DOWN) continue;
         if (b == 0) { char p[300]; strncpy0(p, path, 300); if (puede_dejar() && z_pick_file("Abrir PDF", "pdf", p, 300)) open_(p); }
         else if (b == 1) go(cur - 1, 0); else if (b == 2) go(cur + 1, 0);
         else if (b == 3 || b == 4) { fit = 0; zoom = b == 3 ? MAX(20, zoom * 4 / 5) : MIN(400, zoom * 5 / 4); render(); clampv(); } else if (b == 5) { fit = 1; render(); clampv(); }

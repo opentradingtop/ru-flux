@@ -24,7 +24,8 @@ static int rule_of(const char *n) { for (int i = 0; i < nrules; i++) if (!strcmp
 static void rule_set(const char *n, int pol) { for (int i = 0; i < 16; i++) if (!strcmp(grants[i].name, n)) grants[i].pid = 0; for (int i = 0; i < nrules; i++) if (!strcmp(rules[i].name, n)) { rules[i].pol = pol; return; } if (nrules < 64) { strncpy0(rules[nrules].name, n, 24); rules[nrules].pol = pol; nrules++; } }
 static int granted(int pid, const char *n) { for (int i = 0; i < 16; i++) if (grants[i].pid == pid && !strcmp(grants[i].name, n)) return grants[i].si; return 0; }
 static void grant(int pid, const char *n, int si) { static int k; int i = 0; while (i < 16 && !(grants[i].pid == pid && !strcmp(grants[i].name, n))) i++; if (i == 16) { i = k; k = (k + 1) % 16; } grants[i].pid = pid; grants[i].si = si; strncpy0(grants[i].name, n, 24); }
-static void de_fabrica(void) { static const char *D[] = {"cam:camara", "mic:camara", "mic:grabadora", "mic:pantalla"}; nrules = 0; for (int i = 0; i < 4; i++) rule_set(D[i], 1); }
+static const char *D[] = {"cam:camara", "mic:camara", "mic:grabadora", "mic:pantalla"};
+static void de_fabrica(void) { nrules = 0; for (int i = 0; i < 4; i++) rule_set(D[i], 1); }
 
 /* anota (o suma a una entrada reciente igual) y devuelve su numero de serie para contar bytes */
 static u32 note(const char *app, u32 ip, int port, int proto, int verdict, const char *host) {
@@ -53,6 +54,7 @@ static int pregunta(proc_t *p, const char *app, u32 ip, int port, const char *ho
 int guard_aparato(int que) {
     if (!cur || !cur->proc || cur->proc->pid == 1) return 0;   /* el escritorio es quien pregunta: se mira la cara para entrar */
     proc_t *p = cur->proc; char n[24]; memcpy(n, que == 'C' ? "cam:" : "mic:", 4); nombre(p, n + 4, 20);
+    if (sess_ninos()) { int si = 0; for (int i = 0; i < 4; i++) si |= !strcmp(D[i], n); if (!si) kprintf("guardia: %s no puede usar %s con los ninos\n", n + 4, que == 'C' ? "la camara" : "el microfono"); return si ? 0 : E_ACCES; }   /* sin preguntar: quien contestaria es el nino */
     mutex_lock(&gm); if (!nrules) de_fabrica(); int pol = rule_of(n), v = granted(p->pid, n);
     if (pol) v = pol; else if (!v) { kprintf("guardia: %s pide %s\n", n + 4, que == 'C' ? "la camara" : "el microfono"); v = pregunta(p, n, 0, 0, 0) == 1 ? 1 : 2; if (rule_of(n)) v = rule_of(n); else grant(p->pid, n, v); }
     mutex_unlock(&gm); if (v != 1) kprintf("guardia: %s no puede usar %s\n", n + 4, que == 'C' ? "la camara" : "el microfono"); return v == 1 ? 0 : E_ACCES;
@@ -60,6 +62,12 @@ int guard_aparato(int que) {
 /* 0 si puede salir (y *seq para el registro), E_ACCES si no */
 int guard_check(u32 ip, int port, int proto, const char *host, u32 *seq) {
     if (seq) *seq = 0; if (!cur || !cur->proc) return 0; proc_t *p = cur->proc; char app[24]; nombre(p, app, 24);
+#ifdef __x86_64__
+    /* con los ninos no se pregunta: solo a las direcciones que han salido de buscar un sitio permitido (net_dns y sock_sendto ya han mirado los
+       nombres), y en la red de casa solo a las impresoras: la pagina del router tambien es una web */
+    if (sess_ninos()) { int ok = !ip ? !host || ninos_nombre(host) : (ip & 255) == 127 ? 1 : is_local(ip) ? proto == 'T' && (port == 9100 || port == 631 || port == 515) : ninos_ip(ip);
+        mutex_lock(&gm); u32 s = note(app, ip, port, proto, ok ? 1 : 2, host); mutex_unlock(&gm); if (ok && seq) *seq = s; if (!ok) kprintf("guardia: %s no puede ir a %s con los ninos\n", app, host ? host : "esa direccion"); return ok ? 0 : E_ACCES; }
+#endif
     if (ip ? is_local(ip) : !host) { mutex_lock(&gm); u32 s = note(app, ip, port, proto, 3, 0); mutex_unlock(&gm); if (seq) *seq = s; return 0; }
     mutex_lock(&gm); int pol = rule_of(app); int ok = pol == 1 || granted(p->pid, app) == 1;
     if (!ok && pol == 2) { note(app, ip, port, proto, 2, host); static char lapp[24]; static u64 lt; int first = strcmp(lapp, app) || ticks - lt > 30 * HZ; if (first) { strncpy0(lapp, app, 24); lt = ticks; } mutex_unlock(&gm); if (first) kprintf("guardia: %s bloqueado (%s)\n", app, host ? host : "ip"); return E_ACCES; }

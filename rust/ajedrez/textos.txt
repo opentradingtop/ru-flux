@@ -1,0 +1,86 @@
+sub	Ajedrez con tutor de estrategia y riesgo	Chess with a strategy & risk tutor	Schach mit Strategie- und Risiko-Tutor
+tabPlay	Jugar	Play	Spielen
+tabTut	Tutorial	Tutorial	Tutorial
+game	Partida	Game	Partie
+newW	Nueva · blancas	New · white	Neu · Weiß
+newB	Nueva · negras	New · black	Neu · Schwarz
+levels.0	1 · Novato	1 · Novice	1 · Anfänger
+levels.1	2 · Aprendiz	2 · Apprentice	2 · Lehrling
+levels.2	3 · Club	3 · Club	3 · Verein
+levels.3	4 · Experto	4 · Expert	4 · Experte
+levels.4	5 · Maestro	5 · Master	5 · Meister
+coach	Entrenador	Coach	Trainer
+risks	Mapa de riesgos	Risk map	Risikokarte
+sound	Sonido	Sound	Ton
+lgRisk	Tu pieza en peligro	Your piece in danger	Deine Figur in Gefahr
+lgOpp	Pieza rival suelta	Loose enemy piece	Hängende gegnerische Figur
+hint	Pista	Hint	Tipp
+undo	Deshacer	Undo	Zurück
+flip	Girar	Flip	Drehen
+coachLog	Entrenador	Coach	Trainer
+moves	Jugadas	Moves	Züge
+stepL	Paso	Step	Schritt
+taskL	Tu tarea	Your task	Deine Aufgabe
+riskL	Riesgo	Risk	Risiko
+solution	Solución	Solution	Lösung
+reset	Reiniciar	Reset	Neu starten
+nextL	Siguiente lección	Next lesson	Nächste Lektion
+foot	ajedrez trilingüe con motor propio, sin dependencias	trilingual chess with its own engine, no dependencies	dreisprachiges Schach mit eigener Engine, ohne Abhängigkeiten
+emptyFeed	Aquí aparecerán la valoración de tus jugadas y las alertas de riesgo.	Your move ratings and risk alerts will appear here.	Hier erscheinen die Bewertung deiner Züge und Risikowarnungen.
+you	Tú	You	Du
+white	blancas	white	Weiß
+black	negras	black	Schwarz
+turnYou	Tu turno	Your move	Du bist am Zug
+thinking	El motor piensa...	Engine is thinking...	Die Engine denkt...
+analysing	Analizando tu jugada...	Analysing your move...	Analysiere deinen Zug...
+check	¡Jaque!	Check!	Schach!
+mateWin	¡Jaque mate! Has ganado.	Checkmate! You win.	Schachmatt! Du gewinnst.
+mateLose	Jaque mate. Gana el motor.	Checkmate. The engine wins.	Schachmatt. Die Engine gewinnt.
+stalemate	Ahogado: tablas.	Stalemate: draw.	Patt: remis.
+fifty	Tablas por la regla de las 50 jugadas.	Draw by the 50-move rule.	Remis durch die 50-Züge-Regel.
+threefold	Tablas por triple repetición.	Draw by threefold repetition.	Remis durch dreifache Stellungswiederholung.
+insufficient	Tablas por material insuficiente.	Draw by insufficient material.	Remis mangels Material.
+wtm	Juegan blancas	White to move	Weiß am Zug
+btm	Juegan negras	Black to move	Schwarz am Zug
+lab.best	Excelente	Excellent	Exzellent
+lab.good	Buena	Good	Gut
+lab.inacc	Imprecisión	Inaccuracy	Ungenauigkeit
+lab.mistake	Error	Mistake	Fehler
+lab.blunder	Error grave	Blunder	Grober Fehler
+lab.danger	Alerta	Alert	Warnung
+lab.info	Nota	Note	Hinweis
+lab.opp	Oportunidad	Opportunity	Chance
+better	Mejor era {m}.	Better was {m}.	Besser war {m}.
+mateThreat	¡Ahora el rival tiene mate en una: {m}!	Your opponent now has mate in one: {m}!	Der Gegner hat jetzt Matt in einem Zug: {m}!
+hangAfter	Pieza suelta en {s} ({P}): atacada y sin defensa suficiente.	Loose piece on {s} ({P}): attacked and not adequately defended.	Hängende Figur auf {s} ({P}): angegriffen und nicht ausreichend gedeckt.
+earlyQueen	Sacar la dama tan pronto la expone: el rival se desarrollará atacándola con ganancia de tiempo.	Bringing the queen out this early exposes it: your opponent will develop by attacking it with tempo.	Die Dame so früh herauszubringen setzt sie Angriffen aus: Der Gegner entwickelt sich mit Tempo gegen sie.
+kingCenter	Tu rey sigue en el centro con las damas en el tablero: riesgo alto si se abren columnas. Piensa en enrocar.	Your king is still in the centre with queens on the board: high risk if files open. Think about castling.	Dein König steht noch im Zentrum, die Damen sind auf dem Brett: hohes Risiko, wenn sich Linien öffnen. Denk an die Rochade.
+shield	Ese avance de peón debilita el escudo de tu rey enrocado.	That pawn advance weakens the shield of your castled king.	Dieser Bauernzug schwächt den Schutzschild deines rochierten Königs.
+attacked	Pieza en peligro en {s} ({P}): atacada y mal defendida.	Piece in danger on {s} ({P}): attacked and poorly defended.	Figur in Gefahr auf {s} ({P}): angegriffen und schlecht gedeckt.
+oppLoose	Pieza rival suelta en {s} ({P}). ¿Oportunidad o trampa? Revisa antes sus jaques y capturas.	Loose enemy piece on {s} ({P}). Opportunity or trap? Check their checks and captures first.	Hängende gegnerische Figur auf {s} ({P}). Chance oder Falle? Prüfe zuerst seine Schachs und Schlagzüge.
+threatMate	El rival amenaza mate en una: {m}. ¡Defiéndete!	Your opponent threatens mate in one: {m}. Defend!	Der Gegner droht Matt in einem Zug: {m}. Verteidige dich!
+inCheck	Estás en jaque.	You are in check.	Du stehst im Schach.
+hintMsg	El entrenador sugiere {m}.	The coach suggests {m}.	Der Trainer schlägt {m} vor.
+newGameMsg	Nueva partida. El entrenador valorará cada jugada tuya y te avisará de riesgos y oportunidades.	New game. The coach will rate each of your moves and warn you about risks and opportunities.	Neue Partie. Der Trainer bewertet jeden deiner Züge und warnt dich vor Risiken und Chancen.
+cat.s	Estrategia	Strategy	Strategie
+cat.t	Táctica	Tactics	Taktik
+cat.r	Riesgos	Risks	Risiken
+tryAgain	No es la jugada buscada. Vuelve a mirar la posición.	Not the move we are looking for. Look at the position again.	Nicht der gesuchte Zug. Schau dir die Stellung noch einmal an.
+tryHint	Usa la pista si te atascas.	Use the hint if you are stuck.	Nutze den Tipp, wenn du feststeckst.
+stalemated	¡Ahogado! El rey rival no tiene jugadas pero no está en jaque: tablas.	Stalemate! The enemy king has no moves but is not in check: draw.	Patt! Der gegnerische König hat keinen Zug, steht aber nicht im Schach: remis.
+allowsMate	Esa jugada permite mate: {m}.	That move allows mate: {m}.	Dieser Zug erlaubt Matt: {m}.
+notMate	No es mate: el rey rival puede escapar, tapar o capturar.	Not mate: the enemy king can escape, block or capture.	Kein Matt: Der gegnerische König kann fliehen, blocken oder schlagen.
+solShown	Solución mostrada.	Solution shown.	Lösung angezeigt.
+demoIntro	Pulsa ▶ para avanzar la demostración paso a paso.	Press ▶ to step through the demonstration.	Drücke ▶, um die Demonstration Schritt für Schritt abzuspielen.
+progress	{n} de {t} lecciones completadas	{n} of {t} lessons completed	{n} von {t} Lektionen abgeschlossen
+pieces.p	peón	pawn	Bauer
+pieces.n	caballo	knight	Springer
+pieces.b	alfil	bishop	Läufer
+pieces.r	torre	rook	Turm
+pieces.q	dama	queen	Dame
+pieces.k	rey	king	König
+letters.K	R	K	K
+letters.Q	D	Q	D
+letters.R	T	R	T
+letters.B	A	B	L
+letters.N	C	N	S

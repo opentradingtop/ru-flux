@@ -108,12 +108,13 @@ static void clock_default(void) {
 }
 i64 clock_now(void) { if (!clock_base) clock_default(); return clock_base + (i64)((ticks - clock_tick0) / HZ); }
 void clock_set(i64 t) { clock_base = t; clock_tick0 = ticks; }
+static int rtc_min;   /* como en kernel/main.c: lo que se suma a ese reloj para la hora de la zona */
 void rtc_read(u32 *o) {
-    i64 t = clock_now(); int y, m, d; civil_from_days(t / 86400, &y, &m, &d); int s = t % 86400;
+    i64 t = clock_now() + rtc_min * 60; int y, m, d; civil_from_days(t / 86400, &y, &m, &d); int s = t % 86400;
     o[0] = s % 60; o[1] = s / 60 % 60; o[2] = s / 3600; o[3] = d; o[4] = m; o[5] = y;
 }
-int rtc_desfase(int pon, int mi) { (void)pon; (void)mi; return 0; }   /* la placa no tiene reloj propio */
+int rtc_desfase(int pon, int mi) { int v = rtc_min; if (pon && mi > -1600 && mi < 1600) rtc_min = mi; return v; }
 void rtc_write(const u32 *t) {
-    clock_set(days_from_civil(t[5] < 100 ? t[5] + 2000 : t[5], t[4], t[3]) * 86400 + t[2] * 3600 + t[1] * 60 + t[0]);
+    clock_set(days_from_civil(t[5] < 100 ? t[5] + 2000 : t[5], t[4], t[3]) * 86400 + t[2] * 3600 + t[1] * 60 + t[0] - rtc_min * 60);
     extern void clock_save(void); clock_save();
 }

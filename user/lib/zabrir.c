@@ -1,14 +1,14 @@
 /* Abrir con...: que programas pueden abrir cada archivo, cual lo abre con doble clic y el menu para elegir otro.
    Lo elegido con "Abrir siempre con..." se guarda en AJUSTES.TXT: abrir=html:polen,pdf:pdf */
 #include "z.h"
-int z_ff(void) { return z_firefox() && !(z_sess(0, 0, 0) & 2); }   /* instalado y no es la sesion de invitado */
+int z_ff(void) { int m = z_sess(0, 0, 0) & 7; return z_firefox() && m != 2 && (m != 3 || z_sess(13, "polen", 0) == 1); }   /* instalado, y en esta sesion se puede abrir */
 /* lo que solo entiende Firefox o entiende mucho mejor: si esta instalado lo abre el */
 static const char WEB[] = " html htm xhtml xht shtml mhtml svg webp avif ico mp4 m4v webm ogv ogg oga opus flac m4a aac ";
 static const struct { const char *bin, *ex; } AB[] = {
     {"pdf", " pdf "}, {"browser", " html htm xhtml "}, {"navjs", " html htm "}, {"apps", " html htm "}, {"viewer", " png bmp jpg jpeg gif "}, {"player", " wav mp3 "}, {"video", " avi "},
     {"escritor", " zes docx odt rtf txt md "}, {"hoja", " xlsx csv "}, {"diapos", " zdp "}, {"alquimia", " zip tar gz tgz docx xlsx odt "},
 #if !defined(__arm__) && !defined(__i386__)
-    {"nectar", " exe "},
+    {"nectar", " exe "}, {"contactos", " vcf "},
 #endif
     {"editor", 0} };   /* el editor abre cualquier cosa */
 static void ext(const char *p, char *o) {   /* " html " en minusculas; "  " si no tiene */

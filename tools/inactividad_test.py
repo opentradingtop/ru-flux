@@ -5,7 +5,7 @@ import http.server, math, os, shutil, struct, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imgfs
 out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True); malo = 0
 if subprocess.call(['make', 'build/KERNEL.ELF'], stdout=subprocess.DEVNULL): sys.exit('FALLO: build/KERNEL.ELF')
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2; FY = MY + 42 + 28 * 5 + 14; AY = MY + max(42, min(42 + 5 * 28, MH - 6 - 8 * 28)) + 28 * 2 + 14
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; FY = MY + 42 + 28 * 6 + 14; AY = MY + max(42, min(42 + 6 * 28, MH - 6 - 9 * 28)) + 28 * 2 + 14
 TERM = ['click:50,782', 'sleep:0.6', f'move:100,{FY}', 'sleep:0.5', f'move:245,{FY}', 'sleep:0.3', f'move:350,{AY}', 'sleep:0.3', f'click:350,{AY}', 'sleep:2']
 INI = ['wait:escritorio listo', 'wait:vfs: /sys', 'wait:HID puntero', 'sleep:1', 'move:640,300', 'sleep:1']
 def salto(m, q=''): return f'sh:python3 -I tools/salto.py 4752 build/KERNEL.ELF {m} {q}'

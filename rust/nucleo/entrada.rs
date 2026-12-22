@@ -6,6 +6,7 @@ use crate::cpu::{ticks, udelay};
 use crate::{puertos, registro, tareas};
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
+use ru_entrada::panel::{Medidas, Panel, Sabe};
 use ru_entrada::{Distribucion, Ps2, Suceso, Teclado};
 
 // los usan también los módulos en C, con estos nombres
@@ -122,6 +123,16 @@ static MODO_ANTES: AtomicU8 = AtomicU8::new(0);
 static CON_W: AtomicBool = AtomicBool::new(false);
 /// Programa que tiene el panel en modo dedo (0: nadie, el panel es un ratón).
 static DEDO_PID: AtomicI32 = AtomicI32::new(0);
+/// Los gestos (`rust/entrada/panel.rs`): el panel dice dónde están los dedos y el sistema decide qué hacen.
+static PANEL: Cerrojo<Panel> = Cerrojo::nuevo(Panel::nuevo());
+/// Hay un dedo puesto o un botón por soltar: el panel necesita saber que pasa el tiempo.
+static PANEL_VIVO: AtomicBool = AtomicBool::new(false);
+/// El usuario quiere los gestos.
+static CON_GESTOS: AtomicBool = AtomicBool::new(true);
+/// Órdenes que el panel ha dicho que entiende para mandar el segundo dedo: 1 paquetes extendidos, 2 gestos avanzados.
+static EXTRAS: AtomicU8 = AtomicU8::new(0);
+/// Panel de mentira para las pruebas (solo dentro de una máquina virtual).
+static SIMULADO: AtomicBool = AtomicBool::new(false);
 
 /// Orden "troceada" de Synaptics: escala 1:1 y cuatro órdenes de resolución con dos bits cada una.
 fn troceada(c: u8) {
@@ -175,6 +186,15 @@ fn mira_synaptics() {
     let Some(id) = pregunta(0x00).filter(|r| r[1] == 0x47) else { return };
     let modo = pregunta(0x01).map(|r| r[2]).unwrap_or(0);
     let cap = pregunta(0x02).unwrap_or([0; 3]);
+    // cuántas preguntas más admite; las que no conoce contestan cualquier cosa, y `Medidas` lo descarta
+    let mas = if cap[0] & 0x80 != 0 { cap[0] >> 4 & 7 } else { 0 };
+    let otra = |c: u8, desde: u8| if mas >= desde { pregunta(c) } else { None };
+    let (ext, gestos) = (otra(0x09, 1).unwrap_or([0; 3]), otra(0x0C, 4).unwrap_or([0; 3]));
+    let (res, max, min) = (pregunta(0x08), otra(0x0D, 5), otra(0x0F, 7));
+    let medidas = Medidas::de(res, max, min);
+    let extras = (ext[0] & 4 != 0) as u8 | if gestos[0] & 8 != 0 || gestos[1] & 8 != 0 { 2 } else { 0 };
+    EXTRAS.store(extras, Relaxed);
+    PANEL.coge().prepara(medidas, Sabe { clic: gestos[0] & 0x10 != 0 || gestos[1] & 1 != 0, segundo: extras != 0, cuenta: cap[2] & 2 != 0 });
     // resolución y velocidad de fábrica otra vez: las preguntas las han cambiado
     al_raton(0xF6);
     MODO_ANTES.store(modo, Relaxed);
@@ -191,6 +211,115 @@ fn mira_synaptics() {
         if cap[2] & 0x80 != 0 { " con TrackPoint" } else { "" },
         modo
     );
+    registro!(
+        "ps2: panel, más capacidades {:02x}{:02x}{:02x}/{:02x}{:02x}{:02x}, de {},{} a {},{} ({}x{} por mm)",
+        ext[0], ext[1], ext[2], gestos[0], gestos[1], gestos[2], medidas.x0, medidas.y0, medidas.x1, medidas.y1, medidas.rx, medidas.ry
+    );
+}
+/// Pone el panel en modo absoluto, con los dedos de más que sepa contar.
+fn absoluto() {
+    let extras = EXTRAS.load(Relaxed);
+    pon_modo(0xC0 | CON_W.load(Relaxed) as u8 | if extras & 1 != 0 { 4 } else { 0 });
+    if extras & 2 != 0 {
+        troceada(0x03);
+        al_raton(0xF3);
+        al_raton(0xC8);
+    }
+}
+/// Con el ratón callado, lo deja con gestos o como un ratón normal, según lo que quiera el usuario.
+fn prepara_panel(p: &mut Ps2) {
+    p.gestos = CON_GESTOS.load(Relaxed) && CON_W.load(Relaxed) && SYNAPTICS.load(Relaxed);
+    if p.gestos {
+        absoluto();
+        al_raton(0xF4);
+    } else {
+        if SYNAPTICS.load(Relaxed) {
+            pon_modo(MODO_ANTES.load(Relaxed));
+        }
+        raton_normal(p);
+    }
+    (p.dedo, p.perdidos) = (false, 0);
+    p.de_cero();
+}
+/// El panel táctil: 0 qué hay (1 panel, 2 gestos puestos, 4 manda el segundo dedo, 8 los cuenta, 16 todo él es un botón),
+/// 1 lo que quiere el usuario (`v`: 1 con gestos, 2 la página sigue a los dedos), 2 un paquete de mentira en `v` (6 bytes,
+/// con lo que sabe hacer el panel en el séptimo), solo en una máquina virtual.
+#[unsafe(no_mangle)]
+extern "C" fn ps2_panel(op: i32, v: u64) -> i64 {
+    const NO_HAY: i64 = -38;
+    match op {
+        0 => {
+            let s = PANEL.coge().sabe();
+            let hay = SYNAPTICS.load(Relaxed) || SIMULADO.load(Relaxed);
+            let puestos = PS2.coge().gestos || SIMULADO.load(Relaxed);
+            hay as i64 | (puestos as i64) << 1 | (s.segundo as i64) << 2 | (s.cuenta as i64) << 3 | (s.clic as i64) << 4
+        }
+        1 => {
+            PANEL.coge().gustos.como_movil = v & 2 != 0;
+            let quiere = v & 1 != 0;
+            if CON_GESTOS.swap(quiere, Relaxed) != quiere && SYNAPTICS.load(Relaxed) && HAY_PS2.load(Relaxed) {
+                let mut p = PS2.coge();
+                calla();
+                prepara_panel(&mut p);
+                DEDO_PID.store(0, Relaxed);
+                manda(ESTADO, 0xAE);
+                drop(p);
+                registro!("ps2: gestos del panel {}", if quiere { "puestos" } else { "quitados" });
+            }
+            0
+        }
+        2 => {
+            let b = v.to_le_bytes();
+            if SYNAPTICS.load(Relaxed) || crate::cpu::cpuid(1, 0)[2] >> 31 == 0 {
+                return NO_HAY;
+            }
+            if !SIMULADO.swap(true, Relaxed) {
+                PANEL.coge().prepara(Medidas::NORMAL, Sabe { segundo: b[6] & 4 != 0, cuenta: b[6] & 8 != 0, clic: b[6] & 16 != 0 });
+            }
+            de_panel([b[0], b[1], b[2], b[3], b[4], b[5]]);
+            0
+        }
+        _ => -22,
+    }
+}
+/// Un paquete del panel, con los gestos puestos.
+fn de_panel(b: [u8; 6]) {
+    let mut p = PANEL.coge();
+    p.paquete(b, ahora(), &mut cuenta);
+    PANEL_VIVO.store(true, Relaxed);
+    let (dedos, w) = (p.dedos(), (b[0] & 0x30) >> 2 | (b[0] & 4) >> 1 | (b[3] & 4) >> 2);
+    drop(p);
+    // la primera vez que hay dos y tres dedos, qué manda este panel: si en un equipo no va, el registro lo cuenta
+    static VISTO: AtomicU8 = AtomicU8::new(0);
+    let cual = if w == 2 { 1 << (b[5] >> 4 & 3) } else if dedos >= 2 { 8 << dedos.min(4) as u32 } else { return };
+    if VISTO.fetch_or(cual, Relaxed) & cual == 0 {
+        registro!("ps2: panel con {} dedos: {:02x} {:02x} {:02x} {:02x} {:02x} {:02x}", dedos, b[0], b[1], b[2], b[3], b[4], b[5]);
+    }
+}
+/// Lo que sale de los gestos, a la cola del gestor de ventanas.
+fn cuenta(s: Suceso) {
+    match s {
+        Suceso::Raton { dx, dy, botones, rueda } => input_mouse(dx, dy, botones, rueda),
+        Suceso::Desliza { dx, dy, fin } => llega(6, dx, dy, fin as i32, 0),
+        Suceso::Zoom(n) => llega(7, n, 0, 0, 0),
+        _ => {}
+    }
+}
+/// Bytes sueltos seguidos para dar por hecho que el panel ha dejado el modo absoluto (al despertar el equipo, por ejemplo).
+const PERDIDOS: u32 = 90;
+fn repon_panel() {
+    static VECES: AtomicU32 = AtomicU32::new(0);
+    let mut p = PS2.coge();
+    let veces = VECES.fetch_add(1, Relaxed);
+    if veces >= 5 {
+        CON_GESTOS.store(false, Relaxed); // este panel no se queda en ese modo: mejor un ratón normal
+    }
+    calla();
+    prepara_panel(&mut p);
+    DEDO_PID.store(0, Relaxed);
+    manda(ESTADO, 0xAE);
+    drop(p);
+    registro!("ps2: el panel se había vuelto un ratón; {}", if veces >= 5 { "se deja así" } else { "gestos puestos otra vez" });
 }
 
 /// Pone (`si`) o quita el modo dedo para el programa `pid`. Devuelve 1 si queda puesto, 0 si no hay panel que lo admita.
@@ -204,6 +333,15 @@ extern "C" fn ps2_dedo(si: i32, pid: i32) -> i32 {
         if si != 0 {
             DEDO_PID.store(pid, Relaxed);
         }
+        return si.min(1);
+    }
+    if p.gestos {
+        // ya manda la posición: basta con darle otro uso
+        p.dedo = si != 0;
+        p.de_cero();
+        DEDO_PID.store(if si != 0 { pid } else { 0 }, Relaxed);
+        drop(p);
+        registro!("ps2: modo dedo {}", if si != 0 { "puesto" } else { "quitado" });
         return si.min(1);
     }
     calla();
@@ -276,13 +414,17 @@ extern "C" fn input_init() {
         }
         al_raton(0xF2);
         p.con_rueda = respuesta() == Some(3);
-        al_raton(0xF4);
+        if SYNAPTICS.load(Relaxed) {
+            prepara_panel(&mut p);
+        } else {
+            al_raton(0xF4);
+        }
     }
     HAY_PS2.store(true, Relaxed);
-    let rueda = p.con_rueda;
+    let (rueda, gestos) = (p.con_rueda, p.gestos);
     drop(p);
     luces_ps2();
-    registro!("ps2: listo, rueda={} (en Rust)", rueda as u8);
+    registro!("ps2: listo, rueda={}{} (en Rust)", rueda as u8, if gestos { ", con gestos en el panel" } else { "" });
 }
 /// Deja en el registro, una vez cada una, las teclas que todavía no hacen nada: así se sabe qué manda cada portátil.
 /// `s` lleva 0x100 si venía tras E0.
@@ -303,6 +445,11 @@ fn apunta_impr(tecla: u8, baja: bool, de: &str) {
 pub fn ps2_pendiente() -> bool { HAY_PS2.load(Relaxed) && estado() & 1 != 0 }
 /// Lo llama el reloj del sistema: recoge lo que haya llegado.
 pub fn ps2_poll() {
+    if PANEL_VIVO.load(Relaxed) {
+        let mut p = PANEL.coge();
+        p.pulso(ahora(), &mut cuenta);
+        PANEL_VIVO.store(p.pendiente(), Relaxed);
+    }
     if !HAY_PS2.load(Relaxed) {
         return;
     }
@@ -315,18 +462,26 @@ pub fn ps2_poll() {
             }
             let s = p.byte(e & 0x20 != 0, lee());
             let rara = core::mem::take(&mut p.rara);
+            let perdido = p.perdidos > PERDIDOS;
             drop(p);
+            if perdido {
+                return repon_panel();
+            }
             apunta_rara(rara);
             s
         };
         match s {
             Some(Suceso::Tecla { tecla, baja }) => {
                 apunta_impr(tecla, baja, "PS/2");
+                if baja && tecla < 0xE0 {
+                    PANEL.coge().teclea(ahora());
+                }
                 input_key(tecla, baja as i32)
             }
             Some(Suceso::Raton { dx, dy, botones, rueda }) => input_mouse(dx, dy, botones, rueda),
             Some(Suceso::Dedo { x, y, z, w, botones }) => llega(5, x, y, z | w << 8, botones),
-            None => {}
+            Some(Suceso::Paquete(b)) => de_panel(b),
+            Some(Suceso::Desliza { .. } | Suceso::Zoom(_)) | None => {}
         }
     }
 }

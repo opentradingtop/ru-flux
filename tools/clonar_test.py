@@ -69,7 +69,7 @@ SRC = open(P('src.img'), 'rb').read()
 
 # --- primera parte: clonar ---
 FAM0 = ['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar', 'forense', 'clonar']
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2; i = FAM0.index('clonar'); fy = MY + 42 + 14; ay = MY + 42 + 28 * i + 14
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; i = FAM0.index('clonar'); fy = MY + 42 + 14; ay = MY + 42 + 28 * i + 14
 OPEN = ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:2']
 def pick(o, d): return [f'clicklog:clonar origen {o} en (\\d+),(\\d+)', 'sleep:0.4', f'clicklog:clonar destino {d} en (\\d+),(\\d+)', 'sleep:0.6']
 def clone(o, d): return pick(o, d) + ['clicklog:boton en (\\d+),(\\d+)', 'sleep:1', 'type:BORRAR\n', f'wait:clonar {o} -> {d}: ', 'sleep:1', f'shot:c-{o}-{d}']

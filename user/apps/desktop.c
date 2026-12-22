@@ -17,15 +17,15 @@
 static zwin *bg, *bar, *menu, *qs, *cal; static zsys si; static zwininfo wl[64], todas[64]; static int nw, ntodas, esc_n = -1, menu_hover = -1, icon_sel = -1, last_icon = -1, bright = 100, vol = 85, qs_drag, tb_x[64], tb_w, saved_diag, vis[64], nvis; static u64 menu_closed, qs_closed, cal_closed, last_click; static char clk[48];
 static u32 *wall; static int wall_w, wall_h; static char wall_p[160]; static int h24 = 1, secs, dfmt = 1;
 static int sess(void) { return z_sess(0, 0, 0); }
-static int guest(void) { return (sess() & 7) == 2; }
+static int guest(void) { return (sess() & 7) >= 2; }   /* invitado o ninos */
 /* programas que el invitado no puede abrir (el nucleo tambien lo impide) */
-static int admin_only(const char *b) { static const char *L[] = {"config", "instalar", "discos", "rescate", "restaurar", "forense", "nube", "clonar", "polen"}; for (int i = 0; i < 9; i++) if (!strcmp(b, L[i])) return 1; return 0; }
+static int admin_only(const char *b) { static const char *L[] = {"config", "instalar", "discos", "rescate", "restaurar", "forense", "nube", "clonar", "polen", "renueva", "llavero"}; for (int i = 0; i < 11; i++) if (!strcmp(b, L[i])) return 1; return 0; }
 static int bar_y(void) { return TH.panel_top ? 0 : si.scr_h - PH; }
 static void T_(zwin *w, int x, int y, const char *s, u32 c) { if (S_ > 1) g_text2(w, x, y, s, c, S_); else g_text(w, x, y, s, c); }
 static int has_bin(const char *b) { char p[64]; zdirent d; snprintf(p, 64, "/rd/bin/%s", b); return !z_stat(p, &d); }   /* en la Pi faltan algunos */
-static void visible(void) { nvis = 0; int g = guest(), ff = z_firefox(); for (int i = 0; i < NAPP && nvis < 64; i++) if (!z_hidden(z_apps[i].bin) && !(g && admin_only(z_apps[i].bin)) && has_bin(z_apps[i].bin) && (ff || strcmp(z_apps[i].bin, "polen"))) vis[nvis++] = i; }
+static void visible(void) { nvis = 0; int g = guest(), nn = z_ninos(), ff = z_firefox(); for (int i = 0; i < NAPP && nvis < 64; i++) if (!z_hidden(z_apps[i].bin) && !(g && admin_only(z_apps[i].bin) && !nn) && (!nn || z_sess(13, z_apps[i].bin, 0) == 1) && has_bin(z_apps[i].bin) && (ff || (strcmp(z_apps[i].bin, "polen") && strcmp(z_apps[i].bin, "renueva")))) vis[nvis++] = i; }
 static void load_wall(void) { char p[160]; z_cfg_gets("fondo", p, 160); if (!strcmp(p, wall_p) && (wall || !p[0])) return; strcpy(wall_p, p); free(wall); wall = 0; if (p[0] && z_img_load(p, &wall, &wall_w, &wall_h)) wall = 0; }
-static void load_clock(void) { z_reloj(); h24 = z_cfg_get("reloj24", 1); secs = z_cfg_get("segundos", 0); dfmt = z_cfg_get("fecha", 1); }
+static int hora_red; static void load_clock(void) { z_reloj(); hora_red = z_cfg_get("horared", 0); h24 = z_cfg_get("reloj24", 1); secs = z_cfg_get("segundos", 0); dfmt = z_cfg_get("fecha", 1); }
 static int cfg_load(void) { zdirent st; if (z_stat("/sys", &st)) return 0; ztheme t; z_theme_get(&t); if (!z_theme_load(&t)) { t.lang = z_cfg_get("idioma", 0); z_theme_set(&t); } else { t.lang = z_cfg_get("idioma", 0); if (t.lang != TH.lang) z_theme_set(&t); } bright = z_cfg_get("brillo", z_bright_get() & 255); z_bright_set(bright); vol = z_cfg_get("volumen", z_audio_vol(-1)); z_audio_vol(vol); z_setlayout(z_cfg_get("teclado", 1)); z_cores(1, MAX(0, z_cfg_get("nucleos", 0)), 0); return 1; }
 static void launch(const char *b, const char *arg) { char p[64]; snprintf(p, 64, "/rd/bin/%s", b); int r = z_spawn(p, arg ? arg : ""); if (r < 0) { char m[120]; snprintf(m, 120, "%s %s: %s", _("No se pudo abrir"), b, z_errstr(r)); ui_confirm("Error", m); } }
 #if defined(__x86_64__)   /* Ru Flux: la imagen la dibuja rust/marca, a la medida de la pantalla y con los colores del tema */
@@ -46,35 +46,43 @@ typedef struct { char name[64]; u8 dir; } dent_t; static dent_t DE[64]; static i
 static void desk_scan(void) { nde = 0; zdirent d; for (int i = 0; nde < 64 && !z_readdir(DESK, i, &d); i++) { if (d.name[0] == '.') continue; strncpy0(DE[nde].name, d.name, 64); DE[nde].dir = d.is_dir; nde++; } }
 /* categorias plegables: al arrancar solo se ven los encabezados (la carpeta Escritorio, abierta); un clic en el
    encabezado abre o cierra su columna. Las posiciones no cambian al abrir o cerrar */
+static int CW;   /* ancho de cada columna: IW si caben todas; si no, lo que toque a cada una */
+#define CW_MIN ((MICRO ? 96 : 76) * S_)   /* por debajo de esto los nombres no se entienden */
 static u32 fam_open = 1u << 31;   /* bit f: familia f abierta; el bit 31 es la carpeta Escritorio */
 static int fam_is_open(int f) { return f >= z_nfams ? (fam_open >> 31) & 1 : (fam_open >> f) & 1; }
 /* pantalla estrecha: cada grupo es una linea con su titulo y, si esta abierto, sus iconos en filas debajo */
-static void layout_narrow(int W, int by, int ty) { int HD = 18, y = ty + 4, per = MAX(1, (W - 12) / IW);
+static void layout_narrow(int W, int by, int ty) { int HD = 18, y = ty + 4, per = MAX(1, (W - 12) / CW);
     for (int f = 0; f <= z_nfams; f++) { int n = f < z_nfams ? nvis : nde, cnt = 0;
         for (int k = 0; k < n; k++) { if (f < z_nfams && z_apps[vis[k]].fam != f) continue;
             if (!cnt) { if (nic >= 160) return; IC[nic++] = (dic_t){-1 - f, 0, 12, y, }; y += HD + 4; }
-            if (fam_is_open(f)) { if (nic >= 160) return; IC[nic++] = (dic_t){f < z_nfams ? 0 : 1, k, 8 + (cnt % per) * IW, y + (cnt / per) * IH}; }
+            if (fam_is_open(f)) { if (nic >= 160) return; IC[nic++] = (dic_t){f < z_nfams ? 0 : 1, k, 8 + (cnt % per) * CW, y + (cnt / per) * IH}; }
             cnt++; }
         if (cnt && fam_is_open(f)) y += ((cnt + per - 1) / per) * IH + 2; } }
 /* reserve: cada grupo cerrado guarda el sitio de sus iconos (no se mueve nada al abrir); si asi no caben en el ancho
    (pantallas bajas como 1024x600), los cerrados ocupan una sola columna */
 static int layout_cols(int by, int ty, int reserve) { nic = 0; int HD = 18 * S_, col = -1, row = 0, rows = MAX(1, (by - ty - 20 - HD) / IH);
-    for (int f = 0; f <= z_nfams; f++) { int any = 0, op = fam_is_open(f); int n = f < z_nfams ? nvis : nde; for (int k = 0; k < n; k++) { if (f < z_nfams && z_apps[vis[k]].fam != f) continue; if (!any) { col++; row = 0; any = 1; IC[nic] = (dic_t){-1 - f, 0, 12 + col * IW, ty + 6, }; nic++; } else if (row >= rows && (reserve || op)) { col++; row = 0; } if (nic >= 160) return col; if (op) IC[nic++] = (dic_t){f < z_nfams ? 0 : 1, k, 12 + col * IW, ty + 6 + HD + row * IH}; if (reserve || op) row++; } }
+    for (int f = 0; f <= z_nfams; f++) { int any = 0, op = fam_is_open(f); int n = f < z_nfams ? nvis : nde; for (int k = 0; k < n; k++) { if (f < z_nfams && z_apps[vis[k]].fam != f) continue; if (!any) { col++; row = 0; any = 1; IC[nic] = (dic_t){-1 - f, 0, 12 + col * CW, ty + 6, }; nic++; } else if (row >= rows && (reserve || op)) { col++; row = 0; } if (nic >= 160) return col; if (op) IC[nic++] = (dic_t){f < z_nfams ? 0 : 1, k, 12 + col * CW, ty + 6 + HD + row * IH}; if (reserve || op) row++; } }
     return col; }
-static void layout(int W, int by, int ty) { nic = 0; if (W < 640) { layout_narrow(W, by, ty); return; } if (12 + (layout_cols(by, ty, 1) + 1) * IW > W) layout_cols(by, ty, 0); }
+/* Todas las columnas dentro de la pantalla: si con los grupos abiertos no caben a su ancho, se estrechan. 0 si quedan demasiado
+   estrechas: hay que cerrar alguno */
+static int layout(int W, int by, int ty) {
+    nic = 0; CW = IW; if (W < 640) { layout_narrow(W, by, ty); return 1; } if (12 + (layout_cols(by, ty, 1) + 1) * CW <= W) return 1;
+    int n = layout_cols(by, ty, 0) + 1; CW = MAX(48, MIN(IW, (W - 12) / n)); layout_cols(by, ty, 0); return CW >= CW_MIN; }
 static void draw_icon(zwin *w, int x, int y, const zapp *a, const char *n, int sel, int kind) {
-    int cx = x + IW / 2 - 2, iy = MICRO ? y + 2 * S_ : y + 6, ix = MICRO ? x + 3 : cx - IS / 2; if (sel) g_round(w, x, y, IW - 4, MICRO ? IH - 1 : IH - 4, MICRO ? 3 : 6, TH.acc);
+    int cx = x + CW / 2 - 2, iy = MICRO ? y + 2 * S_ : y + 6, ix = MICRO ? x + 3 : cx - IS / 2; if (sel) g_round(w, x, y, CW - 4, MICRO ? IH - 1 : IH - 4, MICRO ? 3 : 6, TH.acc);
     if (kind == 1) { int h = IS * 5 / 6, t = iy + (IS - h); g_round(w, ix, t, IS, h, MAX(2, IS / 10), 0xD97706); g_rect(w, ix, t - MAX(2, IS / 12), IS / 2, IS / 5, 0xD97706); g_rect(w, ix + 1, t + IS / 6, IS - 2, 1, 0xFDE68A); }
     else if (kind == 2) { int f = IS * 3 / 4, l = ix + (IS - f) / 2, n_ = IS < 20 ? 3 : 4; g_rect(w, l, iy, f, IS, 0xF8FAFC); g_frame(w, l, iy, f, IS, 0x94A3B8); for (int i = 0; i < n_; i++) g_rect(w, l + MAX(2, IS / 8), iy + IS * (i + 1) / (n_ + 1) - 1, f - 2 * MAX(2, IS / 8), IS < 30 ? 1 : 2, 0x94A3B8); }
     else g_icono(w, ix, iy, IS, a->bin, a->col);
-    char t[40]; int m = MICRO ? (IW - IS - 12) / (8 * S_) : NARROW ? 9 : (IW - 4) / (8 * S_); strncpy0(t, n, 40); const char *q = t; int k = 0; while (*q && k < m) { utf8_next(&q); k++; } if (*q) { t[q - t] = 0; int l = strlen(t); while (l && (t[l - 1] & 0xC0) == 0x80) l--; if (l) t[l - 1] = 0; strcat(t, "."); }
+    char t[40]; int m = MICRO ? (CW - IS - 12) / (8 * S_) : NARROW ? 9 : (CW - 4) / (8 * S_); strncpy0(t, n, 40); const char *q = t; int k = 0; while (*q && k < m) { utf8_next(&q); k++; } if (*q) { t[q - t] = 0; int l = strlen(t); while (l && (t[l - 1] & 0xC0) == 0x80) l--; if (l) t[l - 1] = 0; strcat(t, "."); }
     int tw = g_textw(t) * S_, tx = MICRO ? ix + IS + 5 : cx - tw / 2, ty = MICRO ? y + (IH - 16 * S_) / 2 : y + IS + LY; T_(w, tx + 1, ty + 1, t, 0); T_(w, tx, ty, t, 0xFFFFFF); }
+#define FLECHA (13 * (CW < 100 * S_ ? 10 : 13) / 13)   /* el sitio de la flecha del encabezado */
+#define W_TIT (NARROW ? 150 : CW - 5 - FLECHA)
 static void draw_bg(void) { zwin *w = bg; int by = TH.panel_top ? w->h : w->h - PH, ty = TH.panel_top ? PH : 0; if (wall) draw_wall(w); else if (TH.motif) draw_motif(w, w->h - by); else g_grad(w, 0, 0, w->w, w->h, TH.d1, TH.d2);
-    if (TH.show_icons) { layout(w->w, by, ty); for (int i = 0; i < nic; i++) { dic_t *c = &IC[i]; if (c->kind < 0) { int f = -1 - c->kind; const char *h = f < z_nfams ? _(z_fams[f]) : _("Escritorio"); char t[28]; strncpy0(t, h, 14); int tx = c->x + 5, ty2 = c->y + 4 * S_; if (fam_is_open(f)) for (int k = 0; k < 5; k++) g_line(w, tx + k, ty2 + 2 + k, tx + 8 - k, ty2 + 2 + k, 0xE5E7EB); else for (int k = 0; k < 5; k++) g_line(w, tx + 1 + k, ty2 + k, tx + 1 + k, ty2 + 8 - k, 0xE5E7EB);
-                tx += 13; T_(w, tx + 1, c->y + 1, t, 0); T_(w, tx, c->y, t, 0xE5E7EB); g_rect(w, c->x + 5, c->y + 16 * S_ + 1, IW - 16, 1, f < z_nfams ? z_famcol[f] : 0xE5E7EB); continue; } if (c->kind == 0) { const zapp *a = &z_apps[vis[c->idx]]; draw_icon(w, c->x, c->y, a, _(a->name), i == icon_sel, 0); } else { char lab[64]; strncpy0(lab, DE[c->idx].name, 64); int kd = DE[c->idx].dir ? 1 : 2, lnk = z_ends(lab, ".acceso"); if (lnk) { char p[220], t[400]; zdirent st; snprintf(p, 220, "%s/%s", DESK, DE[c->idx].name); lab[strlen(lab) - 7] = 0; if (!z_shortcut_target(p, t, 400) && !z_stat(t, &st)) kd = st.is_dir ? 1 : 2; if (!strncmp(t, "/rd/bin/", 8)) for (int k = 0; k < z_napps; k++) if (!strcmp(z_apps[k].bin, t + 8)) { kd = 100 + k; break; } }   /* acceso a un programa: su icono */
-                if (kd >= 100) draw_icon(w, c->x, c->y, &z_apps[kd - 100], lab, i == icon_sel, 0); else draw_icon(w, c->x, c->y, 0, lab, i == icon_sel, kd); if (lnk) { int b = IS < 30 ? 8 : 12, ax = MICRO ? c->x + 2 : c->x + IW / 2 - IS / 2 - 3, ay = (MICRO ? c->y + 2 * S_ : c->y + 6) + IS - b + 1; g_rect(w, ax, ay, b, b, 0xFFFFFF); g_line(w, ax + 2, ay + b - 3, ax + b - 3, ay + 2, 0x1D4ED8); g_line(w, ax + 3, ay + 2, ax + b - 3, ay + 2, 0x1D4ED8); g_line(w, ax + b - 3, ay + 2, ax + b - 3, ay + b - 4, 0x1D4ED8); } } } } zw_present(w); }
-static int head_at(int x, int y) { for (int i = 0; i < nic; i++) if (IC[i].kind < 0 && x >= IC[i].x && x < IC[i].x + (NARROW ? 170 : IW - 4) && y >= IC[i].y - 3 && y < IC[i].y + 16 * S_ + 6) return -1 - IC[i].kind; return -1; }
-static int icon_at(int x, int y) { for (int i = 0; i < nic; i++) if (IC[i].kind >= 0 && x >= IC[i].x && x < IC[i].x + IW - 4 && y >= IC[i].y && y < IC[i].y + IH - 4) return i; return -1; }
+    if (TH.show_icons) { layout(w->w, by, ty); for (int i = 0; i < nic; i++) { dic_t *c = &IC[i]; if (c->kind < 0) { int f = -1 - c->kind; const char *h = f < z_nfams ? _(z_fams[f]) : _("Escritorio"); char t[28]; strncpy0(t, h, sizeof t); int tx = c->x + 5, nm = W_TIT / (8 * S_); { const char *q = t; int k = 0; while (*q && k < nm) { utf8_next(&q); k++; } if (*q) { while (q > t + 1 && (q[-1] & 0xC0) == 0x80) q--; strcpy(t + (q - 1 - t), "."); } } int ty2 = c->y + 4 * S_; if (fam_is_open(f)) for (int k = 0; k < 5; k++) g_line(w, tx + k, ty2 + 2 + k, tx + 8 - k, ty2 + 2 + k, 0xE5E7EB); else for (int k = 0; k < 5; k++) g_line(w, tx + 1 + k, ty2 + k, tx + 1 + k, ty2 + 8 - k, 0xE5E7EB);
+                tx += FLECHA; T_(w, tx + 1, c->y + 1, t, 0); T_(w, tx, c->y, t, 0xE5E7EB); g_rect(w, c->x + 5, c->y + 16 * S_ + 1, CW - 16, 1, f < z_nfams ? z_famcol[f] : 0xE5E7EB); continue; } if (c->kind == 0) { const zapp *a = &z_apps[vis[c->idx]]; draw_icon(w, c->x, c->y, a, _(a->name), i == icon_sel, 0); } else { char lab[64]; strncpy0(lab, DE[c->idx].name, 64); int kd = DE[c->idx].dir ? 1 : 2, lnk = z_ends(lab, ".acceso"); if (lnk) { char p[220], t[400]; zdirent st; snprintf(p, 220, "%s/%s", DESK, DE[c->idx].name); lab[strlen(lab) - 7] = 0; if (!z_shortcut_target(p, t, 400) && !z_stat(t, &st)) kd = st.is_dir ? 1 : 2; if (!strncmp(t, "/rd/bin/", 8)) for (int k = 0; k < z_napps; k++) if (!strcmp(z_apps[k].bin, t + 8)) { kd = 100 + k; break; } }   /* acceso a un programa: su icono */
+                if (kd >= 100) draw_icon(w, c->x, c->y, &z_apps[kd - 100], lab, i == icon_sel, 0); else draw_icon(w, c->x, c->y, 0, lab, i == icon_sel, kd); if (lnk) { int b = IS < 30 ? 8 : 12, ax = MICRO ? c->x + 2 : c->x + CW / 2 - IS / 2 - 3, ay = (MICRO ? c->y + 2 * S_ : c->y + 6) + IS - b + 1; g_rect(w, ax, ay, b, b, 0xFFFFFF); g_line(w, ax + 2, ay + b - 3, ax + b - 3, ay + 2, 0x1D4ED8); g_line(w, ax + 3, ay + 2, ax + b - 3, ay + 2, 0x1D4ED8); g_line(w, ax + b - 3, ay + 2, ax + b - 3, ay + b - 4, 0x1D4ED8); } } } } zw_present(w); }
+static int head_at(int x, int y) { for (int i = 0; i < nic; i++) if (IC[i].kind < 0 && x >= IC[i].x && x < IC[i].x + (NARROW ? 170 : CW - 4) && y >= IC[i].y - 3 && y < IC[i].y + 16 * S_ + 6) return -1 - IC[i].kind; return -1; }
+static int icon_at(int x, int y) { for (int i = 0; i < nic; i++) if (IC[i].kind >= 0 && x >= IC[i].x && x < IC[i].x + CW - 4 && y >= IC[i].y && y < IC[i].y + IH - 4) return i; return -1; }
 static int clock_w(void) { return g_textw(clk) * S_; }
 static int tray_x(void) { return bar->w - clock_w() - 16 - TRAY - FLAGW; }
 /* iconos de red e impresora, a la izquierda de brillo/volumen */
@@ -166,6 +174,11 @@ static void draw_qs(void) { zwin *w = qs; g_clear(w, TH.panel1); g_frame(w, 0, 0
 static int mudo; static u64 vol_save;
 static void vol_tecla(u32 k) { int v = z_audio_vol(-1); if (v || !mudo) { vol = v; mudo = 0; } if (k == 0x7F && (vol || mudo)) mudo = !mudo; else if (k != 0x7F) { mudo = 0; vol = MAX(0, MIN(100, vol + (k == 0x80 ? 5 : -5))); }
     z_audio_vol(mudo ? 0 : vol); vol_save = z_ms() + 1500; if (mudo) strcpy(toast, _("Sonido apagado")); else snprintf(toast, 160, "%s: %d %%", _("Volumen"), vol); toast_until = z_ms() + 2000; if (qs) draw_qs(); draw_bar(); char lg[60]; snprintf(lg, 60, "[prueba] volumen %d, silencio %d", vol, mudo); z_log(lg); }
+/* teclas de la musica (Fn y las flechas en los ThinkPad): el reproductor mira si le han dejado un recado; si no esta abierto, la de tocar lo abre */
+static zwin *lk;   /* la pantalla del PIN, si esta puesta */
+static void musica_tecla(u32 k) {
+    static const char *O[] = {"toca", "para", "anterior", "siguiente"}; zproc p[64]; int n = z_procs(p, 64), hay = 0; for (int i = 0; i < n; i++) if (!strcmp(p[i].name, "player")) hay = 1;
+    char b[40]; snprintf(b, 40, "orden %s\n", O[k - 0xB0]); if (hay) z_writefile("/rd/tmp/MUSICA.PIDE", b, strlen(b)); else if (k == 0xB0 && !lk) launch("player", "--sigue"); z_log(b); }
 static void qs_set(int x, int y) { int v = MAX(0, MIN((x - 14) * 100 / (QW - 28), 100)); if (y < 54) { bright = MAX(5, v); z_bright_set(bright); } else { vol = v; mudo = 0; z_audio_vol(vol); } draw_qs(); }
 static void close_qs(void) { if (qs) { zw_close(qs); qs = 0; qs_closed = z_ms(); z_cfg_set("brillo", bright); z_cfg_set("volumen", vol); draw_bar(); } }
 /* aviso breve en la barra (capturas): toast y toast_until */
@@ -188,7 +201,9 @@ enum { WH_FILA = 1, WH_BUSCA, WH_CONECTA, WH_DESCONECTA, WH_OLVIDA, WH_CLAVE };
 static struct { short x, y, w, h, a, i; } wf_h[WF_FILAS + 8]; static int wf_nh, net_x, net_y;
 static void wf_hit(int x, int y, int w, int h, int a, int i) { if (wf_nh < (int)(sizeof wf_h / sizeof *wf_h)) wf_h[wf_nh++] = (typeof(wf_h[0])){x, y, w, h, a, i}; }
 static char *wf_nombre(const u8 *b, int n, char *o) { n = MIN(n, 32); memcpy(o, b, n); o[n] = 0; for (int i = 0; i < n; i++) if ((u8)o[i] < 32) o[i] = '?'; return o; }
-static void wf_dice(void) {   /* para las pruebas: donde esta cada cosa en la pantalla, cuando cambia */
+static void wf_dice(void) {   /* para las pruebas (WiFi simulada): donde esta cada cosa en la pantalla, cuando cambia. Con una tarjeta de verdad, nada:
+                                 llenaba el registro y apuntaba los nombres de las redes de los vecinos */
+    static int sim = -1; if (sim < 0) { zdirent d; sim = !z_stat("/sys/ZUNZUN/WIFI-SIMULADA.TXT", &d); } if (!sim) return;
     static const char *A[] = {"", "fila", "buscar", "conectar", "desconectar", "olvidar", "clave"}; static u32 antes; char lg[120]; u32 h = 5381;
     for (int k = 0; k < wf_nh; k++) h = h * 33 ^ (wf_h[k].x * 7 + wf_h[k].y * 131 + wf_h[k].a * 17 + wf_h[k].i);
     for (int k = 0; k < wf_n; k++) for (int j = 0; j < 32; j++) h = h * 33 ^ wf_l[k * 48 + j];
@@ -301,10 +316,10 @@ static int menu_h(void) { return 42 + (z_nfams + 3) * MI + 14; }
 static int fam_apps(int f, int *o) { int n = 0; for (int k = 0; k < nvis; k++) if (z_apps[vis[k]].fam == f) o[n++] = k; return n; }
 static int sub_y0(int f, int n) { int y = 42 + f * MI, h = TH.menu_grid ? (n + 2) / 3 * GH : n * MI; return mh_ - 6 - h < 42 ? MAX(2, mh_ - 6 - h) : MIN(y, mh_ - 6 - h); }   /* si no cabe debajo del titulo, empieza mas arriba */
 static int menu_at(int x, int y) { if (y < 42 && x < MW1) return -1; if (x < MW1) { int r = (y - 42) / MI; if (r < z_nfams) return r; int q = (y - 42 - z_nfams * MI - 8) / MI; if (y >= 42 + z_nfams * MI + 8 && q >= 0 && q < 3) return 100 + q; return -1; } if (fsel < 0) return -1; int o[32], n = fam_apps(fsel, o), y0 = sub_y0(fsel, n), i; if (TH.menu_grid) { int c = (x - MW1 - 4) / GW, r = (y - y0) / GH; if (y < y0 || c < 0 || c > 2) return -1; i = r * 3 + c; } else { if (y < y0) return -1; i = (y - y0) / MI; } return i >= 0 && i < n ? 200 + o[i] : -1; }
-static void draw_menu(void) { zwin *w = menu; g_clear(w, TH.panel1); g_frame(w, 0, 0, w->w, w->h, TH.acc); g_grad(w, 1, 1, w->w - 2, 38, TH.acc, TH.panel1); SIMBOLO(w, 8, 20, 28, TH.acc); g_textb(w, 42, 12, "Ru Flux", 0xFFFFFF); { const char *u = _(guest() ? "Invitado" : "Administrador"); int tw = g_textw(u); g_round(w, MW1 - tw - 22, 8, tw + 14, 24, 6, TH.panel2); g_text(w, MW1 - tw - 15, 12, u, 0xFFFFFF); }
+static void draw_menu(void) { zwin *w = menu; g_clear(w, TH.panel1); g_frame(w, 0, 0, w->w, w->h, TH.acc); g_grad(w, 1, 1, w->w - 2, 38, TH.acc, TH.panel1); SIMBOLO(w, 8, 20, 28, TH.acc); g_textb(w, 42, 12, "Ru Flux", 0xFFFFFF); { const char *u = _(z_ninos() ? "Niños" : guest() ? "Invitado" : "Administrador"); int tw = g_textw(u); g_round(w, MW1 - tw - 22, 8, tw + 14, 24, 6, TH.panel2); g_text(w, MW1 - tw - 15, 12, u, 0xFFFFFF); }
     for (int f = 0; f < z_nfams; f++) { int y = 42 + f * MI; if (f == fsel) g_rect(w, 2, y, MW1 - 4, MI, TH.acc); else if (menu_hover == f) g_rect(w, 2, y, MW1 - 4, MI, TH.panel2); g_round(w, 12, y + 7, 14, 14, 3, z_famcol[f]); T_(w, 36, y + (MI - 16 * S_) / 2, _(z_fams[f]), 0xFFFFFF); g_text(w, MW1 - 20, y + (MI - 16) / 2, ">", 0xFFFFFF); }
     int sy = 42 + z_nfams * MI + 4; g_rect(w, 10, sy, MW1 - 20, 1, 0x4B5563); static const char *SY[] = {"Registro del sistema", "Reiniciar", "Apagar"}; for (int k = 0; k < 3; k++) { int y = sy + 4 + k * MI; if (menu_hover == 100 + k) g_rect(w, 2, y, MW1 - 4, MI, TH.acc); g_rect(w, 12, y + 7, 14, 14, 0x6B7280); T_(w, 36, y + (MI - 16 * S_) / 2, _(SY[k]), 0xFFFFFF); }
-    if (fsel >= 0 && w->w > MW1) { g_rect(w, MW1, 1, 1, w->h - 2, TH.acc); int o[32], n = fam_apps(fsel, o), y0 = sub_y0(fsel, n); for (int i = 0; i < n; i++) { const zapp *a = &z_apps[vis[o[i]]]; int hv = menu_hover == 200 + o[i]; if (TH.menu_grid) { int x = MW1 + 4 + (i % 3) * GW, y = y0 + (i / 3) * GH, cx = x + GW / 2; if (hv) g_round(w, x + 2, y + 2, GW - 4, GH - 4, 5, TH.acc); g_icono(w, cx - 19, y + 8, 38, a->bin, a->col); char t[16]; strncpy0(t, _(a->name), 14); int tw = g_textw(t) * S_; T_(w, cx - tw / 2, y + 54, t, 0xFFFFFF); } else { int y = y0 + i * MI; if (hv) g_rect(w, MW1 + 2, y, MW2 - 4, MI, TH.acc); { int q = MIN(MI - 6, 20 * S_); g_icono(w, MW1 + 19 - MIN(q, 24) / 2 - 1, y + (MI - q) / 2, q, a->bin, a->col); } T_(w, MW1 + 36 + (S_ - 1) * 14, y + (MI - 16 * S_) / 2, _(a->name), 0xFFFFFF); } } }
+    if (fsel >= 0 && w->w > MW1) { g_rect(w, MW1, 1, 1, w->h - 2, TH.acc); int o[32], n = fam_apps(fsel, o), y0 = sub_y0(fsel, n); if (!n) g_text(w, MW1 + 20, MAX(y0, 42) + 6, _("(vacío)"), 0x9CA3AF); for (int i = 0; i < n; i++) { const zapp *a = &z_apps[vis[o[i]]]; int hv = menu_hover == 200 + o[i]; if (TH.menu_grid) { int x = MW1 + 4 + (i % 3) * GW, y = y0 + (i / 3) * GH, cx = x + GW / 2; if (hv) g_round(w, x + 2, y + 2, GW - 4, GH - 4, 5, TH.acc); g_icono(w, cx - 19, y + 8, 38, a->bin, a->col); char t[16]; strncpy0(t, _(a->name), 14); int tw = g_textw(t) * S_; T_(w, cx - tw / 2, y + 54, t, 0xFFFFFF); } else { int y = y0 + i * MI; if (hv) g_rect(w, MW1 + 2, y, MW2 - 4, MI, TH.acc); { int q = MIN(MI - 6, 20 * S_); g_icono(w, MW1 + 19 - MIN(q, 24) / 2 - 1, y + (MI - q) / 2, q, a->bin, a->col); } T_(w, MW1 + 36 + (S_ - 1) * 14, y + (MI - 16 * S_) / 2, _(a->name), 0xFFFFFF); } } }
     zw_present(w); }
 static void close_menu(void) { if (menu) { zw_close(menu); menu = 0; menu_closed = z_ms(); menu_hover = -1; fsel = -1; draw_bar(); } }
 static void open_menu(void) { mh_ = menu_h(); fsel = -1; fpend = -1; menu = zw_new("Inicio", 4, TH.panel_top ? PH + 2 : (int)si.scr_h - PH - mh_ - 2, MW1, mh_, WF_POPUP); draw_menu(); draw_bar(); }
@@ -333,6 +348,13 @@ static void tick_clock(void) { u32 t[6]; z_time(t); static u32 hora = 99; if (t[
 static void make_bar(void) { if (bar) zw_close(bar); bar = zw_new("Panel", 0, bar_y(), si.scr_w, PH, WF_PANEL); int k = zw_op(bar->id, 20, 2, 0); osk_ok = k >= 0; osk_shown = k > 0; }
 static void power_cfg(void);
 static void reload(void) { power_cfg(); z_theme_get(&TH); visible(); desk_scan(); load_wall(); load_clock(); close_menu(); close_cal(); make_bar(); clk[0] = 0; tick_clock(); draw_bg(); draw_bar(); }
+/* la hora de Internet (el programa "hora", si se ha pedido): al haber red, dos veces al dia; si falla, cada vez mas tarde. Y la zona, si las redes WiFi dicen que
+   se esta en otro pais */
+static void hora_tick(u64 now) {
+    static u64 pr, zt; static int esp = 5, va; if (now >= zt) { zt = now + 60000; int z = z_zona_auto(); if (z >= 0) { char n[120]; z_zona_nombre(z, n, 120); snprintf(toast, 160, _("Zona horaria: %s"), n); toast_until = now + 8000; tick_clock(); draw_bar(); char lg[160]; snprintf(lg, 160, "[prueba] zona automatica: %s", z_zona_dato(z, 0)); z_log(lg); } }
+    if (va && now >= pr) { va = 0; long n; char *b = z_readfile("/rd/tmp/HORA.TXT", &n); if (b && b[0] == '0') { pr = now + 12 * 3600000UL; esp = 5; } else { pr = now + esp * 60000UL; esp = MIN(esp * 2, 60); } free(b); tick_clock(); return; }
+    if (now < pr) return; pr = now + 3000; if (!hora_red) return; znet ni; if (z_netinfo(&ni) || !ni.up || !ni.ip || !ni.dns) return;
+    zrule r[64]; int n = z_guard(1, r, 64), pol = 0; for (int i = 0; i < n; i++) if (!strcmp(r[i].name, "hora")) pol = r[i].pol; if (!pol) z_guard(0, "hora", 1); z_unlink("/rd/tmp/HORA.TXT"); launch("hora", ""); va = 1; pr = now + 25000; }
 static void set_lang(int l) { ztheme t; z_theme_get(&t); t.lang = l; z_theme_set(&t); z_cfg_set("idioma", l); char m[40]; snprintf(m, 40, "[prueba] idioma %d", l); z_log(m); }
 /* ventanas de los programas (las del escritorio son del proceso 1): cuantas hay y pedirles que se cierren (EV_CLOSE con how) */
 static int apps_open(void) { zwininfo w[64]; int n = zw_list(w, 64), c = 0; for (int i = 0; i < n; i++) c += w[i].pid != 1; return c; }
@@ -412,8 +434,10 @@ static void draw_lock(void) {
         if (sm) { g_round(w, 6, 6, w->w - 12, w->h - 12, 14, TH.panel1); ctext(w, cx, 18, _(lst == L_PICK ? "¿Quién va a usar el equipo?" : "Pantalla bloqueada"), 0xFFFFFF, 1); }
         else { g_round(w, cx - 250, cy - 170, 500, 330, 14, TH.panel1); ctext(w, cx, cy - 145, _(lst == L_PICK ? "¿Quién va a usar el equipo?" : "Pantalla bloqueada"), 0xFFFFFF, 1); if (lst == L_PICK) ctext(w, cx, cy + 130, _("Flechas o Tab para elegir, Intro para entrar"), 0x9CA3AF, 1); }
         if (lst == L_CONT) { lbtn(w, cx - 100, cy - 40, 200, 80, _("Continuar"), TH.acc); }
-        else for (int k = 0; k < 2; k++) { int x, y, cs; card_xy(k, &x, &y, &cs); if (k == lsel) g_round(w, x - 5, y - 5, cs + 10, cs + 10, 15, 0xFFFFFF); g_round(w, x, y, cs, cs, 12, k ? TH.panel2 : TH.acc); { u32 ic = k ? TH.panel2 : TH.acc; g_circle(w, x + 100, y + 70, 40, 0xFFFFFF, 1); g_circle(w, x + 100, y + 58, 14, ic, 1); g_round(w, x + 78, y + 76, 44, 22, 10, ic); if (!k) { g_circle(w, x + 128, y + 96, 11, TH.ui_acc2, 1); g_text(w, x + 125, y + 89, "*", 0xFFFFFF); } }
-            ctext(w, x + 100, y + 128, _(k ? "Invitado" : "Administrador"), 0xFFFFFF, 1); int st = sess(); ctext(w, x + 100, y + 154, _(k ? "Se borra al salir" : (st & 16) && !(st & 8) ? "Sin PIN" : "Con PIN"), 0xCBD5E1, 1); }
+        else for (int k = 0; k < 2; k++) { int x, y, cs, st = sess(), nn = st & 128; card_xy(k, &x, &y, &cs); if (k == lsel) g_round(w, x - 5, y - 5, cs + 10, cs + 10, 15, 0xFFFFFF); g_round(w, x, y, cs, cs, 12, k ? nn ? 0xB45309 : TH.panel2 : TH.acc);
+            if (k && nn) { int fx = x + 100, fy = y + 70; u32 ic = 0xB45309; g_circle(w, fx, fy, 40, 0xFEF3C7, 1); g_circle(w, fx - 14, fy - 10, 5, ic, 1); g_circle(w, fx + 14, fy - 10, 5, ic, 1); for (int i = -18; i <= 18; i++) { int q = 18 - i * i / 24; g_rect(w, fx + i, fy + q - 2, 2, 4, ic); } }   /* una cara que sonrie */
+            else { u32 ic = k ? TH.panel2 : TH.acc; g_circle(w, x + 100, y + 70, 40, 0xFFFFFF, 1); g_circle(w, x + 100, y + 58, 14, ic, 1); g_round(w, x + 78, y + 76, 44, 22, 10, ic); if (!k) { g_circle(w, x + 128, y + 96, 11, TH.ui_acc2, 1); g_text(w, x + 125, y + 89, "*", 0xFFFFFF); } }
+            ctext(w, x + 100, y + 128, _(k ? nn ? "Niños" : "Invitado" : "Administrador"), 0xFFFFFF, 1); ctext(w, x + 100, y + 154, _(k ? nn ? "Escuela, juegos y webs" : "Se borra al salir" : (st & 16) && !(st & 8) ? "Sin PIN" : "Con PIN"), 0xCBD5E1, 1); }
     } else if (lst == L_CARA) draw_alta(w);
     else if (lst == L_WAIT) { int y = sm ? (int)w->h - 130 : cy - 60; g_round(w, cx - (sm ? 230 : 250), y, sm ? 460 : 500, 120, 14, TH.panel1); ctext(w, cx, y + 52, _("Esperando la memoria del sistema..."), 0xFFFFFF, 1); }
     else {
@@ -463,9 +487,17 @@ static void open_lock(int mode) { /* 0 inicio, 1 bloqueo, 2 cambiar PIN, 3 regis
     pin[0] = lmsg[0] = 0; int st = sess(); unlocking = mode == 1;
     if (mode == 0) lst = L_PICK; else if (mode == 1) lst = (st & 7) == 1 && (st & 8) ? L_PIN : L_CONT; else if (mode == 4) lst = L_CARA; else lst = st & 8 ? L_OLD : L_CHG1;
     if (!lk) lk = zw_new("Sesion", 0, 0, si.scr_w, si.scr_h, WF_LOCK); lk_open_t = z_ms(); if (mode == 4) cr_ve(CR_PRUEBA); draw_lock();
+    if (mode == 1) z_writefile("/rd/tmp/LLAVERO.CIERRA", "1", 1);   /* si el llavero esta abierto, que se cierre */
     z_log(mode == 0 ? "[zz] sesion: pantalla de inicio" : mode == 1 ? "[zz] sesion: bloqueada" : mode == 3 ? "[zz] sesion: registrar la cara" : mode == 4 ? "[zz] sesion: probar la cara" : "[zz] sesion: cambiar pin");
 }
 static void admin_enter(void) { int st = sess(); if (!(st & 16) && z_ms() - lwait_t < 30000) { lst = L_WAIT; return; } if (st & 8) lst = L_PIN; else { lst = L_NEW1; z_log("[zz] sesion: crear pin"); } }
+/* la otra tarjeta: el invitado o, si estan activados, los ninos. Los ninos tienen sus ajustes, pero el idioma, el teclado y la hora son los del equipo */
+static void otro_enter(void) {
+    if (!(sess() & 128)) { z_sess(2, 0, 0); lock_done(); return; }
+    long n; char *aj = z_readfile("/sys/ZUNZUN/AJUSTES.TXT", &n); int e = z_sess(14, 0, 0); if (e) { free(aj); snprintf(lmsg, 96, "%s", z_errstr(e)); char m[80]; snprintf(m, 80, "[zz] sesion: ninos: %d", e); z_log(m); draw_lock(); return; }
+    static const char *const N[] = {"idioma=", "teclado=", "horared=", "zona=", "zonaauto=", "verano=", "rtc_", "panel_"};
+    for (char *p = aj; p && *p;) { char *q = strchr(p, '\n'); if (q) *q++ = 0; char *v = strchr(p, '='); int si = 0; for (int i = 0; i < 8; i++) si |= !strncmp(p, N[i], strlen(N[i])); if (v && si) { *v++ = 0; int l = strlen(v); while (l && v[l - 1] == '\r') v[--l] = 0; char hay[80]; z_cfg_gets(p, hay, 80); if (strcmp(hay, v)) z_cfg_sets(p, v); } p = q; }
+    free(aj); lock_done(); }
 static void pin_full(void) {
     int r; char m[96];
     switch (lst) {
@@ -477,7 +509,11 @@ static void pin_full(void) {
     case L_NEW2: case L_CHG2: if (strcmp(pin, pin1)) { strcpy(lmsg, _("Los PIN no coinciden")); lst = lst == L_NEW2 ? L_NEW1 : L_CHG1; break; }
         if (lst == L_NEW2) { z_sess(1, 0, 0); r = z_sess(4, 0, pin1); } else r = z_sess(4, pin_old, pin1);
         if (r) { snprintf(m, 96, "%s: %s", _("No se pudo guardar el PIN"), z_errstr(r)); strcpy(lmsg, m); lst = lst == L_NEW2 ? L_NEW1 : L_CHG1; break; }
-        z_log("[zz] sesion: pin guardado"); lock_done(); return;
+        z_log("[zz] sesion: pin guardado");
+#ifdef __x86_64__
+        if (lst == L_CHG2 && pin_old[0]) { extern int ru_llavero_pin(const char *, const char *); if (ru_llavero_pin(pin_old, pin1) > 0) z_log("[zz] sesion: el llavero se abre ya con el PIN nuevo"); }
+#endif
+        lock_done(); return;
     case L_OLD: r = z_sess(6, pin, 0); if (r) { strcpy(lmsg, r > 0 ? _("Demasiados intentos") : _("PIN incorrecto")); break; } strcpy(pin_old, pin); lmsg[0] = 0; if (cr_pide) { lst = L_CARA; cr_ve(CR_ALTA); } else lst = L_CHG1; break;
     }
     pin[0] = 0;
@@ -512,7 +548,7 @@ static void lock_ev(zevent *e) {
     if (e->type == EV_KEY && lst == L_PICK) { /* elegir usuario sin raton */
         if (e->key == K_TAB) lsel = (lsel + ((e->mods & M_SHIFT) ? 3 : 1)) % 4;
         else if (e->key == K_LEFT || e->key == K_RIGHT || e->key == K_UP || e->key == K_DOWN) { if (lsel == 2) { set_lang(!TH.lang); z_theme_get(&TH); } else lsel = lsel < 2 ? !lsel : 0; }
-        else if (e->ch == '\n' || e->ch == 13 || e->ch == ' ') { if (lsel == 2) { set_lang(!TH.lang); z_theme_get(&TH); } else if (lsel == 3) { lock_poweroff("[zz] sesion: apagado desde la pantalla de inicio"); return; } else if (lsel == 0) { lwait_t = z_ms(); admin_enter(); } else { z_sess(2, 0, 0); lock_done(); return; } }
+        else if (e->ch == '\n' || e->ch == 13 || e->ch == ' ') { if (lsel == 2) { set_lang(!TH.lang); z_theme_get(&TH); } else if (lsel == 3) { lock_poweroff("[zz] sesion: apagado desde la pantalla de inicio"); return; } else if (lsel == 0) { lwait_t = z_ms(); admin_enter(); } else { otro_enter(); return; } }
         if (lk) draw_lock(); return; }
     if (e->type == EV_KEY && pin_state() && lsecond() && (e->key == K_TAB || (lfoc2 && (e->ch == '\n' || e->ch == 13)))) { if (e->key == K_TAB) lfoc2 = !lfoc2; else { lfoc2 = 0; lock_second(); return; } if (lk) draw_lock(); return; }
     if (e->type == EV_KEY) { if (pin_state()) { lfoc2 = 0; if (e->ch == 27) lock_back(); else pin_key(e->ch); } else if (lst == L_CONT && (e->ch == '\n' || e->ch == 13 || e->ch == ' ')) { lock_done(); return; } if (lk) draw_lock(); return; }
@@ -520,7 +556,7 @@ static void lock_ev(zevent *e) {
     if (lfirst()) { int bx, by; for (int i = 0; i < 2; i++) { lang_rect(i, &bx, &by); if (x >= bx && x < bx + 96 && y >= by && y < by + 32) { if (TH.lang != i) { set_lang(i); z_theme_get(&TH); } lmsg[0] = 0; draw_lock(); return; } }
         off_rect(&bx, &by); if (x >= bx && x < bx + 136 && y >= by && y < by + 32) { lock_poweroff("[zz] sesion: apagado desde la pantalla de inicio"); return; } }
     { int bx, by; if (!cr && cr_vez && (lst == L_PICK || lst == L_PIN) && cr_rect(&bx, &by) && x >= bx && x < bx + CR_W && y >= by && y < by + CR_H) { cr_otra(); draw_lock(); return; } }
-    if (lst == L_PICK) { for (int k = 0; k < 2; k++) { int bx, by, cs; card_xy(k, &bx, &by, &cs); if (x < bx || x >= bx + cs || y < by || y >= by + cs) continue; if (!k) { lwait_t = z_ms(); admin_enter(); } else { z_sess(2, 0, 0); lock_done(); return; } } }
+    if (lst == L_PICK) { for (int k = 0; k < 2; k++) { int bx, by, cs; card_xy(k, &bx, &by, &cs); if (x < bx || x >= bx + cs || y < by || y >= by + cs) continue; if (!k) { lwait_t = z_ms(); admin_enter(); } else { otro_enter(); return; } } }
     else if (lst == L_CONT) { if (x >= cx - 100 && x < cx + 100 && y >= cy - 40 && y < cy + 40) { lock_done(); return; } }
     else if (pin_state()) {
         for (int i = 0; i < 12; i++) { int bx, by, bw, bh; kp_rect(i, &bx, &by, &bw, &bh); if (x < bx || x >= bx + bw || y < by || y >= by + bh) continue; if (i == 9) pin_key(8); else if (i == 11) lock_back(); else pin_key(i == 10 ? '0' : '1' + i); break; }
@@ -542,7 +578,7 @@ static int ioff, ioff_no; static u64 ioff_t, ver_t;   /* ioff: 1 cuenta atras, 2
 #define IOFF_T1 60000
 #define IOFF_T2 25000
 static zwin *ss; static u32 *ssi[3]; static int ssw[3], ssh[3], nss, scr_off, ss_min = 10, off_min = 20, off_h = 0, pin_back = 1; static u64 ss_t0, ss_frame, ss_ask; static int cara_ask;   /* 1 registrar la cara, 2 probarla, 3 borrarla: lo pide Configuracion */
-static void power_cfg(void) { bat_cfg(); { int v = z_cfg_get("cara_pide", 0); if (v) { z_cfg_set("cara_pide", 0); cara_ask = v; } } ss_min = z_cfg_get("salvapantallas", 10); off_min = z_cfg_get("pantalla_off", 20); off_h = z_cfg_get("apagar_h", 0); pin_back = z_cfg_get("pin_al_volver", 1); if (z_cfg_get("salvapantallas_ya", 0)) { z_cfg_set("salvapantallas_ya", 0); ss_ask = z_ms() + 1500; } }
+static void power_cfg(void) { bat_cfg(); z_panel(1, (z_cfg_get("panel_gestos", 1) != 0) | (z_cfg_get("panel_movil", 0) != 0) << 1); { int v = z_cfg_get("cara_pide", 0); if (v) { z_cfg_set("cara_pide", 0); cara_ask = v; } } ss_min = z_cfg_get("salvapantallas", 10); off_min = z_cfg_get("pantalla_off", 20); off_h = z_cfg_get("apagar_h", 0); pin_back = z_cfg_get("pin_al_volver", 1); if (z_cfg_get("salvapantallas_ya", 0)) { z_cfg_set("salvapantallas_ya", 0); ss_ask = z_ms() + 1500; } }
 static void ss_draw(void) {
     zwin *w = ss; int W = w->w, H = w->h; u64 now = z_ms(), el = now - ss_t0; const u64 D = 20000; int i = nss ? (int)(el / D) % nss : 0; long t = (long)(el % D) * 1024 / D; /* 0..1024 */
     if (!nss) { g_clear(w, 0); } else {
@@ -653,7 +689,7 @@ static void boff_ev(zevent *e) {
     else if (boff == 2 && e->x >= BW_W - 156 && e->x < BW_W - 16) boff_now(); }
 int main(const char *a) {
     { zdirent d; strcpy(DESK, z_stat("/sys", &d) ? "/rd/tmp/ESCRITORIO" : "/sys/ESCRITORIO"); if (!z_stat("/rd/tmp", &d) || DESK[1] == 's') z_mkdir(DESK); } desk_scan(); z_sysinfo(&si); bg = zw_new("Escritorio", 0, 0, si.scr_w, si.scr_h, WF_DESKTOP); visible(); make_bar(); load_clock(); tick_clock(); draw_bg(); draw_bar(); z_log("[zz] escritorio listo"); zevent e; u64 t0 = z_ms(); int cfgd = cfg_load(); if (cfgd) reload(); open_lock(0);
-    for (;;) { int got = z_event(&e, lk && cr ? 15 : ss ? 40 : menu ? 80 : secs ? 250 : 1000); if (menu && fpend >= 0 && z_ms() - fpend_t > 300) { if (menu_hover == fpend) set_fam(fpend); fpend = -1; } tick_clock(); if (lk) lock_tick(); power_tick(); bat_tick(); guard_ask(); u64 now = z_ms(); if (shot_at && now >= shot_at) { shot_at = 0; screenshot(0); } if (toast[0] && now >= toast_until) { toast[0] = 0; draw_bar(); } if (vol_save && now >= vol_save) { vol_save = 0; z_cfg_set("volumen", vol); } if (poll_cam()) draw_bar(); { static u64 lp; if (now - lp > 1500) { lp = now; if (poll_status()) draw_bar(); iphone_tick(); wifi_poll(); if (nwin) draw_net(); if (pwin) draw_prn(); } } if (!cfgd && now - t0 < 30000 && (cfgd = cfg_load())) { strcpy(DESK, "/sys/ESCRITORIO"); z_mkdir(DESK); reload(); if (qs) draw_qs(); } { static u64 ls; if (now - ls > 3000) { ls = now; int o = nde; dent_t sv = nde ? DE[0] : (dent_t){0}; desk_scan(); if (o != nde || (nde && strcmp(sv.name, DE[0].name))) draw_bg(); } } if (!saved_diag && now - t0 > 30000) { saved_diag = 1; z_unlink("/sys/DIAGANT.TXT"); z_rename("/sys/DIAGNOST.TXT", "/sys/DIAGANT.TXT"); /* el del arranque anterior se conserva */ z_diag(); z_log("[zz] diagnostico guardado"); } if (!got) continue; int ty = TH.panel_top ? PH : 0;
+    for (;;) { int got = z_event(&e, lk && cr ? 15 : ss ? 40 : menu ? 80 : secs ? 250 : 1000); if (menu && fpend >= 0 && z_ms() - fpend_t > 300) { if (menu_hover == fpend) set_fam(fpend); fpend = -1; } tick_clock(); if (lk) lock_tick(); power_tick(); bat_tick(); guard_ask(); u64 now = z_ms(); hora_tick(now); if (shot_at && now >= shot_at) { shot_at = 0; screenshot(0); } if (toast[0] && now >= toast_until) { toast[0] = 0; draw_bar(); } if (vol_save && now >= vol_save) { vol_save = 0; z_cfg_set("volumen", vol); } if (poll_cam()) draw_bar(); { static u64 lp; if (now - lp > 1500) { lp = now; if (poll_status()) draw_bar(); iphone_tick(); wifi_poll(); if (nwin) draw_net(); if (pwin) draw_prn(); } } if (!cfgd && now - t0 < 30000 && (cfgd = cfg_load())) { strcpy(DESK, "/sys/ESCRITORIO"); z_mkdir(DESK); reload(); if (qs) draw_qs(); } { static u64 ls; if (now - ls > 3000) { ls = now; int o = nde; dent_t sv = nde ? DE[0] : (dent_t){0}; desk_scan(); if (o != nde || (nde && strcmp(sv.name, DE[0].name))) draw_bg(); } } if (!saved_diag && now - t0 > 30000) { saved_diag = 1; z_unlink("/sys/DIAGANT.TXT"); z_rename("/sys/DIAGNOST.TXT", "/sys/DIAGANT.TXT"); /* el del arranque anterior se conserva */ z_diag(); z_log("[zz] diagnostico guardado"); } if (!got) continue; int ty = TH.panel_top ? PH : 0;
         if (ss && e.win == (u32)ss->id) { if (e.type == EV_DOWN || e.type == EV_KEY) ss_stop(); continue; }
         if (lk && e.win == (u32)lk->id) { if (e.type == EV_REDRAW) draw_lock(); else lock_ev(&e); continue; }
         if (bw && e.win == (u32)bw->id) { boff_ev(&e); continue; }
@@ -666,6 +702,7 @@ int main(const char *a) {
         else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key == 0x46) screenshot(!!(e.mods & M_ALT));
         else if (e.win == (u32)bar->id && e.type == EV_KEY && (e.key == 0x105 || e.key == 0x106)) screenshot(e.key == 0x106);   /* Win+Mayus+3 y Win+Mayus+4 */
         else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key >= 0x7F && e.key <= 0x81) vol_tecla(e.key);
+        else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key >= 0xB0 && e.key <= 0xB3) musica_tecla(e.key);
         /* atajos del sistema (el gestor de ventanas los manda a la barra): Win, Win+E, Win+L, Ctrl+Mayus+Esc */
         else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key >= 0x100 && e.key <= 0x103) { if (e.key == 0x100) { if (menu) close_menu(); else open_menu(); } else if (e.key == 0x101) launch("files", ""); else if (e.key == 0x102) open_lock(1); else launch("sysmon", ""); char lg[48]; snprintf(lg, 48, "[prueba] atajo %x", e.key); z_log(lg); }
         else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key == 0x104) win_ctx(e.ch, e.x, e.y);
@@ -675,7 +712,7 @@ int main(const char *a) {
         else if (e.win == (u32)bar->id && e.type == EV_DOWN) { int tx = tray_x(); if (osk_ok && e.x >= KBX && e.x < KBX + KBW - 4) { osk_shown = zw_op(bar->id, 20, -1, 0) > 0; draw_bar(); } else if (e.x < 8 + 96 * S_) { if (menu) close_menu(); else if (now - menu_closed > 200) open_menu(); } else if (e.x >= tx && e.x < tx + TRAY - 8) { if (qs) close_qs(); else if (now - qs_closed > 200) { qs = zw_new("Ajustes rápidos", MIN(tx, (int)si.scr_w - QW - 4), TH.panel_top ? PH + 2 : (int)si.scr_h - PH - QH - 2, QW, QH, WF_POPUP); draw_qs(); draw_bar(); } } else if ((cam_on || mic_on) && e.x >= icons_x() - CAMW && e.x < icons_x() - 4) { snprintf(toast, 160, "%s", e.x >= icons_x() - MICW ? _("El micrófono está encendido: lo está usando un programa.") : _("La cámara está encendida: la está usando un programa.")); toast_until = now + 5000; draw_bar(); } else if (e.x >= icons_x() && e.x < icons_x() + ICW) { if (nwin) close_net(); else if (now - nwin_closed > 200) open_net(); } else if (bat_ok && e.x >= icons_x() + 2 * ICW + 4 && e.x < tray_x() - 4) { char b[120]; snprintf(toast, 160, "%s", bat_text(b)); toast_until = now + 5000; draw_bar(); } else if (prn_st && e.x >= icons_x() + ICW + 4 && e.x < icons_x() + 2 * ICW + 4) { if (pwin) close_prn(); else if (now - pwin_closed > 200) open_prn(); } else if (e.x >= tx + TRAY && e.x < tx + TRAY + FLAGW) set_lang(!TH.lang); else if (e.x >= bar->w - clock_w() - 16) { if (cal) close_cal(); else if (now - cal_closed > 200) open_cal(); } else for (int i = 0; i < nw; i++) if (e.x >= tb_x[i] && e.x < tb_x[i] + tb_w) { if ((wl[i].state & 0x100) && !(wl[i].state & 1)) zw_op(wl[i].id, 2, 0, 0); else zw_op(wl[i].id, 1, 0, 0); } }
         else if (e.win == (u32)bg->id && e.type == EV_DOWN) { int k = TH.show_icons ? icon_at(e.x, e.y) : -1; (void)ty;
             int hf = TH.show_icons && !(e.btn & 2) ? head_at(e.x, e.y) : -1;
-            if (hf >= 0) { u32 bit = hf >= z_nfams ? 1u << 31 : 1u << hf; fam_open ^= bit; icon_sel = last_icon = -1; draw_bg(); char lg[80]; snprintf(lg, 80, "[prueba] escritorio categoria %d %s", hf, fam_open & bit ? "abierta" : "cerrada"); z_log(lg); continue; }
+            if (hf >= 0) { u32 bit = hf >= z_nfams ? 1u << 31 : 1u << hf; fam_open ^= bit; icon_sel = last_icon = -1; int by = TH.panel_top ? bg->h : bg->h - PH, tp = TH.panel_top ? PH : 0; for (int f = 0; f < 32 && (fam_open & bit) && !layout(bg->w, by, tp); f++) if (1u << f != bit) fam_open &= ~(1u << f); draw_bg(); int fin = 0; for (int i = 0; i < nic; i++) fin = MAX(fin, IC[i].x + CW); char lg[120]; snprintf(lg, 120, "[prueba] escritorio categoria %d %s, columnas de %d hasta %d de %d", hf, fam_open & bit ? "abierta" : "cerrada", CW, fin, bg->w); z_log(lg); continue; }
             if (e.btn & 2) { int sx = e.x, sy = e.y; if (k >= 0 && IC[k].kind == 0) app_ctx(IC[k].idx, sx, sy); else if (k >= 0) desk_ctx(IC[k].idx, sx, sy); else { static const char *it[] = {"Nueva carpeta", "Nuevo documento de texto", "Abrir la carpeta Escritorio", "Cambiar el fondo", "Configuración", "Papelera", "Capturar pantalla", "Pegar"}, *ig[] = {"Nueva carpeta", "Nuevo documento de texto", "Abrir la carpeta Escritorio", "Papelera", "Capturar pantalla", "Pegar"}; int gu = guest(); int r = ui_menu(sx, sy, gu ? ig : it, gu ? 6 : 8); if (gu && r >= 3) r = r == 3 ? 5 : r == 4 ? 6 : 7; if (r == 6) { shot_at = z_ms() + 700; continue; } if (r == 7) { char a2[200]; snprintf(a2, 200, "--pegar %s", DESK); z_spawn("/rd/bin/files", a2); continue; } if (r == 0) new_folder(); else if (r == 1) new_doc(); else if (r == 2) z_spawn("/rd/bin/files", DESK); else if (r == 3) launch("config", "fondo"); else if (r == 4) launch("config", 0); else if (r == 5) launch("papelera", 0); } continue; }
             if (k >= 0 && k == last_icon && now - last_click < 700) { if (IC[k].kind == 0) launch(z_apps[vis[IC[k].idx]].bin, 0); else { char p[160]; desk_path(IC[k].idx, p); z_open_path(p); } last_icon = -1; } else { last_icon = k; last_click = now; } if (k != icon_sel) { icon_sel = k; draw_bg(); } }
     }

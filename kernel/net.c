@@ -12,9 +12,9 @@ enum { C, LISTEN, SYN_S, SYN_R, EST, FIN1, FIN2, CLOSE_W, LAST_A, TIME_W };
 typedef struct dg { struct dg *next; u32 len, src; u16 sp; u8 d[]; } dg_t;
 typedef struct sock {
     struct sock *next, *parent; int type, st, orphan, accepted, peer_fin, fin_sent, want_fin, err; u16 lport, rport; u32 rip;
-    u32 una, nxt, rnxt, wnd; u8 *rx, *tx; u32 rh, rl, th, tl; u64 rto_at; u32 rto; u64 die_at; int retries;
+    u32 una, nxt, rnxt, wnd, adv; u8 *rx, *tx; u32 rh, rl, th, tl; u64 rto_at; u32 rto; u64 die_at; int retries;
     dg_t *q, *qe; int qn; u32 from_ip; u16 from_port;
-    u32 mss; int dup, atasco; struct { u32 a, b; } ov[8]; int nov;   /* segmento maximo del otro extremo; acuses repetidos; reenvios sin avanzar; trozos llegados antes de tiempo, ya en su sitio de rx */
+    u32 mss; int dup, atasco; struct { u32 a, b; } ov[8]; int nov;   /* segmento maximo del otro extremo; acuses repetidos; reenvios sin avanzar; trozos llegados antes de tiempo, ya en su sitio de rx */   /* adv: hasta donde se le ha dicho que puede mandar */
     void *hook;   /* Polen: cola a la que avisar cuando cambie algo */
     u32 gseq; int trusted; u64 lrx;   /* lrx: ultimo segmento recibido del otro extremo */   /* guardia: entrada del registro y socket del propio nucleo (DNS) */
 } sock_t;
@@ -83,7 +83,7 @@ static void dhcp_rx(const u8 *b, u32 n) {
 #define MSS 1460
 static int seg_tx(sock_t *s, u32 seq, u8 fl, const void *d, u32 n) {
     u8 t[1500]; int hl = 20 + (fl & F_SYN ? 4 : 0); *(u16 *)t = HS16(s->lport); *(u16 *)(t + 2) = HS16(s->rport); *(u32 *)(t + 4) = HL32(seq); *(u32 *)(t + 8) = HL32(s->rnxt);
-    t[12] = hl << 2; t[13] = fl; u32 fr = s->rx ? RXS - s->rl : 0; *(u16 *)(t + 14) = HS16(MIN(fr, 65535U)); *(u16 *)(t + 16) = 0; *(u16 *)(t + 18) = 0;
+    t[12] = hl << 2; t[13] = fl; u32 fr = s->rx ? MIN(RXS - s->rl, 65535U) : 0; s->adv = s->rnxt + fr; *(u16 *)(t + 14) = HS16(fr); *(u16 *)(t + 16) = 0; *(u16 *)(t + 18) = 0;
     if (fl & F_SYN) { t[20] = 2; t[21] = 4; *(u16 *)(t + 22) = HS16(MSS); }
     if (n) memcpy(t + hl, d, n); *(u16 *)(t + 16) = HS16(l4sum(my_ip, s->rip, 6, t, hl + n)); return ip_tx(s->rip, 6, t, hl + n);
 }
@@ -195,10 +195,11 @@ static volatile int ping_seq, ping_ok;
 /* Los programas de Linux resuelven los nombres por su cuenta: se miran las respuestas que reciben para que la guardia de red pueda
    decir (y anotar) a que sitio van, y no solo el numero */
 static struct { u32 ip; char h[48]; } dnsv[128]; static int dnsvn;
+u32 net_lx_dns(void);
 static u32 dns_skip(const u8 *b, u32 n, u32 o) { while (o < n) { u8 c = b[o]; if (!c) return o + 1; if (c >= 192) return o + 2; o += c + 1; } return n + 1; }
 static void dns_learn(const u8 *b, u32 n) {
     if (n < 12 || !(b[2] & 0x80) || b[4] || b[5] != 1) return; char h[48]; u32 k = 0, o = 12; while (o < n && b[o] && b[o] < 64) { u32 c = b[o++]; if (o + c > n) return; if (k && k < 47) h[k++] = '.'; while (c--) { u8 x = b[o++]; if (k < 47) h[k++] = x > 32 && x < 127 ? x : '?'; } } h[k] = 0; o += 5;
-    for (int a = b[6] << 8 | b[7]; a > 0 && o < n; a--) { o = dns_skip(b, n, o); if (o + 10 > n) return; u32 t = b[o] << 8 | b[o + 1], l = b[o + 8] << 8 | b[o + 9]; o += 10; if (o + l > n) return; if (t == 1 && l == 4) { u32 ip = *(u32 *)(b + o); int i = 0; while (i < 128 && dnsv[i].ip != ip) i++; if (i == 128) { i = dnsvn; dnsvn = (dnsvn + 1) % 128; } dnsv[i].ip = ip; strncpy0(dnsv[i].h, h, 48); } o += l; }
+    for (int a = b[6] << 8 | b[7]; a > 0 && o < n; a--) { o = dns_skip(b, n, o); if (o + 10 > n) return; u32 t = b[o] << 8 | b[o + 1], l = b[o + 8] << 8 | b[o + 9]; o += 10; if (o + l > n) return; if (t == 1 && l == 4) { u32 ip = *(u32 *)(b + o); int i = 0; while (i < 128 && dnsv[i].ip != ip) i++; if (i == 128) { i = dnsvn; dnsvn = (dnsvn + 1) % 128; } dnsv[i].ip = ip; strncpy0(dnsv[i].h, h, 48); if (sess_modo() == 3) ninos_ve(ip); } o += l; }
 }
 static const char *dns_name(u32 ip) { for (int i = 0; i < 128; i++) if (dnsv[i].ip == ip && ip) return dnsv[i].h; return 0; }
 #endif
@@ -302,7 +303,7 @@ i64 sock_recv(file_t *f, void *b, u64 n, int to) {
     for (;;) {
         mutex_lock(&nl);
         if (s->type == 2 && s->q) { dg_t *g = s->q; s->from_ip = g->src; s->from_port = g->sp; s->q = g->next; if (!s->q) s->qe = 0; s->qn--; u32 c = MIN(n, g->len); memcpy(b, g->d, c); kfree(g); mutex_unlock(&nl); if (!s->trusted) guard_bytes(s->gseq, 0, c); return c; }
-        if (s->type == 1 && s->rl) { int was_zero = s->rl == RXS; u32 c = MIN(n, s->rl); for (u32 i = 0; i < c; i++) p[i] = s->rx[(s->rh + i) % RXS]; s->rh = (s->rh + c) % RXS; s->rl -= c; if (was_zero || c > 8192) seg_tx(s, s->nxt, F_ACK, 0, 0); mutex_unlock(&nl); guard_bytes(s->gseq, 0, c); return c; }
+        if (s->type == 1 && s->rl) { int was_zero = s->rl == RXS; u32 c = MIN(n, s->rl); for (u32 i = 0; i < c; i++) p[i] = s->rx[(s->rh + i) % RXS]; s->rh = (s->rh + c) % RXS; s->rl -= c; if (was_zero || (i32)(s->rnxt + RXS - s->rl - s->adv) >= RXS / 4) seg_tx(s, s->nxt, F_ACK, 0, 0);   /* ya hay sitio otra vez: decirselo, que si no se queda esperando */ mutex_unlock(&nl); guard_bytes(s->gseq, 0, c); return c; }
         int eof = s->type == 1 && (s->peer_fin || s->st == C), err = s->err; mutex_unlock(&nl);
         if (eof) return err && err != E_TIMEOUT ? err : 0;
         if (to == 0) return E_TIMEOUT;
@@ -312,7 +313,16 @@ i64 sock_recv(file_t *f, void *b, u64 n, int to) {
     }
 }
 i64 sock_sendto(file_t *f, u32 ip, int port, const void *b, u64 n) {
-    sock_t *s = f->priv; if (s->type != 2) return E_INVAL; if (n > 1472) return E_INVAL; if (!s->trusted && (!my_ip || ip != my_ip)) { u32 gs; int g = guard_check(ip, port, 'U', 0, &gs); if (g) return g; guard_bytes(gs, n, 0); } if (!s->lport) s->lport = alloc_port();
+    sock_t *s = f->priv; if (s->type != 2) return E_INVAL; if (n > 1472) return E_INVAL;
+#ifdef __x86_64__
+    int nombre = 0;   /* con los ninos, a los programas de Linux que buscan un nombre no permitido se les contesta aqui que no existe */
+    if (port == 53 && !s->trusted && sess_ninos()) { u8 *r = kmalloc(sizeof(dg_t) + 512); if (!r) return E_NOMEM; dg_t *g = (dg_t *)r; int k = ip == net_lx_dns() ? ninos_consulta(b, n, g->d, 512) : -1; if (k <= 0) kfree(r); if (k < 0) return E_ACCES;
+        if (k) { g->next = 0; g->len = k; g->src = ip; g->sp = 53; mutex_lock(&nl); if (s->qe) s->qe->next = g; else s->q = g; s->qe = g; s->qn++; mutex_unlock(&nl); hook_wake(&s->hook); return n; } nombre = 1; }
+    if (!nombre && !s->trusted && (!my_ip || ip != my_ip)) { u32 gs; int g = guard_check(ip, port, 'U', 0, &gs); if (g) return g; guard_bytes(gs, n, 0); }
+#else
+    if (!s->trusted && (!my_ip || ip != my_ip)) { u32 gs; int g = guard_check(ip, port, 'U', 0, &gs); if (g) return g; guard_bytes(gs, n, 0); }
+#endif
+    if (!s->lport) s->lport = alloc_port();
     for (int t = 0; t < 15; t++) { mutex_lock(&nl); int r = udp_tx(ip, s->lport, port, b, n); mutex_unlock(&nl); if (!r) return n; if (r != E_TIMEOUT) return r; msleep(100); }
     return E_TIMEOUT;
 }
@@ -338,17 +348,24 @@ int net_dns(const char *h, u32 *ip) {
     if (!dhcp_ok) return E_CONN; int dots = 0, num = 1; u32 v = 0, cur_o = 0; for (const char *p = h; *p; p++) { if (*p == '.') { v |= cur_o << (dots * 8); cur_o = 0; dots++; } else if (*p >= '0' && *p <= '9') cur_o = cur_o * 10 + *p - '0'; else num = 0; }
     if (num && dots == 3) { *ip = v | cur_o << 24; return 0; }
     { int g = guard_check(0, 53, 'D', h, 0); if (g) return g; }   /* el nombre que se busca ya dice adonde quiere ir el programa */
+    u32 serv = my_dns;
+#ifdef __x86_64__
+    int nin = sess_ninos(); if (nin) { u32 v = ninos_nombre(h); if (!v) return E_ACCES; if (v != 1) { *ip = v; return 0; } serv = net_lx_dns(); }
+#endif
     file_t *f = sock_file(2); if (!f) return E_NOMEM; ((sock_t *)f->priv)->trusted = 1; u8 q[300], r[600]; u16 id = rdtsc(); memset(q, 0, 12); *(u16 *)q = id; q[2] = 1; q[5] = 1; int n = 12;
     for (const char *p = h; *p;) { const char *e = strchr(p, '.'); int l = e ? e - p : (int)strlen(p); if (l > 63 || n + l + 6 > 290) { sock_close(f); return E_INVAL; } q[n++] = l; memcpy(q + n, p, l); n += l; p += l; if (*p) p++; }
     q[n++] = 0; q[n++] = 0; q[n++] = 1; q[n++] = 0; q[n++] = 1; int res = E_TIMEOUT;
     int env = 0;
     for (int t = 0; t < 5 && res == E_TIMEOUT; t++) {
-        if (sock_sendto(f, my_dns, 53, q, n) < 0) { msleep(400); continue; } env++; i64 g = sock_recv(f, r, sizeof r, 1500); if (g < 12 || *(u16 *)r != id) continue;
+        if (sock_sendto(f, serv, 53, q, n) < 0) { msleep(400); continue; } env++; i64 g = sock_recv(f, r, sizeof r, 1500); if (g < 12 || *(u16 *)r != id) continue;
         int an = r[6] << 8 | r[7], qd = r[4] << 8 | r[5], o = 12; res = E_NOENT;
         for (int i = 0; i < qd; i++) { while (o < g && r[o]) { if (r[o] >= 192) { o++; break; } o += r[o] + 1; } o += 5; }
         for (int i = 0; i < an && o + 12 <= g; i++) { while (o < g && r[o]) { if (r[o] >= 192) { o++; break; } o += r[o] + 1; } o++; int ty = r[o] << 8 | r[o + 1], rl = r[o + 8] << 8 | r[o + 9]; o += 10; if (ty == 1 && rl == 4) { memcpy(ip, r + o, 4); res = 0; break; } o += rl; }
     }
-    sock_close(f);
+    sock_close(f); if (!res && !*ip) res = sess_ninos() ? E_ACCES : E_NOENT;   /* 0.0.0.0: asi contestan los DNS que filtran */
+#ifdef __x86_64__
+    if (nin && !res) ninos_ve(*ip);
+#endif
     if (res == E_TIMEOUT && dns_dichos < 6) { dns_dichos++; kprintf("red: DNS sin respuesta (%d consultas enviadas, puerta %s)\n", env, gw_dicho ? "contesta" : "sin ARP"); }
     return res;
 }
@@ -364,11 +381,11 @@ int net_lx_err(file_t *f) { sock_t *s = f->priv; int e = s->err; s->err = 0; ret
 void net_lx_local(file_t *f, u32 *ip, u16 *port) { sock_t *s = f->priv; *ip = s->rip || s->type == 1 ? my_ip : 0; *port = s->lport; }
 u32 net_lx_avail(file_t *f) { sock_t *s = f->priv; return s->type == 2 ? s->q ? s->q->len : 0 : s->rl; }
 void net_lx_shut(file_t *f) { sock_t *s = f->priv; mutex_lock(&nl); if (s->st == EST || s->st == CLOSE_W) { s->want_fin = 1; tcp_out(s); } mutex_unlock(&nl); }
-u32 net_lx_dns(void) { return my_dns; }
+u32 net_lx_dns(void) { u32 d = sess_modo() == 3 ? ninos_dns() : 0; return d ? d : my_dns; }
 u32 net_lx_ip(void) { return my_ip; }
 void net_lx_bind(file_t *f, int port) { sock_t *s = f->priv; s->lport = port ? port : alloc_port(); }
 int net_lx_connect(file_t *f, u32 ip, int port) {
-    sock_t *s = f->priv; u32 gs; int g = guard_check(ip, port, 'T', dns_name(ip), &gs); if (g) return g; s->gseq = gs; if (!my_ip) return E_CONN; if (s->st != C) return E_INVAL;
+    sock_t *s = f->priv; u32 gs; if (!ip) return E_CONN; int g = guard_check(ip, port, 'T', dns_name(ip), &gs); if (g) return g; s->gseq = gs; if (!my_ip) return E_CONN; if (s->st != C) return E_INVAL;
     mutex_lock(&nl); s->rip = ip; s->rport = port; if (!s->lport) s->lport = alloc_port(); s->una = s->nxt = (u32)rdtsc(); s->st = SYN_S; s->rto = 300; s->err = 0; s->wnd = 1460; s->mss = MSS; s->nov = s->dup = s->atasco = 0; s->lrx = ticks; s->rto_at = ticks + 200; seg_tx(s, s->nxt, F_SYN, 0, 0); s->nxt++; mutex_unlock(&nl); return 0;
 }
 i64 net_lx_send(file_t *f, const void *b, u64 n) {   /* lo que quepa, sin esperar */

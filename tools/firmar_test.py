@@ -41,11 +41,11 @@ img = os.path.join(out, 'stick.img'); shutil.copy('build/zunzun.img', img)
 imgfs.put(img, {'DOCS/cuestionario.pdf': orig})
 
 # el terminal, desde el menu (igual que tools/print_test.py)
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
 def fam_y(f): return MY + 42 + 28 * f + 14
 def app_y(f, i, n): y0 = max(42, min(42 + f * 28, MH - 6 - n * 28)); return MY + y0 + 28 * i + 14
 def menu(f, i, n): return ['click:50,782', 'sleep:0.6', f'move:100,{fam_y(f)}', 'sleep:0.5', f'move:350,{app_y(f, i, n)}', 'sleep:0.3', f'click:350,{app_y(f, i, n)}', 'sleep:2']
-s = ['wait:escritorio listo', 'wait:vfs: /sys', 'sleep:1'] + menu(5, 2, 8) + ['click:400,300', 'type:pdf /sys/DOCS/cuestionario.pdf\\n', 'wait:pdf editable', 'sleep:3', 'shot:abierto']
+s = ['wait:escritorio listo', 'wait:vfs: /sys', 'sleep:1'] + menu(6, 2, 9) + ['click:400,300', 'type:pdf /sys/DOCS/cuestionario.pdf\\n', 'wait:pdf editable', 'sleep:3', 'shot:abierto']
 
 # La ventana del lector: la pagina, ajustada al ancho, empieza en (PX, PY) y mide K pixeles por punto
 WX, WY = 116, 26          # esquina de la ventana (sin el marco), de la captura "abierto"

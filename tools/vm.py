@@ -82,7 +82,7 @@ def btn(b, down):
     qmp('input-send-event', events=[{'type': 'btn', 'data': {'button': b, 'down': down}}]); time.sleep(0.08)
 def click(b='left'):
     btn(b, True); btn(b, False); time.sleep(0.12)
-KEYMAP = {';': ('shift', 'comma'), 'ñ': 'semicolon', ' ': 'spc', '\n': 'ret', '.': 'dot', ',': 'comma', '-': 'slash', '/': ('shift', '7'), ':': ('shift', 'dot'), '_': ('shift', 'slash'), '=': ('shift', '0'), '?': ('shift', 'minus'), '"': ('shift', '2'), '*': ('shift', 'bracket_right'), '+': 'bracket_right', '(': ('shift', '8'), ')': ('shift', '9'), '<': 'less', '>': ('shift', 'less'), '@': ('alt_r', '2')}
+KEYMAP = {'|': ('alt_r', '1'), ';': ('shift', 'comma'), 'ñ': 'semicolon', ' ': 'spc', '\n': 'ret', '.': 'dot', ',': 'comma', '-': 'slash', '/': ('shift', '7'), ':': ('shift', 'dot'), '_': ('shift', 'slash'), '=': ('shift', '0'), '?': ('shift', 'minus'), '"': ('shift', '2'), '*': ('shift', 'bracket_right'), '+': 'bracket_right', '(': ('shift', '8'), ')': ('shift', '9'), '<': 'less', '>': ('shift', 'less'), '@': ('alt_r', '2')}
 def keys(names):
     qmp('send-key', keys=[{'type': 'qcode', 'data': n} for n in names]); time.sleep(0.09)
 def typ(t):
@@ -100,16 +100,21 @@ def ensure_login():
     s = serial(); n = s.count('sesion: pantalla de inicio')
     if a.no_login or n <= logins: return
     logins = n; base = s.count('sesion: escritorio'); crear = s.count('sesion: crear pin')
-    cx, cy = W // 2, H // 2; t0 = time.time()
+    cx, cy = W // 2, H // 2; t0 = time.time(); pulsado = 0; otra = t0
     if (W, H) == (1280, 800): goto(cx - 120, cy); click()
     else: keys(['ret'])   # otras pantallas (1024x600, 800x480): el administrador ya esta elegido, Intro entra
     while time.time() - t0 < 45:
         s = serial()
         if s.count('sesion: escritorio') > base: break
-        if s.count('sesion: crear pin') > crear:
-            crear += 1; time.sleep(0.4)
+        pide = s.count('sesion: crear pin') > crear
+        if pide and time.time() - pulsado > 6:   # con el equipo muy cargado se puede perder un clic: se insiste
+            pulsado = time.time(); time.sleep(0.4)
             if (W, H) == (1280, 800): goto(cx, cy + 203); click()
             else: keys(['tab']); keys(['ret'])   # 'Ahora no' con el teclado
+        elif not pide and time.time() - otra > 8:
+            otra = time.time()   # entre dos filas del teclado del PIN: si lo que hay en pantalla es el PIN, no mete ninguna cifra
+            if (W, H) == (1280, 800): goto(cx - 120, cy + 30); click()
+            else: keys(['ret'])
         time.sleep(0.2)
     else: print('FALLO: no se pudo entrar en la sesion')
     print(f'ok sesion iniciada ({time.time()-t0:.1f}s)'); time.sleep(0.8)
@@ -168,6 +173,12 @@ try:
             if not mo or not mp: print(f'FALLO: no hay posicion en el registro ({v})'); ok = False; break
             x = int(mo[-1][0]) + int(mp[-1][0]); y = int(mo[-1][1]) + int(mp[-1][1]); print(f'{k} {x},{y}'); goto(x, y)
             for _ in range(int(k[8:] or 1)): click()
+        elif k == 'piloto':   # piloto:ARCHIVO.py|FUNCION - la funcion mira el registro y decide que pulsar; devuelve False si algo falla
+            import importlib.util, types
+            fich, _, fun = v.partition('|'); esp = importlib.util.spec_from_file_location('piloto', fich); mod = importlib.util.module_from_spec(esp); esp.loader.exec_module(mod); ensure_login()
+            h = types.SimpleNamespace(serial=serial, goto=goto, click=click, btn=btn, typ=typ, keys=keys, vivo=lambda: p.poll() is None, shot=lambda n: qmp('screendump', filename=os.path.abspath(os.path.join(a.out, n + '.png')), format='png'))
+            r = getattr(mod, fun)(h); print(f'{"ok" if r else "FALLO:"} piloto {fun}')
+            if not r: ok = False; break
         elif k == 'exit':
             t0 = time.time()
             while p.poll() is None and time.time() - t0 < float(v or 15): time.sleep(0.1)

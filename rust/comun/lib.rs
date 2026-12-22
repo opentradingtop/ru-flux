@@ -1,6 +1,8 @@
 //! Piezas puras que usan el núcleo y los programas de Ru Flux. Sin `unsafe` y con pruebas en el Mac (`make rust-probar`).
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
+pub mod bus;
+
 use core::ffi::CStr;
 use core::fmt::{self, Write};
 

@@ -129,7 +129,7 @@ static void unmap(xs_t *x) {
 static void map(xs_t *x) {
     surf_t *s = x->s; char t[64]; utf8cut(t, x->title[0] ? x->title : "Linux", 64); if (x->top) { int X = -1, Y = -1; if (x->par && x->par->w) { zwininfo i; zw_info(x->par->w->id, &i); X = MAX(2, i.x + (i.w - x->gw) / 2); Y = MAX(28, i.y + (i.h - x->gh) / 2); } x->w = zw_new(t, X, Y, MIN(x->gw, scrw - 2), MIN(x->gh, scrh - 64), WF_DECOR | WF_RESIZE); }
     else { int bx, by; winpos(x->par, &bx, &by); x->w = zw_new("", bx + x->px, by + x->py, MIN(x->gw, scrw), MIN(x->gh, scrh), WF_POPUP | 64); }
-    if (!x->w) { WLOG("no se pudo abrir la ventana de %dx%d", x->gw, x->gh); return; } x->mapped = 1; nmapped++; zw_op(x->w->id, 8, 1, 0); if (x->top) { everm = 1; if (x->full) zw_op(x->w->id, 9, 1, 0); else if (x->wantmax || x->gw > scrw - 2 || x->gh > scrh - 64) zw_op(x->w->id, 4, 0, 0); }
+    if (!x->w) { WLOG("no se pudo abrir la ventana de %dx%d", x->gw, x->gh); return; } x->mapped = 1; nmapped++; zw_op(x->w->id, 8, 1, 0); zw_op(x->w->id, 13, 1, 0); if (x->top) { everm = 1; if (x->full) zw_op(x->w->id, 9, 1, 0); else if (x->wantmax || x->gw > scrw - 2 || x->gh > scrh - 64) zw_op(x->w->id, 4, 0, 0); }
     if (!s->out) { s->out = 1; for (int i = 0; i < s->c->noutp; i++) ev(s->c, s->id, 0, "u", s->c->outp[i]); } if (x->grab) kb_focus(kbtarget()); dall(x);
 }
 static void xs_commit(xs_t *x) {   /* tras aplicar el commit de su superficie */
@@ -302,6 +302,7 @@ static void cl_free(cl_t *c) {
 }
 
 /* ---------- sucesos de ZunzunOS ---------- */
+#define DESLIZA_K (4 * 256)   /* lo que cuenta un milimetro de dedo, en las unidades de Wayland (1/256) */
 static void win_event(zevent *e) {
     xs_t *x = xs_win(e->win); if (!x) return; surf_t *s; int sx, sy; mods_of(e->mods);
     switch (e->type) {
@@ -311,6 +312,12 @@ static void win_event(zevent *e) {
     case EV_CLOSE: if (x->top) ev(x->s->c, x->rid, 1, ""); break;
     case EV_KEY: key(e->key, 1); break; case EV_KEYUP: key(e->key, 0); break;
     case EV_LEAVE: if (!pbtn && !dnd.on) ptr_focus(0, 0, 0); break;
+    case EV_DESLIZA:   /* dos dedos en el panel tactil: la pagina los sigue, y al levantarlos (axis_stop) Firefox la deja ir frenando */
+        if (mvx || dnd.on || !(s = under(x, e->x, e->y))) break; if (s != pf) ptr_focus(s, e->x, e->y);
+        { cl_t *c = s->c; u32 t = wms(); int d[2] = {(int)e->key, (int)e->ch}; pframe(c);
+            for (int i = 0; i < c->nptr; i++) { int v5 = obj(c, c->ptr[i])->ver >= 5; if (v5) ev(c, c->ptr[i], 6, "u", 1);
+                for (int k = 0; k < 2; k++) if (e->btn & 1) { if (v5) ev(c, c->ptr[i], 7, "uu", t, k); } else if (d[k]) ev(c, c->ptr[i], 4, "uuf", t, k, d[k] * DESLIZA_K / 1000); }
+            pframe(c); } break;
     case EV_MOVE: case EV_DOWN: case EV_UP: case EV_WHEEL:
         if (mvx) { if (e->type == EV_UP) mvx = 0; else if (mvx->w && mvx == x) { int bx, by; winpos(x, &bx, &by); zw_op(x->w->id, 3, bx + e->x - mvox, MAX(0, by + e->y - mvoy)); return; } }
         if (dnd.on) { int bx, by; winpos(x, &bx, &by); dnd_move(bx + e->x, by + e->y); if (e->type == EV_UP) { pbtn &= ~e->btn; if (!pbtn) { dnd_end(); pwin = x->w->id; pmx = e->x; pmy = e->y; s = under(x, pmx, pmy); ptr_focus(s, pmx, pmy); } } return; }

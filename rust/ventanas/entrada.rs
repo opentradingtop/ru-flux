@@ -17,7 +17,7 @@ const AL_CAPTURA: u32 = 0x105;
 const AL_CAPTURA_VENTANA: u32 = 0x106;
 
 /// No se repiten los modificadores ni Esc, Bloq Mayús, Impr Pant, Bloq Despl, Pausa, Bloq Num y silencio.
-fn se_repite(u: u8) -> bool { (4..0xE0).contains(&u) && !matches!(u, 0x29 | 0x39 | 0x46 | 0x47 | 0x48 | 0x53 | 0x7F) }
+fn se_repite(u: u8) -> bool { (4..0xE0).contains(&u) && !matches!(u, 0x29 | 0x39 | 0x46 | 0x47 | 0x48 | 0x53 | 0x7F | 0xB0..=0xB3) }
 
 fn modificador(u: u8) -> u32 {
     match u {
@@ -115,6 +115,34 @@ impl<M: Medio> Gestor<M> {
             }
         }
         self.botones = b;
+    }
+    /// Dos dedos deslizan en el panel táctil: la página de la ventana que hay debajo del puntero baja `dy` micras y va `dx` a
+    /// la derecha. `fin`: se han levantado.
+    pub fn desliza(&mut self, dx: i32, dy: i32, fin: bool) {
+        let Some(i) = self.agarre.or_else(|| self.en(self.mx, self.my)) else { return };
+        let Some(v) = self.v[i].as_ref() else { return };
+        if v.fina {
+            let e = Evento { x: self.mx - v.x, y: self.my - v.y, tecla: dy as u32, letra: dx as u32, boton: fin as u32, ..Evento::de(E_DESLIZA) };
+            return self.envia(i, e);
+        }
+        if fin || (dy < 0) != (self.deslizado < 0) {
+            self.deslizado = 0; // al cambiar de sentido se empieza de nuevo
+        }
+        self.deslizado = self.deslizado.saturating_add(dy);
+        let pasos = self.deslizado / MUESCA;
+        if pasos != 0 {
+            self.deslizado %= MUESCA;
+            self.envia_raton(i, E_RUEDA, -pasos, self.botones);
+        }
+    }
+    /// Tres dedos se separan (`n` positivo) o se juntan: es Ctrl y la rueda, que en todas partes acerca y aleja la página.
+    pub fn zoom(&mut self, n: i32) {
+        let Some(i) = self.agarre.or_else(|| self.en(self.mx, self.my)) else { return };
+        let modos = self.modos;
+        self.modos |= M_CTRL;
+        self.envia_raton(i, E_RUEDA, n, self.botones);
+        self.modos = modos;
+        self.envia_raton(i, E_MUEVE, 0, self.botones); // y que nadie se quede creyendo que Ctrl sigue pulsada
     }
     fn mueve(&mut self, b: u32) {
         let (mx, my, th) = (self.mx, self.my, self.alto_titulo());
@@ -289,8 +317,8 @@ impl<M: Medio> Gestor<M> {
     fn atajo(&mut self, tecla: u32) { self.al_escritorio(Evento { tecla, ..Evento::de(E_TECLA) }) }
 
     fn reparte(&mut self, u: u8, baja: bool, repe: bool) {
-        // las de volumen son del equipo que se tiene delante, también con la pantalla bloqueada o en el escritorio remoto
-        if (0x7F..=0x81).contains(&u) {
+        // las de volumen y las de la música son del equipo que se tiene delante, también con la pantalla bloqueada o en el escritorio remoto
+        if matches!(u, 0x7F..=0x81 | 0xB0..=0xB3) {
             if baja {
                 self.atajo(u as u32);
             }

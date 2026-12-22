@@ -3,17 +3,18 @@
 typedef struct {
     blkdev_t *d; u32 ss, spc, rsvd, nfats, fatsz, rootent, rootclus, fat, rootlba, data, nclus, csize, type, hint; i64 freec; mount_t *m; u32 fsinfo; u8 *sec;
     u8 *fbuf; u32 fsec; int fvalid, fdirty; /* un sector de la FAT en memoria: los cambios se escriben al terminar cada operacion */
+    int malo;   /* el disco no ha podido leer: "no hay mas" no es verdad */
 } fs_t;
-typedef struct { u32 clus, size; u8 attr; u64 lba; u32 off; u32 first_idx, idx, dir; char name[256]; } ent_t;
+typedef struct { u32 clus, size, ts; u8 attr; u64 lba; u32 off; u32 first_idx, idx, dir; char name[256]; } ent_t;
 #define EOC 0x0FFFFFF8
 static u64 c2l(fs_t *f, u32 c) { return f->data + (u64)(c - 2) * f->spc; }
 static int ffl(fs_t *f) { if (!f->fdirty) return 0; f->fdirty = 0; for (u32 n = 0; n < f->nfats; n++) if (blk_write(f->d, f->fat + n * f->fatsz + f->fsec, 1, f->fbuf)) return E_IO; return 0; }
-static u8 *fsec_get(fs_t *f, u32 s) { if (f->fvalid && f->fsec == s) return f->fbuf; if (ffl(f)) return 0; if (!f->fbuf) f->fbuf = kmalloc(4096); if (!f->fbuf || blk_read(f->d, f->fat + s, 1, f->fbuf)) { f->fvalid = 0; return 0; } f->fsec = s; f->fvalid = 1; return f->fbuf; }
+static u8 *fsec_get(fs_t *f, u32 s) { if (f->fvalid && f->fsec == s) return f->fbuf; if (ffl(f)) { f->malo = 1; return 0; } if (!f->fbuf) f->fbuf = kmalloc(4096); if (!f->fbuf || blk_read(f->d, f->fat + s, 1, f->fbuf)) { f->fvalid = 0; f->malo = 1; return 0; } f->fsec = s; f->fvalid = 1; return f->fbuf; }
 static u32 fat_get(fs_t *f, u32 c) {
     u8 b[4096]; u32 o, v;
     if (f->type == 12) {
-        o = c + c / 2; u32 s = o / f->ss; if (blk_read(f->d, f->fat + s, 1, b)) return EOC; u32 i = o % f->ss; u8 l = b[i], h;
-        if (i + 1 == f->ss) { if (blk_read(f->d, f->fat + s + 1, 1, b)) return EOC; h = b[0]; } else h = b[i + 1];
+        o = c + c / 2; u32 s = o / f->ss; if (blk_read(f->d, f->fat + s, 1, b)) { f->malo = 1; return EOC; } u32 i = o % f->ss; u8 l = b[i], h;
+        if (i + 1 == f->ss) { if (blk_read(f->d, f->fat + s + 1, 1, b)) { f->malo = 1; return EOC; } h = b[0]; } else h = b[i + 1];
         v = l | h << 8; v = c & 1 ? v >> 4 : v & 0xFFF; return v >= 0xFF8 ? EOC : v;
     }
     o = c * (f->type == 16 ? 2 : 4); (void)b;
@@ -71,7 +72,7 @@ static int dloc(fs_t *f, u32 dir, u32 idx, u64 *lba, u32 *off, dpos_t *p, int ex
     u32 pc = f->csize / 32, cn = idx / pc;
     if (!p->valid || p->n > cn) { p->cl = dir; p->n = 0; p->valid = 1; }
     while (p->n < cn) {
-        u32 nx = fat_get(f, p->cl);
+        f->malo = 0; u32 nx = fat_get(f, p->cl); if (f->malo) return E_IO;
         if (nx < 2 || nx >= EOC) { if (!ext) return E_NOENT; nx = clus_alloc(f, p->cl); if (!nx || clus_zero(f, nx)) return E_NOSPC; }
         p->cl = nx; p->n++;
     }
@@ -90,7 +91,7 @@ static int dnext(fs_t *f, u32 dir, u32 *idx, dpos_t *p, ent_t *e) {
     for (;; (*idx)++) {
         u64 lba; u32 off;
         if (dloc(f, dir, *idx, &lba, &off, p, 0)) return 0;
-        if (lba != cached) { if (blk_read(f->d, lba, 1, s)) return 0; cached = lba; }
+        if (lba != cached) { if (blk_read(f->d, lba, 1, s)) { f->malo = 1; return 0; } cached = lba; }
         u8 *d = s + off;
         if (d[0] == 0) return 0;
         if (d[0] == 0xE5) { have = 0; continue; }
@@ -102,13 +103,13 @@ static int dnext(fs_t *f, u32 dir, u32 *idx, dpos_t *p, ent_t *e) {
             continue;
         }
         if (d[11] & 8) { have = 0; continue; }
-        e->attr = d[11]; e->size = *(u32 *)(d + 28); e->clus = *(u16 *)(d + 26) | (u32)*(u16 *)(d + 20) << 16; e->lba = lba; e->off = off; e->idx = *idx; e->first_idx = have ? start : *idx; e->dir = dir;
+        e->attr = d[11]; e->ts = *(u32 *)(d + 22); e->size = *(u32 *)(d + 28); e->clus = *(u16 *)(d + 26) | (u32)*(u16 *)(d + 20) << 16; e->lba = lba; e->off = off; e->idx = *idx; e->first_idx = have ? start : *idx; e->dir = dir;
         if (have) { int k = 0; for (int i = 0; i < maxl && lfn[i] && lfn[i] != 0xFFFF && k < 252; i++) k += utf8_encode(lfn[i], e->name + k); e->name[k] = 0; }
         else short_to(d, e->name);
         (*idx)++; return 1;
     }
 }
-static int lookup(fs_t *f, u32 dir, const char *n, ent_t *e) { u32 i = 0; dpos_t p = {0}; while (dnext(f, dir, &i, &p, e)) if (!strcasecmp(e->name, n)) return 0; return E_NOENT; }
+static int lookup(fs_t *f, u32 dir, const char *n, ent_t *e) { u32 i = 0; dpos_t p = {0}; f->malo = 0; while (dnext(f, dir, &i, &p, e)) if (!strcasecmp(e->name, n)) return 0; return f->malo ? E_IO : E_NOENT; }
 static u32 rootdir(fs_t *f) { return f->type == 32 ? f->rootclus : 0; }
 /* resuelve una ruta; si parent, se detiene en el padre y deja el ultimo componente en leaf */
 static int walk(fs_t *f, const char *path, ent_t *e, u32 *pdir, char *leaf) {
@@ -207,7 +208,7 @@ static u32 seek_cl(fs_t *f, file_t *o, u64 pos, int ext) {
     if (!o->a) { if (!ext) return 0; c = clus_alloc(f, 0); if (!c) return 0; if (pos) clus_zero(f, c); o->a = c; idx = 0; }
     else if (!c || idx > want) { c = o->a; idx = 0; }
     while (idx < want) {
-        u32 n = fat_get(f, c);
+        f->malo = 0; u32 n = fat_get(f, c); if (f->malo) return 0;
         if (n < 2 || n >= EOC) { if (!ext) return 0; n = clus_alloc(f, c); if (!n) return 0; u64 cst = (u64)(idx + 1) * f->csize; if (!(cst >= o->size && pos <= cst)) clus_zero(f, n); /* si se escribe desde el principio del cluster, no hace falta poner ceros */ }
         c = n; idx++;
     }
@@ -230,7 +231,7 @@ static i64 f_read(file_t *o, void *b, u64 n) {
         if (blk_read(f->d, lba, cnt, p + done)) break;
         done += (u64)cnt * f->ss; pos += (u64)cnt * f->ss;
     }
-    kfree(tmp); return done;
+    kfree(tmp); return done || !n ? (i64)done : E_IO;   /* 0 seria "fin del archivo": quien copia lo daria por bueno, mas corto */
 }
 static i64 f_write(file_t *o, const void *b, u64 n) {
     fs_t *f = o->priv; const u8 *p = b; u64 done = 0, pos = o->pos; if (!n) return 0; /* escribir 0 bytes no es "disco lleno" */ u8 *tmp = kmalloc(f->ss);
@@ -256,19 +257,20 @@ static i64 f_write(file_t *o, const void *b, u64 n) {
 }
 static int f_stat(mount_t *m, const char *p, zdirent_t *d) {
     fs_t *f = m->priv; ent_t *e = kmalloc(sizeof *e); int r = walk(f, p, e, 0, 0);
-    if (!r) { memset(d, 0, sizeof *d); strncpy0(d->name, e->name, 256); d->size = e->size; d->is_dir = !!(e->attr & 0x10); }
+    if (!r) { memset(d, 0, sizeof *d); strncpy0(d->name, e->name, 256); d->size = e->size; d->mtime = dos_seg(e->ts); d->is_dir = !!(e->attr & 0x10); }
     kfree(e); return r;
 }
 static int f_readdir(mount_t *m, const char *p, int idx, zdirent_t *d) {
     fs_t *f = m->priv; ent_t *e = kmalloc(sizeof *e); int r = walk(f, p, e, 0, 0);
     if (!r && !(e->attr & 0x10)) r = E_NOTDIR;
     if (!r) {
-        u32 dir = e->clus, i = 0; dpos_t q = {0}; int k = 0; r = E_NOENT;
+        u32 dir = e->clus, i = 0; dpos_t q = {0}; int k = 0; r = E_NOENT; f->malo = 0;
         while (dnext(f, dir, &i, &q, e)) {
             if (!strcmp(e->name, ".") || !strcmp(e->name, "..")) continue;
             if (e->attr & 2) continue;
-            if (k++ == idx) { memset(d, 0, sizeof *d); strncpy0(d->name, e->name, 256); d->size = e->size; d->is_dir = !!(e->attr & 0x10); r = 0; break; }
+            if (k++ == idx) { memset(d, 0, sizeof *d); strncpy0(d->name, e->name, 256); d->size = e->size; d->mtime = dos_seg(e->ts); d->is_dir = !!(e->attr & 0x10); r = 0; break; }
         }
+        if (r && f->malo) r = E_IO;
     }
     kfree(e); return r;
 }
@@ -288,7 +290,7 @@ static int f_mkdir(mount_t *m, const char *p) {
 }
 static int f_unlink(mount_t *m, const char *p) {
     fs_t *f = m->priv; ent_t *e = kmalloc(sizeof *e), *x = kmalloc(sizeof *x); u32 dir; char *leaf = kmalloc(256); int r = walk(f, p, e, &dir, leaf);
-    if (!r && (e->attr & 0x10)) { u32 i = 0; dpos_t q = {0}; while (dnext(f, e->clus, &i, &q, x)) if (strcmp(x->name, ".") && strcmp(x->name, "..")) { r = E_NOTEMPTY; break; } }
+    if (!r && (e->attr & 0x10)) { u32 i = 0; dpos_t q = {0}; f->malo = 0; while (dnext(f, e->clus, &i, &q, x)) if (strcmp(x->name, ".") && strcmp(x->name, "..")) { r = E_NOTEMPTY; break; } if (!r && f->malo) r = E_IO; }
     if (!r) { r = dir_del(f, e); if (!r && e->clus) chain_free(f, e->clus); }
     kfree(e); kfree(x); kfree(leaf); return r;
 }

@@ -11,11 +11,20 @@ for d, pre in zip(dirs, prefixes):
         p = os.path.join(d, n)
         if os.path.isfile(p) and not n.startswith('.'):
             files.append((f'{pre}/{n}', open(p, 'rb').read()))
+# la Escuela es un solo programa con seis nombres: cada uno, una materia por la que empezar
+ESCUELA = ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos']
+files = [f for f in files if f[0] != 'bin/escuela'] + [(f'bin/{n}', d) for p, d in files if p == 'bin/escuela' for n in ESCUELA]
 hdr_size = 16 + 64 * len(files)
 off = hdr_size
 body = bytearray()
 table = bytearray()
+sitio = {}
 for name, data in files:
+    # lo que ya esta no se repite: los dos nombres apuntan al mismo sitio
+    if id(data) in sitio:
+        table += struct.pack('<52sII I'.replace(' ', ''), name.encode(), sitio[id(data)], len(data), 0)
+        continue
+    sitio[id(data)] = off
     table += struct.pack('<52sII I'.replace(' ', ''), name.encode(), off, len(data), 0)
     body += data + bytes(-len(data) % 16)
     off = hdr_size + len(body)

@@ -16,9 +16,9 @@ def vm(nombre, img, pasos, mem='512', timeout='120'):
         if x in l: ok('sin errores del nucleo', 0, x)
     if r.returncode: ok('los pasos de ' + nombre, 0, (r.stdout + r.stderr)[-300:])
     return l
-NF = [8, 7, 9, 6, 4, 7]   # programas de cada familia del menu Inicio
+NF = [8, 8, 9, 8, 5, 6, 9]   # programas de cada familia del menu Inicio
 def M(f, i, n, boton='click'):
-    MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2; h = n * 28; y0 = max(2, MH - 6 - h) if MH - 6 - h < 42 else min(42 + f * 28, MH - 6 - h); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
+    MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; h = n * 28; y0 = max(2, MH - 6 - h) if MH - 6 - h < 42 else min(42 + f * 28, MH - 6 - h); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
     return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'{boton}:350,{ay}'], ay
 def menu(x, y, n, i, sc=800):   # punto de la fila i de un menu de n filas abierto en (x, y)
     return f'click:{x + 30},{min(y, sc - n * 26 - 6) + 2 + i * 26 + 13}'
@@ -62,7 +62,7 @@ if os.path.exists(F):   # Firefox abierto: otra ventana desde la barra y, en otr
     sys.path.insert(0, aqui); import imgfs
     f = os.path.join(out, 'f.img'); subprocess.run([sys.executable, '-I', 'tools/mkimage.py', 'build/boot.bin', 'build/BOOTX64.EFI', 'build/KERNEL.BIN', 'build/INITRD.BIN', 'docs/LEEME.TXT', f, '--disk-bytes', str(700 << 20)], check=True, stdout=subprocess.DEVNULL); os.truncate(f, 700 << 20)
     imgfs.put(f, {'PROGRAMAS/FIREFOX.ZPK': open(F, 'rb').read(), 'ZUNZUN/POLEN/.x': '', 'DOCS/Una.html': '<!doctype html><meta charset=utf-8><title>Una</title><body style="background:#fde68a"><h1>Una</h1>'})
-    m, y = M(2, 9, 10, 'rclick'); t, _ = M(5, 2, 8)
+    m, y = M(2, 9, 10, 'rclick'); t, _ = M(6, 2, 10)   # con Firefox instalado, Sistema tiene uno mas: Actualizar Firefox
     s = ['wait:escritorio listo', 'wait:vfs: /sys', 'sleep:1'] + t + ['sleep:1.5', 'type:polen /sys/DOCS/Una.html\\n', 'wait:guardia pregunta: zpk.firefox', 'wait:primera ventana', 'sleep:3', 'click:590,470', 'wait:js: abierta Una', 'sleep:4',
         'rclick:365,782', 'sleep:1', 'shot:f-menu', 'click:330,565', 'wait:js: ventana nueva', 'sleep:6', 'shot:f-dos', 'key:ctrl-alt-3', 'sleep:2'] + m + ['sleep:1', menu(350, y, 4, 1), 'waitcount:js: ventana nueva|2', 'sleep:6', 'shot:f-tres', 'key:ctrl-alt-1', 'sleep:3', 'shot:f-uno']
     l = vm('firefox', f, s, '3072', '240'); e = esc(l); ok('Firefox: ventana nueva desde la barra y, en otro escritorio, desde el menu Inicio', l.count('js: ventana nueva') == 2 and e[-3:] == [(3, 0), (3, 1), (1, 3)], e)

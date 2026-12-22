@@ -874,9 +874,10 @@ static void click(zevent *e) { for (int i = nhz - 1; i >= 0; i--) { hz_t *h = &H
         break; } }
 int main(const char *a) {
     if (!strcmp(a, "--servicio")) return service();
-    if ((z_sess(0, 0, 0) & 7) == 2) { ui_confirm("Red local", "La red local solo se puede usar en la sesión del administrador."); return 0; }
+    if (z_sess(0, 0, 0) & 2) { ui_confirm("Red local", "La red local solo se puede usar en la sesión del administrador."); return 0; }
     ident(); cfg_load(); ab_load(); if (!service_running()) z_spawn("/rd/bin/redlocal", "--servicio");
     zsys s; z_sysinfo(&s); W = zw_new("Red local", -1, 0, MIN(920, (int)s.scr_w - 40), MIN(640, (int)s.scr_h - 80), WF_DECOR | WF_RESIZE); if (!W) return 1;
+    if (!strncmp(a, "--chat ", 7) && member(a + 7) && strcmp(a + 7, myid)) { char ids[2][12]; strcpy(ids[0], myid); strncpy0(ids[1], a + 7, 12); chats_load(); conv_make(ids, 2, cur_conv, 700); tab = 2; cfoc = 1; char lg[80]; snprintf(lg, 80, "[prueba] red chat con %s", a + 7); z_log(lg); }   /* lo pide Contactos */
     busca(); draw(); z_log("[prueba] red local abierta"); zevent e;
     for (;;) { int g = z_event(&e, 500); poll_udp(); u64 now = z_ms(); if (now - last_busca > 5000) { busca(); cfg_load(); ab_load(); } if (!g) { draw(); continue; } if (e.type == EV_REDRAW) { draw(); continue; } if (e.win != (u32)W->id) continue;
         if (zs_event(W, &e)) { draw(); continue; }

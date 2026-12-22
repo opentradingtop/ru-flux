@@ -65,12 +65,14 @@ pub struct Red {
     /// El elemento RSN tal como lo anuncia: el saludo comprueba que el punto de acceso dice lo mismo.
     pub rsn: [u8; 48],
     pub rsn_n: u8,
+    /// Las dos letras del país en el que dice estar (802.11d), o ceros.
+    pub pais: [u8; 2],
 }
 impl Default for Red {
     fn default() -> Red {
         Red {
             nombre: [0; 32], largo: 0, bssid: [0; 6], canal: 0, senal: -127, seguridad: Seguridad::Abierta, sirve: false, pega: "",
-            intervalo: 100, marca: 0, capacidad: 0, visto: 0, rsn: [0; 48], rsn_n: 0,
+            intervalo: 100, marca: 0, capacidad: 0, visto: 0, rsn: [0; 48], rsn_n: 0, pais: [0; 2],
         }
     }
 }
@@ -151,6 +153,7 @@ pub fn faro(t: &[u8], canal: u8, senal: i8, ahora: u64) -> Option<Red> {
                 r.largo = n as u8;
             }
             3 if n == 1 => r.canal = e[0],
+            7 if n >= 3 && e[..2].iter().all(u8::is_ascii_uppercase) => r.pais = [e[0], e[1]],
             48 => {
                 seg = rsn(e);
                 if n + 2 <= r.rsn.len() {
@@ -202,7 +205,8 @@ impl Lista {
             let largo = if r.largo == 0 { v.largo } else { r.largo };
             let nombre = if r.largo == 0 { v.nombre } else { r.nombre };
             let senal = ((v.senal as i16 + r.senal as i16) / 2) as i8;
-            *v = Red { largo, nombre, senal, ..r };
+            let pais = if r.pais == [0; 2] { v.pais } else { r.pais };
+            *v = Red { largo, nombre, senal, pais, ..r };
         } else if self.n < self.redes.len() {
             self.redes[self.n] = r;
             self.n += 1;
@@ -223,6 +227,24 @@ impl Lista {
         self.n = j;
     }
     pub fn todas(&self) -> &[Red] { &self.redes[..self.n] }
+    /// El país que más equipos dicen, cuántos lo dicen y cuántos dicen alguno. Las redes de un mismo equipo (dos bandas, la de
+    /// invitados) cuentan una vez: sus direcciones solo cambian en el último byte o en el bit de "puesta a mano" del primero.
+    pub fn pais(&self) -> ([u8; 2], u8, u8) {
+        let equipo = |r: &Red| [r.bssid[0] & !2, r.bssid[1], r.bssid[2], r.bssid[3], r.bssid[4]];
+        let dicen = |k: usize| {
+            let r = &self.redes[k];
+            r.pais != [0; 2] && !self.redes[..k].iter().any(|o| o.pais == r.pais && equipo(o) == equipo(r))
+        };
+        let (mut mejor, mut total) = (([0; 2], 0), 0);
+        for i in (0..self.n).filter(|&i| dicen(i)) {
+            total += 1;
+            let votos = (0..self.n).filter(|&k| self.redes[k].pais == self.redes[i].pais && dicen(k)).count() as u8;
+            if votos > mejor.1 {
+                mejor = (self.redes[i].pais, votos);
+            }
+        }
+        (mejor.0, mejor.1, total)
+    }
     /// El mejor punto de acceso con ese nombre.
     pub fn busca(&self, nombre: &[u8]) -> Option<Red> { self.todas().iter().find(|r| r.nombre() == nombre).copied() }
 }
@@ -386,6 +408,31 @@ mod pruebas {
         l.limpia(1000, 500);
         assert_eq!(l.n, 1);
         assert!(l.busca(b"A").is_some() && l.busca(b"B").is_none());
+    }
+    #[test]
+    fn el_pais() {
+        let con = |mac: [u8; 6], pais: &[u8]| {
+            let mut t = faro_de_prueba(b"casa", &[], false);
+            t[16..22].copy_from_slice(&mac);
+            if !pais.is_empty() {
+                t.extend([7, 6, pais[0], pais[1], b' ', 1, 13, 20]);
+            }
+            faro(&t, 6, -50, 1).unwrap()
+        };
+        let mut l = Lista::default();
+        l.apunta(con([0, 1, 2, 3, 4, 5], b""));
+        assert_eq!(l.pais(), ([0; 2], 0, 0));
+        l.apunta(con([0, 1, 2, 3, 4, 5], b"ES"));
+        // las otras redes del mismo equipo no votan otra vez
+        l.apunta(con([0, 1, 2, 3, 4, 6], b"ES"));
+        l.apunta(con([2, 1, 2, 3, 4, 7], b"ES"));
+        assert_eq!(l.pais(), (*b"ES", 1, 1));
+        l.apunta(con([9, 1, 2, 3, 4, 5], b"US"));
+        l.apunta(con([8, 1, 2, 3, 4, 5], b"ES"));
+        assert_eq!(l.pais(), (*b"ES", 2, 3));
+        // ni lo que no son dos letras, ni se olvida si un faro no lo trae
+        l.apunta(con([8, 1, 2, 3, 4, 5], b"\0\0"));
+        assert_eq!(l.pais(), (*b"ES", 2, 3));
     }
     #[test]
     fn datos() {

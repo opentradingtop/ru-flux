@@ -1,5 +1,5 @@
-//! El archivo de Intel que la tarjeta carga dentro de sí (`iwlwifi-6000g2a-6.ucode` para la 6205). Aquí solo se lee su índice:
-//! qué trozos trae y dónde empieza cada uno. El contenido no se mira ni se cambia: la licencia de Intel no lo permite.
+//! El archivo de Intel que la tarjeta carga dentro de sí (`iwlwifi-6000g2a-6.ucode` para la 6205; el de cada una, en
+//! `modelos.rs`). Aquí solo se lee su índice: qué trozos trae y dónde empieza cada uno. El contenido no se mira ni se cambia: la licencia de Intel no lo permite.
 
 /// Un programa de la tarjeta: sus instrucciones y sus datos.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
@@ -37,7 +37,7 @@ pub fn lee(b: &[u8]) -> Result<Firmware, Fallo> {
         return Err(Fallo::Corto);
     }
     if u32_de(b, 0) != Some(0) {
-        return Err(Fallo::Antiguo); // el formato de antes de los índices: la 6205 no lo usa
+        return antiguo(b);
     }
     if u32_de(b, 4) != Some(FIRMA) {
         return Err(Fallo::NoEsDeIntel);
@@ -80,10 +80,33 @@ pub fn lee(b: &[u8]) -> Result<Firmware, Fallo> {
         }
         p += n.div_ceil(4) * 4;
     }
-    if !f.inicio.vale() || !f.normal.vale() || f.normal.texto.1 > 256 * 1024 || f.normal.datos.1 > 80 * 1024 || f.inicio.texto.1 > 256 * 1024 || f.inicio.datos.1 > 80 * 1024 {
-        return Err(Fallo::Incompleto);
+    cabe(f)
+}
+/// Que estén las cuatro partes y que quepan en la tarjeta.
+fn cabe(f: Firmware) -> Result<Firmware, Fallo> {
+    if [f.normal, f.inicio].iter().all(|p| p.vale() && p.texto.1 <= 256 * 1024 && p.datos.1 <= 80 * 1024) { Ok(f) } else { Err(Fallo::Incompleto) }
+}
+/// El formato de antes de los índices (el de la 6200 y la 6300): versión, número de compilación, lo que mide cada parte y las
+/// partes seguidas.
+fn antiguo(b: &[u8]) -> Result<Firmware, Fallo> {
+    let n = |i: usize| u32_de(b, i).unwrap_or(0) as usize;
+    let version = n(0) as u32;
+    if !(3..=9).contains(&(version >> 8 & 0xff)) {
+        return Err(Fallo::Antiguo);
     }
-    Ok(f)
+    let mut p = 28usize;
+    let mut parte = |i: usize| {
+        let t = (p, n(i));
+        p = p.saturating_add(t.1);
+        t
+    };
+    let normal = Programa { texto: parte(8), datos: parte(12) };
+    let inicio = Programa { texto: parte(16), datos: parte(20) };
+    if p > b.len() {
+        return Err(Fallo::Corto);
+    }
+    // este formato no dice la calibración de ganancia: es la 18
+    cabe(Firmware { inicio, normal, version, ganancia: Some(18), ..Default::default() })
 }
 /// La versión como la escribe Intel (18.168.6.1).
 pub fn version(v: u32) -> [u8; 4] { v.to_be_bytes() }
@@ -129,6 +152,18 @@ mod pruebas {
         let mut x = b.clone();
         x[4] = 0;
         assert_eq!(lee(&x), Err(Fallo::NoEsDeIntel));
+    }
+    #[test]
+    fn sin_indice() {
+        let mut b: std::vec::Vec<u8> = [0x09dd_0401u32, 0x63bc, 8, 4, 12, 4, 0].iter().flat_map(|x| x.to_le_bytes()).collect();
+        b.extend_from_slice(&[7; 60]);
+        let f = lee(&b).unwrap();
+        assert_eq!((f.normal.texto, f.normal.datos, f.inicio.texto, f.inicio.datos), ((28, 8), (36, 4), (40, 12), (52, 4)));
+        assert_eq!((version(f.version), f.ganancia, f.sensibilidad, f.rasgos), ([9, 221, 4, 1], Some(18), false, 0));
+        b[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert_eq!(lee(&b), Err(Fallo::Corto));
+        b[1] = 1;
+        assert_eq!(lee(&b), Err(Fallo::Antiguo));
     }
     /// Con el archivo de verdad, si se dice dónde está (no va en el proyecto: es de Intel).
     #[test]

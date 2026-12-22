@@ -267,6 +267,7 @@ pub unsafe fn tic(r: *const Marco, usuario: bool) -> bool {
     // llaman sin el cerrojo solo leen datos de la propia tarea, y las muestras las apunta uno cada vez.
     unsafe {
         (&raw mut (*t).tics).write_volatile((*t).tics + 1);
+        crate::bus::cuenta(t, n);
         if (&raw const c::lx_sampling).read_volatile() != 0 && !MUESTRA.swap(true, Acquire) {
             c::lx_sample(r);
             MUESTRA.store(false, Release);

@@ -3,6 +3,141 @@
 Las cifras están en `user/lib/version.h` (`RU_VERSION` la de Ru Flux, `ZZ_VERSION` la de ZunzúnOS de la que parte) y suben con cada actualización que se graba en la memoria USB o se publica.
 Se ve en Acerca de y en la primera línea del registro de arranque (y por tanto en `DIAGNOST.TXT`).
 
+## Ru Flux 0.8.9 — 22/12/2026 (probada en el X220: Firefox se actualiza y se abre)
+
+**Firefox vuelve a abrirse, y si una versión no se abre, el sistema vuelve solo a la última que sí.** Son arreglos: no hay programas nuevos.
+
+- **Firefox no se abría después de actualizarlo** (X220 con la 0.8.8: `Couldn't find the application directory`). Eran dos fallos de la 0.8.7:
+  - El paquete que hacía *Actualizar Firefox* llevaba una carpeta `/proc` vacía, de Alpine, que tapaba la del sistema; sin ella, Firefox no
+    encuentra su propio programa. Ahora esas carpetas no se ponen, se quitan de los paquetes que ya las tengan y, por si acaso, el núcleo
+    pone siempre las suyas: **los paquetes ya estropeados también se abren.**
+  - El núcleo seguía usando el paquete de antes hasta reiniciar. Por eso el nuevo se dio por bueno sin haberse abierto, y volver al de antes
+    tampoco servía hasta apagar. Ahora se mira en cada arranque de Firefox si el paquete es otro.
+- **Vuelta automática**: si Firefox termina sin abrir su ventana, o el paquete está estropeado, se abre sin preguntar la última versión que
+  funcionaba, con lo que se le había pedido, y Firefox lo dice con una barra. No se borra una versión que funcionaba hasta haber visto abrirse la que
+  la sustituye. Si no se abre ninguna de las dos, se deja todo como estaba y se explica qué hacer.
+- **El paquete nuevo se comprueba más**: que estén el programa y todas las bibliotecas que pide, y que no traiga nada que tape lo del sistema.
+- Si Firefox falla antes de abrir su ventana, al cerrarse no se vuelven a escribir los datos del usuario.
+- **Las columnas del escritorio se salían por la derecha** en las pantallas de 1024 puntos, desde que Escuela es la octava. Ahora se estrechan lo
+  justo para que quepan todas; si con varias abiertas no hay sitio, se cierra otra.
+
+**Lo que dicen los diagnósticos de la 0.8.8** (X220, 22/12/2026): el sistema, estable, sin errores ni paradas. Lo único que fallaba era Firefox.
+
+## Ru Flux 0.8.8 — 22/12/2026 (probada en el X220: el sistema bien, Firefox no se abría tras actualizarlo)
+
+**Hora sola, Terminal, ajedrez, música, llavero, contactos y modo niños con su Escuela.** Todo está probado en QEMU, con Firefox de verdad
+donde hace falta. El llavero, los contactos, ESCAQUE, el reproductor, el modo niños y la Escuela son solo de la versión de 64 bits.
+
+- **Fecha y hora** (Configuración → Fecha y hora): el horario de verano cambia solo, según las reglas de cada zona; si se pide, la hora se toma
+  de Internet dos veces al día (se pregunta a varios servidores hasta que dos coinciden); y la zona se cambia sola al ir a otro país, porque las redes WiFi dicen en cuál se está. Todo se
+  puede apagar. Hay 109 zonas para elegir. También la siguen Firefox y los programas de Linux.
+- **Terminal**: unas 75 órdenes, con las de Linux y su nombre en español; tuberías, redirecciones, comodines, alias, historial y guiones. El
+  tabulador completa los nombres. Al abrirse saluda con el logo de Ru Flux en letras y los datos del equipo (`sistema no` lo quita).
+- **ESCAQUE** (Juegos): el ajedrez de Tony, con su entrenador y sus lecciones, hecho programa del sistema. Juega igual que el original: se
+  comparan miles de posiciones con el de JavaScript. Sin Internet y en español, inglés o alemán.
+- **Música**: un reproductor inspirado en los de los años 90, con espectro, ecualizador de diez bandas, listas, azar y repetición; y una
+  biblioteca con las grabaciones propias y la música de la memoria y de los discos, por artista, álbum y más oídas. Toca MP3 y WAV.
+- **Llavero** (Sistema): contraseñas cifradas (scrypt, ChaCha20 y HMAC) que se abren con el PIN del administrador. Las genera, avisa de las repetidas,
+  flojas o viejas, las trae de un navegador (CSV) y hace copias cifradas. Ningún otro programa puede leer su archivo, y los invitados y los
+  niños no lo ven. Límite: quien se lleve la memoria puede probar los 10.000 PIN; para eso está el Cifrado de datos.
+- **Contactos** (Oficina): con foto, teléfonos, correo y cumpleaños. Un botón abre la conversación en WhatsApp Web (siempre en la misma pestaña
+  de Firefox) y otro, el chat de la Red local. Se traen del móvil en vCard o CSV, sin repetirlos.
+- **Modo niños** (Configuración → Modo niños; necesita un PIN): una sesión aparte, sin PIN, en la que se abren solo los programas elegidos y se
+  sale solo a las webs elegidas, o a todas menos las que cierra el filtro familiar de Cloudflare. Lo hace cumplir el núcleo, también con Firefox.
+  Los niños tienen su carpeta y su perfil, y no ven los documentos de los mayores. **Ningún filtro es infalible**: con el familiar se escapan cosas.
+- **Escuela**: Matemáticas, Inglés, Lengua, Geografía, Informática y Juegos didácticos, de 8 a 14 años. La edad se pone en Configuración y las
+  preguntas van con ella; cada actividad explica los fallos y guarda las estrellas. Entre los juegos hay un robot que se programa.
+- **Los puntos de restauración no se podían crear completos si había un PIN**, y al volver a uno antiguo se habrían borrado los ajustes de lo
+  que entonces no existía. Arregladas las dos cosas. No llevan dentro el PIN, la cara, las claves WiFi ni el llavero, ni los tocan.
+- **Potencias con decimales mal calculadas desde el principio** (`z_exp`, `user/lib/libz.c`): 2^0,5 daba 0,707 en lugar de 1,414 en la
+  Calculadora y en la Hoja, y ensuciaba algo el sonido al grabar en MP3. **Conviene repasar las hojas que las usen.**
+- **Actualizar Firefox** avisaba de un arreglo del micrófono que no reconocía cuando en realidad Firefox no había cambiado (visto en el Edge).
+- El registro (`DIAGNOST.TXT`) ya no apunta direcciones completas de webs ni títulos de páginas: solo el sitio.
+
+**Lo que dicen los diagnósticos de la 0.8.7** (X220 y Edge, 22/12/2026): ni errores ni paradas. En los dos funcionan los gestos de dos y tres
+dedos, también en el Edge. Peor espera del sistema: 2 ms en el X220 y 8 ms en el Edge. El bus del X220 iba al 1 % de lo que puede.
+
+Sin hacer: en el Edge la pantalla es de 1366 × 768 y arranca a 1024 × 768, que es lo que ofrece su BIOS.
+
+## Ru Flux 0.8.7 — 22/12/2026 (probada en el X220 y en el ThinkPad Edge)
+
+**Gestos en el panel táctil, el bus de memoria en el Monitor, un modelo local en LUMEN y Firefox que se actualiza.** Todo está
+probado en QEMU con aparatos y servidores simulados. En los portátiles, según Tony, parece funcionar todo.
+
+- **Gestos en el panel táctil** (`rust/entrada/panel.rs`): dos dedos que se deslizan desplazan la página, tres que se separan la
+  acercan y tres que se juntan la alejan. También: un toque pulsa, un toque con dos dedos es el botón derecho, y dos dedos con Ctrl
+  acercan y alejan. Funciona en Firefox, el Lector PDF, el navegador y los programas del sistema. En **Configuración → Panel
+  táctil** se apagan o se cambia el sentido. Si el panel no sabe contar dedos, se desplaza con un dedo por el borde
+  derecho, y para el zoom queda Ctrl. (El del Edge sí sabe.)
+- **El Monitor dice qué frena al equipo**: cuánto se mueve por el bus de memoria, qué parte del tiempo pasa el procesador esperando
+  a la memoria (en total y por programa) y cuánto trabaja el disco; y lo resume en una frase. Un medidor del *bus de direcciones*
+  no existe como tal: los procesadores no lo cuentan. El tráfico del bus solo lo dan los Intel de 2.ª a 4.ª generación (el X220);
+  el Edge da la espera y el disco. Donde no se puede medir, lo dice.
+- **LUMEN habla con un modelo que se ejecuta en el propio equipo**, sin red ni clave, con un motor propio (`rust/modelo`). Se buscan
+  y se descargan desde LUMEN en **Hugging Face**, y cada archivo dice antes si cabe en la memoria y en el disco y a qué velocidad
+  irá aproximadamente. Usa solo el procesador: Ru Flux no sabe calcular con la tarjeta gráfica. Ver `docs/LUMEN.md`.
+- **Actualizar Firefox** (Inicio → Sistema, o el botón de *Acerca de Firefox*): busca la versión nueva en Alpine Linux, comprueba la
+  firma, descarga solo lo que cambia, hace el paquete y lo estrena la próxima vez que se abre. Guarda la versión anterior y ofrece
+  volver a ella si la nueva no arranca. En la página de descargas de Mozilla, un aviso dice que lo de allí no funciona aquí.
+  Ver `docs/POLEN.md`.
+- **Cámara:** cerrada como buena en el ThinkPad Edge. Los X220 de Tony no la llevan, y el programa ya no da a entender que falle.
+- Arreglado de paso: las descargas largas podían pararse a la espera de que el otro lado supiera que volvía a haber sitio (`kernel/net.c`).
+- **Arranque por BIOS más resistente** (`boot/bios.S`): un solo error al leer la memoria USB paraba el arranque con «error leyendo el
+  sistema». Ahora reinicia el disco y lo intenta hasta ocho veces antes de rendirse.
+
+Sin hacer: modelos Qwen 3.5, Gemma 4, LFM y los de mezcla de expertos (LUMEN los reconoce y avisa de que no sabe ejecutarlos).
+
+## Ru Flux 0.8.6 — 22/12/2026 (WiFi y cámara probadas en el ThinkPad Edge)
+
+**WiFi para el ThinkPad Edge y para otros X220, y la cámara del X220 que no aparece.** En el Edge funcionan las dos, según Tony. En los
+X220 la cámara no aparecía porque no la llevan: solo la tenía uno antiguo, averiado.
+
+- **WiFi con la Intel Centrino Wireless-N 1000** (la del Edge, `8086:0084`), **la 6200 y la 6300**, además de la 6205
+  (`rust/wifi/modelos.rs`). Cada una carga su propio programa de Intel desde `ZUNZUN/FIRMWARE/`, comprobado por su huella:
+  `iwlwifi-1000-5.ucode` la 1000, `iwlwifi-6000-4.ucode` la 6200 y la 6300. Los archivos no van en el sistema.
+- **El registro dice qué tarjeta WiFi hay** aunque no se sepa llevar, con su identificación completa.
+- **Buscar redes estando conectado ya no debería quedarse a medias:** en cada canal se escuchaba 120 ms, más de lo que la tarjeta
+  admite cuando atiende a un router que avisa cada 100.
+- **Cámara del X220:** si no aparece, el programa Cámara dice si está desactivada en la BIOS (y dónde se activa) o deja pulsar
+  **Buscar la cámara**, que prueba en unos 15-20 segundos lo que Linux hace y Ru Flux no. A la BIOS solo se le pregunta: no se
+  le cambia nada. Los pasos y sus resultados quedan en `DIAGNOST.TXT` (`camara:` y `bios:`).
+- **La ventana de la red ya no apunta en el registro los nombres de las redes de alrededor.** Era una ayuda para las pruebas que
+  se había quedado puesta; además lo llenaba. Ahora solo lo hace con el WiFi simulado.
+- Las pruebas de batería y de búsqueda de la cámara (`tools/pruebas/bateria`) llevaban versiones sin compilar y la regresión no lo decía:
+  arregladas, y ahora avisa.
+
+Sin hacer: la tarjeta Realtek RTL8188CE, que Lenovo también montó en estos modelos.
+
+## Ru Flux 0.8.5 — 20/12/2026 (probada en el X220, sin bloqueos)
+
+**Para que el sistema no vaya a peor cuanto más se usa Firefox.** Confirmado por Tony en el X220. Sale de los diagnósticos del X220 con el sistema en el SSD: al cerrar
+Firefox se reescribían 134 MB en 52 s y otros 34 MB en 13 s, y al abrirlo se tardaba unos 40 s en leerlos.
+
+- **Los datos de Firefox se guardan por cambios** (`user/apps/polen/perfil.c`). Antes se reescribía el perfil entero, y crecía
+  con el uso. Ahora hay una copia base y un diario con lo que cambia; se escribe en un hilo aparte, sin parar las ventanas, cada
+  3 minutos (antes 10). En QEMU, con un perfil de 128 MB y un disco a la velocidad del X220: al cerrar, de 38,5 s a 11 ms.
+- **Los datos están mejor protegidos.** Cada apunte lleva su suma; un corte de luz deja el estado anterior entero. Si el disco da
+  errores al leer, se pregunta y no se toca nada; si algo está dañado se usa la copia anterior y lo dañado se aparta, no se
+  borra. Si falta sitio al cerrar, se avisa (antes solo quedaba en el registro). Al apagar se espera a Firefox un minuto; eran 25 s,
+  menos de lo que tardaba en guardar. Los perfiles anteriores se pasan solos al formato nuevo.
+- **Los discos IDE, y los SATA en modo compatible (el SSD del X220), copian por DMA**: el procesador ya no mueve los datos
+  palabra a palabra. En QEMU, 46 MB pasan de 4,3 s a 0,25 s. Si el disco no sabe o falla, se sigue como antes.
+- **Reparto de memoria nuevo** (`rust/memoria`): por bloques que se parten y se juntan. Con el anterior, cuando ya se había dado la
+  vuelta a toda la memoria, pedir varias páginas seguidas costaba hasta 200 veces más; ahora siempre lo mismo.
+- **Miles de zonas de memoria por programa** sin coste: crear y soltar una con 20 000 pasa de 787 µs a 3 µs. Borrar un archivo
+  ya no recorre su carpeta entera.
+- La caché de páginas de Firefox, que está en memoria, se limita a 1/32 de la del equipo (hasta 512 MB), y si falta memoria Firefox
+  suelta las pestañas que no se miran.
+- El registro anota cada 10 minutos cuánta memoria usa Firefox y la peor espera del equipo, para ver si algo se degrada.
+- **Un error del disco ya no pasa por «fin del archivo»** (`kernel/fat.c`). Con un sector ilegible, el archivo parecía más corto:
+  copiarlo lo dejaba cortado sin avisar, y moverlo a otra unidad borraba además el original. Ahora da error y el original se queda.
+- Los avisos largos se parten en varias líneas; en pantallas pequeñas no cabían.
+- El registro anota bien cómo termina un programa con varios hilos: salía «-9» aunque hubiera cerrado con normalidad.
+- Pruebas nuevas: `tools/acumula_test.py` (está en `tools/regresion.sh`) y `tools/pruebas/polen/perfil.c`.
+
+Lo que no se ha reproducido en QEMU: la lentitud con Firefox de verdad tras horas de uso. Con él, en sesiones de 4 minutos, la
+0.8.4 no se degrada; el efecto del reparto de memoria y de las zonas está medido con programas de prueba.
+
 ## Ru Flux 0.8.4 — en la memoria USB desde el 16/12/2026 (privada, en desarrollo)
 
 **El WiFi funciona en el X220.** Probada por Tony el 16/12/2026: la tarjeta arranca, se asocia (canal 7, -54 dBm) y

@@ -50,51 +50,67 @@ static void drop(lxmm_t *mm, u64 lo, u64 hi) {
     if (n > 32) tlb_all(mm);
 }
 
-/* --- zonas --- */
+/* --- zonas: una lista ordenada con el sitio libre en medio (en g), donde se hizo el ultimo cambio. Poner o quitar una solo mueve las
+   que hay entre un cambio y el siguiente, que suelen ser vecinos, y no todas las que van detras --- */
 static int vidx(lxmm_t *mm, u64 a) {   /* primera zona con hi > a */
-    if (mm->last < mm->n && mm->v[mm->last]->hi > a && (!mm->last || mm->v[mm->last - 1]->hi <= a)) return mm->last;
+    if (mm->last < mm->n && ZN(mm, mm->last)->hi > a && (!mm->last || ZN(mm, mm->last - 1)->hi <= a)) return mm->last;
     int lo = 0, hi = mm->n;
-    while (lo < hi) { int m = (lo + hi) / 2; if (mm->v[m]->hi > a) hi = m; else lo = m + 1; }
+    while (lo < hi) { int m = (lo + hi) / 2; if (ZN(mm, m)->hi > a) hi = m; else lo = m + 1; }
     mm->last = lo; return lo;
 }
-static vma_t *vfind(lxmm_t *mm, u64 a) { int i = vidx(mm, a); return i < mm->n && mm->v[i]->lo <= a ? mm->v[i] : 0; }
+static vma_t *vfind(lxmm_t *mm, u64 a) { int i = vidx(mm, a); return i < mm->n && ZN(mm, i)->lo <= a ? ZN(mm, i) : 0; }
+static void vgap(lxmm_t *mm, int i) {   /* lleva el sitio libre de la lista a la posicion i */
+    int h = mm->cap - mm->n, g = mm->g; if (i < g) memmove(&mm->v[i + h], &mm->v[i], (g - i) * sizeof *mm->v); else if (i > g) memmove(&mm->v[g], &mm->v[g + h], (i - g) * sizeof *mm->v); mm->g = i;
+}
 static int vins(lxmm_t *mm, int i, vma_t *v) {
     if (mm->n >= 65530) return LE_NOMEM;
-    if (mm->n == mm->cap) { int c = mm->cap ? mm->cap * 2 : 64; vma_t **p = kmalloc(c * sizeof *p); if (!p) return LE_NOMEM; if (mm->v) { memcpy(p, mm->v, mm->n * sizeof *p); kfree(mm->v); } mm->v = p; mm->cap = c; }
-    memmove(&mm->v[i + 1], &mm->v[i], (mm->n - i) * sizeof *mm->v); mm->v[i] = v; mm->n++; return 0;
+    if (mm->n == mm->cap) { int c = mm->cap ? mm->cap * 2 : 64; vma_t **p = kmalloc(c * sizeof *p); if (!p) return LE_NOMEM; if (mm->v) { memcpy(p, mm->v, mm->n * sizeof *p); kfree(mm->v); } mm->v = p; mm->cap = c; mm->g = mm->n; }
+    vgap(mm, i); mm->v[mm->g++] = v; mm->n++; return 0;
 }
-static void vdel(lxmm_t *mm, int i) { vma_t *v = mm->v[i]; if (v->n) { if (v->fl & VM_SHARED && v->prot & PR_W) v->n->wshare--; node_put(v->n); } kfree(v); memmove(&mm->v[i], &mm->v[i + 1], (mm->n - i - 1) * sizeof *mm->v); mm->n--; }
+static void vdel(lxmm_t *mm, int i) { vma_t *v = ZN(mm, i); if (v->n) { if (v->fl & VM_SHARED && v->prot & PR_W) { v->n->wshare--; node_tocado(v->n); } node_put(v->n); } kfree(v); vgap(mm, i); mm->n--; }
 static int vsplit(lxmm_t *mm, u64 a) {   /* deja un limite de zona justo en a */
-    int i = vidx(mm, a); if (i >= mm->n || mm->v[i]->lo >= a) return 0;
-    vma_t *v = mm->v[i], *w = kmalloc(sizeof *w); if (!w) return LE_NOMEM;
+    int i = vidx(mm, a); if (i >= mm->n || ZN(mm, i)->lo >= a) return 0;
+    vma_t *v = ZN(mm, i), *w = kmalloc(sizeof *w); if (!w) return LE_NOMEM;
     *w = *v; w->lo = a; if (w->n) { w->off += a - v->lo; node_ref(w->n); if (w->fl & VM_SHARED && w->prot & PR_W) w->n->wshare++; } v->hi = a;
     if (vins(mm, i + 1, w)) { kfree(w); return LE_NOMEM; }
     return 0;
 }
 static int same(vma_t *a, vma_t *b) { return a->hi == b->lo && a->prot == b->prot && a->fl == b->fl && a->n == b->n && (!a->n || a->off + (a->hi - a->lo) == b->off); }
 static void vmerge(lxmm_t *mm, int i) {   /* une la zona i con sus vecinas iguales */
-    if (i + 1 < mm->n && i >= 0 && same(mm->v[i], mm->v[i + 1])) { mm->v[i]->hi = mm->v[i + 1]->hi; vdel(mm, i + 1); }
-    if (i > 0 && i < mm->n && same(mm->v[i - 1], mm->v[i])) { mm->v[i - 1]->hi = mm->v[i]->hi; vdel(mm, i); }
+    if (i + 1 < mm->n && i >= 0 && same(ZN(mm, i), ZN(mm, i + 1))) { ZN(mm, i)->hi = ZN(mm, i + 1)->hi; vdel(mm, i + 1); }
+    if (i > 0 && i < mm->n && same(ZN(mm, i - 1), ZN(mm, i))) { ZN(mm, i - 1)->hi = ZN(mm, i)->hi; vdel(mm, i); }
 }
+/* Donde poner una zona nueva: el hueco mas alto en el que quepa. Un navegador llega a tener miles de zonas con huecos pequenos entre
+   ellas, y recorrerlas todas en cada mmap lo hacia mas lento cuanto mas se usaba. Por eso, para cada tamano (1, 2, 4... paginas) se
+   apunta en hueco[] hasta donde se sabe ya que no hay ninguno de ese tamano o mayor: la busqueda empieza ahi. Al soltar zonas se
+   vuelve a subir */
+static int hclase(u64 len) { return MIN(63 - __builtin_clzl(len >> 12), NHUECO - 1); }
 long mm_unmap(lxmm_t *mm, u64 a, u64 len) {
     u64 hi = a + len; if (vsplit(mm, a) || vsplit(mm, hi)) return LE_NOMEM;
     int i = vidx(mm, a), any = 0;
-    while (i < mm->n && mm->v[i]->lo < hi) { vdel(mm, i); any = 1; }
-    if (any) drop(mm, a, hi);
+    while (i < mm->n && ZN(mm, i)->lo < hi) { vdel(mm, i); any = 1; }
+    if (any) {
+        drop(mm, a, hi); u64 z = MIN(i < mm->n ? ZN(mm, i)->lo : mm->top, mm->top), b = i ? ZN(mm, i - 1)->hi : 0;
+        if (z >= b + PAGE) for (int k = hclase(z - b); k >= 0; k--) if (mm->hueco[k] < z) mm->hueco[k] = z;
+    }
     return 0;
 }
 static u64 find_free(lxmm_t *mm, u64 len, u64 hint) {
-    if (hint && !(hint & (PAGE - 1)) && hint >= 0x10000 && hint + len > hint && hint + len <= mm->top) { int i = vidx(mm, hint); if (i >= mm->n || mm->v[i]->lo >= hint + len) return hint; }
-    u64 top = mm->top;
+    if (hint && !(hint & (PAGE - 1)) && hint >= 0x10000 && hint + len > hint && hint + len <= mm->top) { int i = vidx(mm, hint); if (i >= mm->n || ZN(mm, i)->lo >= hint + len) return hint; }
+    int k = hclase(len); u64 top = mm->hueco[k], desde = 0;
     for (int i = vidx(mm, top - 1); ; i--) {   /* de arriba abajo, el primer hueco que valga */
-        if (i < mm->n && mm->v[i]->lo < top) { if (mm->v[i]->hi <= top && top - mm->v[i]->hi >= len) return top - len; top = mm->v[i]->lo; }
+        if (i < mm->n && ZN(mm, i)->lo < top) {
+            u64 h = ZN(mm, i)->hi <= top ? top - ZN(mm, i)->hi : 0; if (!desde && h >> 12 >> k) desde = top;
+            if (h >= len) { mm->hueco[k] = desde; return top - len; } top = ZN(mm, i)->lo;
+        }
         if (i <= 0) break;
     }
-    return top > len + 0x10000 && (!mm->n || mm->v[0]->lo >= top) ? top - len : 0;
+    mm->hueco[k] = desde ? desde : top;
+    return top > len + 0x10000 && (!mm->n || ZN(mm, 0)->lo >= top) ? top - len : 0;
 }
 long mm_map(lxmm_t *mm, u64 a, u64 len, u32 prot, u32 fl, node_t *n, u64 off, int fixed) {
     len = ALIGN(len, PAGE); if (!len) return LE_INVAL;
-    if (fixed) { if (a & (PAGE - 1) || a + len < a || a + len > LX_USER_TOP || a < 0x1000) return LE_INVAL; if (fixed == 2) { int i = vidx(mm, a); if (i < mm->n && mm->v[i]->lo < a + len) return LE_EXIST; } else { long r = mm_unmap(mm, a, len); if (r) return r; } }
+    if (fixed) { if (a & (PAGE - 1) || a + len < a || a + len > LX_USER_TOP || a < 0x1000) return LE_INVAL; if (fixed == 2) { int i = vidx(mm, a); if (i < mm->n && ZN(mm, i)->lo < a + len) return LE_EXIST; } else { long r = mm_unmap(mm, a, len); if (r) return r; } }
     else if (!(a = find_free(mm, len, a))) return LE_NOMEM;
     vma_t *v = umalloc(sizeof *v); if (!v) return LE_NOMEM; memset(v, 0, sizeof *v);
     v->lo = a; v->hi = a + len; v->prot = prot; v->fl = fl; v->n = n; v->off = off;
@@ -143,21 +159,21 @@ oom:
 int lx_vma_ok(u64 a) { lxmm_t *mm = cur->proc->lx ? cur->proc->lx->mm : 0; return mm && vfind(mm, a); }
 
 /* --- espacios --- */
-lxmm_t *mm_new(u64 cr3) { lxmm_t *m = kzalloc(sizeof *m); if (m) { m->refs = 1; m->cr3 = cr3; m->top = 0x7FFFF0000000UL; } return m; }
+lxmm_t *mm_new(u64 cr3) { lxmm_t *m = kzalloc(sizeof *m); if (m) { m->refs = 1; m->cr3 = cr3; m->top = 0x7FFFF0000000UL; for (int k = 0; k < NHUECO; k++) m->hueco[k] = m->top; } return m; }
 void mm_clear(lxmm_t *mm) { while (mm->n) vdel(mm, mm->n - 1); }
 void mm_put(lxmm_t *mm) {
     if (!mm || --mm->refs) return;
-    for (int i = 0; i < mm->n; i++) drop(mm, mm->v[i]->lo, mm->v[i]->hi);
+    for (int i = 0; i < mm->n; i++) drop(mm, ZN(mm, i)->lo, ZN(mm, i)->hi);
     mm_clear(mm); kfree(mm->v); vm_free_space(mm->cr3); kfree(mm);
 }
 lxmm_t *mm_fork(lxmm_t *o) {
     if (pmm_free_pages() < RESERVA + (o->rss >> 9) + 64) return 0;   /* las tablas de paginas del hijo */
     u64 cr3 = vm_new_space(); if (!cr3) return 0;
     lxmm_t *m = mm_new(cr3); if (!m) { vm_free_space(cr3); return 0; }
-    m->brk0 = o->brk0; m->brk = o->brk; m->top = o->top;
+    m->brk0 = o->brk0; m->brk = o->brk; m->top = o->top; memcpy(m->hueco, o->hueco, sizeof m->hueco);
     for (int i = 0; i < o->n; i++) {
         vma_t *v = kmalloc(sizeof *v); if (!v) { mm_put(m); return 0; }
-        *v = *o->v[i]; if (v->n) { node_ref(v->n); if (v->fl & VM_SHARED && v->prot & PR_W) v->n->wshare++; } if (vins(m, i, v)) { kfree(v); mm_put(m); return 0; }
+        *v = *ZN(o, i); if (v->n) { node_ref(v->n); if (v->fl & VM_SHARED && v->prot & PR_W) v->n->wshare++; } if (vins(m, i, v)) { kfree(v); mm_put(m); return 0; }
         u64 va = v->lo, *e;
         while ((e = pte_next(o->cr3, &va, v->hi))) {
             if (*e & PTE_P) { if (!(v->fl & VM_SHARED)) *e &= ~PTE_W; u64 *d = vm_pte(cr3, va, 1); if (!d) { mm_put(m); tlb_all(o); return 0; } *d = *e; pg_ref(*e & PTE_ADDR); m->rss++; }
@@ -192,12 +208,12 @@ long sys_mmap(u64 a, u64 len, u32 prot, u32 fl, int fd, u64 off) {
 long sys_mprotect(u64 a, u64 len, u32 prot) {
     lxmm_t *mm = LP->mm; if (a & (PAGE - 1)) return LE_INVAL; len = ALIGN(len, PAGE); if (!len) return 0; u64 hi = a + len; prot &= 7;
     if (hi < a || hi > LX_USER_TOP) return LE_NOMEM;
-    u64 p = a; for (int i = vidx(mm, a); p < hi; i++) { if (i >= mm->n || mm->v[i]->lo > p) return LE_NOMEM; p = mm->v[i]->hi; }
+    u64 p = a; for (int i = vidx(mm, a); p < hi; i++) { if (i >= mm->n || ZN(mm, i)->lo > p) return LE_NOMEM; p = ZN(mm, i)->hi; }
     if (vsplit(mm, a) || vsplit(mm, hi)) return LE_NOMEM;
     int i0 = vidx(mm, a), i = i0, nt = 0;
-    for (; i < mm->n && mm->v[i]->lo < hi; i++) {
-        vma_t *v = mm->v[i]; if (v->prot == prot) continue;
-        if (v->n && v->fl & VM_SHARED) { if (prot & PR_W && !(v->prot & PR_W)) v->n->wshare++; else if (!(prot & PR_W) && v->prot & PR_W) v->n->wshare--; }
+    for (; i < mm->n && ZN(mm, i)->lo < hi; i++) {
+        vma_t *v = ZN(mm, i); if (v->prot == prot) continue;
+        if (v->n && v->fl & VM_SHARED) { if (prot & PR_W && !(v->prot & PR_W)) v->n->wshare++; else if (!(prot & PR_W) && v->prot & PR_W) { v->n->wshare--; node_tocado(v->n); } }
         v->prot = prot; u64 va = v->lo, *e;
         while ((e = pte_next(mm->cr3, &va, v->hi))) {
             if (*e & PTE_P) {
@@ -217,7 +233,7 @@ long sys_mremap(u64 a, u64 olen, u64 nlen, u32 fl, u64 na) {
     if (!(fl & 2)) {
         if (nlen <= olen) { if (nlen < olen) mm_unmap(mm, a + nlen, olen - nlen); return a; }
         int i = vidx(mm, a);
-        if (v->hi == a + olen && a + nlen <= mm->top && (i + 1 >= mm->n || mm->v[i + 1]->lo >= a + nlen)) { v->hi = a + nlen; vmerge(mm, i); return a; }
+        if (v->hi == a + olen && a + nlen <= mm->top && (i + 1 >= mm->n || ZN(mm, i + 1)->lo >= a + nlen)) { v->hi = a + nlen; vmerge(mm, i); return a; }
         if (!(fl & 1)) return LE_NOMEM;
     } else if (na & (PAGE - 1) || (na < a + olen && a < na + nlen)) return LE_INVAL;
     if (nlen < olen) { mm_unmap(mm, a + nlen, olen - nlen); olen = nlen; v = vfind(mm, a); }
@@ -229,9 +245,9 @@ long sys_mremap(u64 a, u64 olen, u64 nlen, u32 fl, u64 na) {
 }
 long sys_madvise(u64 a, u64 len, int adv) {
     lxmm_t *mm = LP->mm; if (a & (PAGE - 1)) return LE_INVAL; len = ALIGN(len, PAGE); if (adv == 100 || adv == 101 || (adv >= 20 && adv <= 25) || adv >= 102) return LE_INVAL;
-    if (adv == 4 || adv == 9) {   /* DONTNEED, REMOVE */
+    if (adv == 4 || adv == 9 || adv == 8) {   /* DONTNEED, REMOVE; FREE: el programa ya no quiere lo que hay, se puede soltar cuando sea */
         u64 hi = a + len;
-        for (int i = vidx(mm, a); i < mm->n && mm->v[i]->lo < hi; i++) drop(mm, MAX(a, mm->v[i]->lo), MIN(hi, mm->v[i]->hi));
+        for (int i = vidx(mm, a); i < mm->n && ZN(mm, i)->lo < hi; i++) { if (adv == 8 && ZN(mm, i)->n) return LE_INVAL; drop(mm, MAX(a, ZN(mm, i)->lo), MIN(hi, ZN(mm, i)->hi)); }
     }
     return 0;
 }
@@ -249,7 +265,7 @@ long sys_mincore(u64 a, u64 len, u64 v) {
 int mm_maps(lxmm_t *mm, char *b, int cap) {
     int n = 0; char p[256];
     for (int i = 0; i < mm->n && n < cap - 320; i++) {
-        vma_t *v = mm->v[i]; p[0] = 0; if (v->n && v->n->parent) fs_path(v->n, p, sizeof p); else if (v->fl & VM_STACK) strncpy0(p, "[stack]", sizeof p);
+        vma_t *v = ZN(mm, i); p[0] = 0; if (v->n && v->n->parent) fs_path(v->n, p, sizeof p); else if (v->fl & VM_STACK) strncpy0(p, "[stack]", sizeof p);
         n += snprintf(b + n, cap - n, "%lx-%lx %c%c%c%c %08lx 00:01 %u %s%s\n", v->lo, v->hi, v->prot & PR_R ? 'r' : '-', v->prot & PR_W ? 'w' : '-', v->prot & PR_X ? 'x' : '-', v->fl & VM_SHARED ? 's' : 'p', v->off, v->n ? v->n->ino : 0, p[0] ? "                  " : "", p);
     }
     return n;

@@ -5,7 +5,7 @@ import os, re, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imgfs
 out, img = sys.argv[1:3]; os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); shutil.copyfile('build/zunzun.img', img)
 imgfs.put(img, {'ZUNZUN/IMPRESORAS.TXT': 'Samsung ML-1640|usb://04e8:3292|qpdl|0|0|1|600|MFG:Samsung;CMD:GDI,FWV;MDL:ML-1640 Series;\n'})
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2; f, i, n = 1, 4, 7; DX, DY = 260, 150
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; f, i, n = 1, 4, 8; DX, DY = 260, 150
 y0 = max(42, min(42 + f * 28, MH - 6 - n * 28)); ay = MY + y0 + 28 * i + 14; fy = MY + 42 + 28 * f + 14
 def abre(k): return ['key:ctrl-p', f'waitcount:dialogo imprimir abierto|{k}', 'sleep:1']
 def guarda(nom, k): return ['sleep:1', 'key:ctrl-a', f'type:/sys/DOCS/{nom}.pdf\\n', f'waitcount:pdf guardado|{k}', 'sleep:0.8']

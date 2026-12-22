@@ -36,6 +36,44 @@ marcadores, el historial y las contraseñas.
 **Hace falta:** un PC de 64 bits, 2 GB de memoria como mínimo (mejor 4 GB) y unos 250 MB libres en el disco del
 sistema. No está en los sistemas de 32 bits ni en la Raspberry Pi, ni se puede abrir en la sesión de invitado.
 
+## Actualizar Firefox
+
+**Inicio → Sistema → Actualizar Firefox**, o el botón **Buscar actualizaciones…** de *Acerca de Firefox*. Hace falta que el sistema
+esté en un disco o en una memoria, y sitio para otro paquete (unos 220 MB, más lo que se descargue).
+
+1. Pregunta a **Alpine Linux**, de donde sale este Firefox, qué versiones hay. La lista va firmada por Alpine y se comprueba con su
+   clave, que va en el sistema (`user/res/alpine.txt`).
+2. Descarga solo los componentes que han cambiado. Cada uno se comprueba con la suma que da la lista firmada, y el idioma español con
+   la que publica Mozilla. Si se corta, sigue por donde iba.
+3. Hace un paquete nuevo con lo que cambia y lo que ya había, y lo vuelve a leer entero antes de darlo por bueno. Comprueba también que esté
+   el programa, con todas las bibliotecas que pide, y que no lleve nada que tape lo que pone el sistema (`/proc`, `/dev`…).
+4. Lo estrena la próxima vez que se abre Firefox. Mientras tanto se puede seguir usando el de ahora.
+
+**Marcadores, contraseñas y ajustes no se tocan.** Antes de estrenar la versión nueva se guarda además una copia en
+`/sys/ZUNZUN/POLEN/ANTES`. La versión anterior queda en `FIREFOX.ANT`: **Volver a la…** la recupera. Si se va la luz mientras se
+cambia de una a otra, Firefox sigue en el menú y al abrirlo se acaba el cambio.
+
+**Si no se abre, vuelve solo a la última que funcionaba.** Vale para cualquier día, no solo para el del estreno: si Firefox termina sin
+abrir su ventana o el paquete no se puede leer, se abre sin preguntar la versión de antes, con la página o el archivo que se había
+pedido, y una barra de Firefox lo cuenta. Una versión se da por buena a los 40 segundos de abrir su ventana, o al cerrarla con normalidad;
+hasta entonces no se borra la otra. Si el equipo se apagó en ese rato, no se sabe de quién fue la culpa y se pregunta. Y si no se abre
+ninguna de las dos, se deja todo como estaba y se dice. El estado va en los ajustes (`firefox_nuevo`; ver `user/apps/renueva/cambio.c`).
+
+Nada de esto ocurre sin que se pida. Si hace más de un mes que no se busca, Firefox lo recuerda con una barra, como mucho una vez por
+semana; esa barra no se conecta a ningún sitio.
+
+**¿Sirve el Firefox para Linux de mozilla.org?** No. Está hecho para distribuciones con glibc, y Ru Flux usa la biblioteca de Alpine
+(musl). Descargarlo no estropea nada, pero no se abre. Por eso en esas páginas sale un aviso con un botón a nuestro actualizador.
+
+**¿Hasta qué versión?** No hay un tope escrito. Se sigue la rama ESR, la de soporte largo, que recibe los arreglos de seguridad cada
+mes: ahora la 153, y después la que venga, cuando Alpine cambie. Lo que puede fallar en un salto grande:
+
+- que Firefox pida a Linux algo que Polen todavía no atiende: la versión nueva no se abriría bien, y se vuelve a la anterior;
+- que cambie el trozo de Firefox que Polen corrige para el micrófono: al preparar el paquete se busca y, si no está, se avisa;
+- que Alpine cambie de clave o de formato de paquetes: entonces hace falta una versión nueva de Ru Flux, y el programa lo dice.
+
+---
+
 ## Qué funciona y qué no
 
 | Funciona | No funciona |
@@ -49,7 +87,8 @@ sistema. No está en los sistemas de 32 bits ni en la Raspberry Pi, ni se puede 
 | Abrir con doble clic web apps propias, PDF, imágenes y vídeos de cualquier disco, en una pestaña nueva si ya está abierto | |
 | **Imprimir**: con el diálogo y las impresoras de ZunzúnOS, o guardar como PDF | |
 | Copiar y pegar texto entre Firefox y ZunzúnOS | Copiar y pegar imágenes con los programas de ZunzúnOS |
-| Aislamiento de procesos de Firefox (filtros seccomp) | Actualizarse solo: se vuelve a hacer el paquete y se instala encima |
+| Aislamiento de procesos de Firefox (filtros seccomp) | El Firefox para Linux que se descarga de mozilla.org (ver [Actualizar Firefox](#actualizar-firefox)) |
+| Actualizarse, con **Actualizar Firefox** | |
 
 **En un PC de verdad** se ha probado en un ThinkPad X220 (i5-2520M, 16 GB, red por cable) con la 2.18: carga páginas y
 reproduce vídeos de YouTube. La primera ventana tardó unos 10 segundos con el perfil recién creado, arrancando desde una
@@ -80,22 +119,36 @@ esté instalado.
 ## Dónde quedan los datos
 
 Mientras está abierto, Firefox trabaja en memoria. Sus datos se guardan en el disco del sistema al cerrarlo, al apagar
-o reiniciar el equipo y cada 10 minutos (la primera vez a los 3), solo si han cambiado:
+o reiniciar el equipo y cada 3 minutos. Solo se escribe lo que ha cambiado: guardar cuesta lo mismo con meses de uso que el
+primer día, y se hace aparte, sin parar las ventanas.
 
 | Archivo | Qué es |
 |---|---|
 | `/sys/PROGRAMAS/FIREFOX.ZPK` | El programa |
+| `/sys/PROGRAMAS/FIREFOX.ANT` y `.NUE` | La versión anterior, y la nueva que se estrenará al abrir Firefox |
+| `/sys/ZUNZUN/POLEN/ANTES/` | Copia del perfil de justo antes de la última actualización |
 | `/sys/ZUNZUN/POLEN/FIREFOX.DAT` | El perfil: marcadores, historial, contraseñas, sesiones, extensiones |
-| `/sys/ZUNZUN/POLEN/FIREFOX.ANT` | La copia anterior del perfil |
-| `/sys/ZUNZUN/POLEN/FIREFOX.EXT` | Listas que Firefox puede volver a descargar |
+| `/sys/ZUNZUN/POLEN/FIREFOX.DIA` | El diario: lo que ha cambiado desde que se escribió el `.DAT`. **Va siempre con él** |
+| `/sys/ZUNZUN/POLEN/FIREFOX.ANT` y `.ANJ` | El perfil anterior y su diario |
+| `/sys/ZUNZUN/POLEN/FIREFOX.EXT` y `.EXJ` | Listas que Firefox puede volver a descargar, y su diario |
+| `/sys/ZUNZUN/POLEN/FIREFOX.MAL` | Solo si un día el `.DAT` no se pudo leer: se guarda tal cual y se usa el anterior |
 
-Si el equipo se apaga de golpe se pierde lo hecho desde la última copia.
+- Cuando más de la mitad de lo que hay en el disco ya no vale, se escribe un `.DAT` nuevo y el viejo pasa a `.ANT`.
+- Cada apunte del diario lleva su suma. Si el equipo se apaga de golpe, el apunte a medias se descarta y queda todo como
+  estaba en el guardado anterior: se pierden, como mucho, los últimos 3 minutos.
+- Si el disco da errores al leer el perfil, se pregunta antes de abrir; con Cancelar no se toca nada. Si el perfil sale de
+  pronto vacío, no se guarda encima de lo que había.
+- Los perfiles de antes de la 0.8.5 se abren igual y se pasan solos. Al revés no: una versión anterior leería el `.DAT`
+  sin el diario, es decir, sin lo último.
+
+La caché de las páginas está también en memoria y no se guarda: ocupa como mucho 1/32 de la memoria del equipo, hasta 512 MB.
 
 ## Si algo falla
 
 `/sys/DIAGNOST.TXT` recoge lo que ha pasado: se guarda al abrir Firefox, 40 segundos después de su primera ventana, al
 cerrarlo y al apagar. Las líneas que importan empiezan por `polen:`, `[polen]` o `[firefox-esr]`; una de ellas dice
-cuánto tardó la primera ventana. Si el equipo se queda parado con un mensaje `PANICO`, ese texto solo está en la
+cuánto tardó la primera ventana. Al minuto, y luego cada 10, otra dice cuánta memoria ocupa y la peor espera del
+equipo: tiene que salir igual al cabo de horas que al principio. Si el equipo se queda parado con un mensaje `PANICO`, ese texto solo está en la
 pantalla: hazle una foto.
 
 ## Seguridad y privacidad
@@ -116,6 +169,9 @@ pantalla: hazle una foto.
 - **Límite conocido:** Linux aísla además con `bubblewrap` los programas auxiliares que leen los iconos y las imágenes
   de la interfaz (glycin). Aquí `bwrap` es una pieza propia (`tools/polen/bwrap.c`) que los ejecuta **sin** ese
   aislamiento añadido.
+- **El registro** (`DIAGNOST.TXT`) solo apunta el sitio de las webs, nunca la dirección entera ni el título de la página.
+- **En el modo niños** Firefox usa otro perfil, solo sale a las webs permitidas (lo hace cumplir el núcleo) y no tiene ventanas
+  privadas, complementos ni `about:config`. Ver `docs/NINOS.md`.
 - **Sin telemetría** ni contenidos patrocinados, y sin las descargas y miniaturas que Firefox hace por su cuenta
   (`tools/polen/firefox/zunzun.js`). Las listas de seguridad de Mozilla sí se actualizan.
 
@@ -159,13 +215,15 @@ cambiados. Por eso aquí se publica la receta y no el paquete.
 El paquete no se toca, pero la copia que se ejecuta lleva **un byte cambiado** (`sin_campo_vacio` en `user/apps/polen.c`). Al contar los
 canales del sonido, esta versión de Firefox mira un campo que no ha rellenado; según lo que hubiera en la memoria, a veces las páginas
 no veían ningún micrófono ni altavoz. El cambio hace que esa pregunta, que con este tipo de sonido nunca aplica, dé siempre que no.
-Solo se hace si en ese sitio está exactamente ese código: con otra versión de Firefox no se cambia nada y se apunta en el registro.
+Solo se hace si en ese sitio está exactamente ese código. Al actualizar Firefox se busca dónde ha quedado en la versión nueva y se anota
+en el paquete (`campo=`); si no aparece, no se cambia nada y se avisa. Si Firefox no cambia, sigue valiendo el de antes.
 
 ### El formato ZPK
 
 Un `.zpk` es un árbol de archivos en uno solo: cabecera, índice, tabla de trozos y datos en trozos de 128 KB
 comprimidos con LZ4. Se abre al momento porque solo se descomprime lo que se usa. `etc/polen.txt`, dentro del paquete,
-dice qué programa se arranca y con qué variables.
+dice qué programa se arranca y con qué variables. El núcleo guarda montado el último de cada ruta, y lo vuelve a montar si en el disco
+hay otro (compara la cabecera, el índice y la fecha). Lo del sistema (`/proc`, `/dev`, `/zunzun`, `/tmp`…) manda sobre lo que traiga el paquete.
 
 ## Código
 
@@ -179,6 +237,8 @@ dice qué programa se arranca y con qué variables.
 | `kernel/polen/seccomp.c` | Filtros seccomp-BPF |
 | `user/apps/polen.c` | Instalar, arrancar y guardar los datos |
 | `user/apps/polen/wl.c` | Servidor Wayland |
+| `user/apps/renueva.c` | Actualizar Firefox: la ventana, las descargas y volver a la anterior |
+| `rust/paquete` | Leer y comprobar la lista y los paquetes de Alpine, y hacer el `.ZPK` nuevo |
 | `tools/polen/` | Hacer los paquetes |
 
 Con `polen --prueba PAQUETE.ZPK ORDEN` se ejecuta cualquier orden del paquete y el detalle sale en el registro (`dmesg`).
@@ -203,6 +263,11 @@ La primera orden hace el paquete de pruebas (Docker y red). La segunda arranca Z
 
 La cámara, el micrófono y una videollamada se prueban con `tools/camara_test.py`, con aparatos simulados (`tools/pruebas/camara`).
 Los puertos serie y la ubicación se prueban con `tools/gps_test.py`, con un receptor GPS simulado (`tools/fake_gps.py`).
+
+Actualizar Firefox se prueba con `tools/renueva_test.py`, contra un Alpine y un Mozilla simulados (`tools/fake_alpine.py`): una lista
+firmada por otro, descargas cortadas y estropeadas, el paquete resultante, un apagón entre dos cambios de nombre, y el Firefox de
+verdad rehecho entero, abierto con los mismos datos sin reiniciar y después de reiniciar, y devuelto a la versión anterior. La parte `vuelta`
+prueba lo que pasa cuando no se abre: una versión nueva que falla, un paquete cortado, otra cosa en su lugar y un apagado a medias.
 
 Forma parte de `tools/regresion.sh`; si no están los paquetes, esa parte se salta. La red se prueba aparte con
 `tools/tcp_test.py`, que pone entre ZunzúnOS e Internet un cable con retraso, pérdidas, desorden y límites de tamaño.

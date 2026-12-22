@@ -4,7 +4,7 @@
 #![no_main]
 use core::ffi::CStr;
 use core::fmt::Write;
-use ru_programa::camara::{camaras, Camara, Ficha, Medida, NoVa, JPEG, YUY2};
+use ru_programa::camara::{camaras, Camara, Ficha, Medida, NoVa, JPEG, YUY2, de_dentro, DeDentro};
 use ru_programa::microfono::Microfono;
 use ru_programa::sonido::{mono, nivel};
 use ru_programa::video::{jpeg, Grabacion};
@@ -15,7 +15,7 @@ const BARRA: i32 = 92;
 const CADA_SEGUNDO: u32 = 10_000_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Estado { Ninguna, Invitado, SinPermiso, Ocupada, Falla, Viendo }
+enum Estado { Ninguna, DeDentro(DeDentro), Invitado, SinPermiso, Ocupada, Falla, Viendo }
 /// Los botones de abajo: en qué fila van, de izquierda a derecha, y lo que ocupan.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Boton { Foto, Video, Micro, Espejo, Medida, Fotos, Videos }
@@ -74,6 +74,7 @@ struct Pantalla {
     /// El vídeo que se está grabando, y cómo se llama.
     video: Option<Grabacion>, nombre: Cadena<48>,
     reintenta: u64,
+    de_prueba: Option<i64>,
     en_jpeg: bool,
 }
 impl Pantalla {
@@ -99,7 +100,7 @@ impl Pantalla {
         let mut f = [Ficha::NADA; 4];
         self.estado = match camaras(&mut f) {
             Err(()) => Estado::Invitado,
-            Ok(0) => Estado::Ninguna,
+            Ok(0) => match self.de_dentro(false) { DeDentro::Nada => Estado::Ninguna, d => Estado::DeDentro(d) },
             Ok(_) => {
                 if f[0].nombre() != self.ficha.nombre() || (f[0].fabricante, f[0].modelo) != (self.ficha.fabricante, self.ficha.modelo) || self.n == 0 {
                     self.ficha = f[0];
@@ -217,11 +218,20 @@ impl Pantalla {
         if bien { self.avisa(ahora, c"Foto guardada: ", nombre.texto()) } else { self.avisa(ahora, c"No se pudo guardar la foto", "") }
     }
 
+    /// Cómo está la de un X220 que no aparece. En las pruebas (`camara x220 BITS`) lo dice la prueba, y buscarla no la encuentra.
+    fn de_dentro(&mut self, busca: bool) -> DeDentro {
+        let Some(n) = &mut self.de_prueba else { return de_dentro(busca) };
+        let ahora = if busca { 9 } else { *n };
+        *n = if ahora == 9 && !busca { 21 } else { ahora }; // a la siguiente, ya ha terminado
+        DeDentro::de(ahora)
+    }
+    /// La del equipo no aparece y se puede buscar.
+    fn se_busca(&self) -> bool { matches!(self.estado, Estado::DeDentro(DeDentro::Callada | DeDentro::NoEsta)) }
     fn boton(&self, b: Boton) -> (i32, i32, i32, i32) {
         let mut x = [14; 2];
         for (c, f, w) in BOTONES {
             let x = &mut x[f as usize];
-            if c == b { return (*x, self.v.alto() - BARRA + 10 + f * 40, w, 32) }
+            if c == b { return (*x, self.v.alto() - BARRA + 10 + f * 40, if b == Boton::Foto && self.se_busca() { 170 } else { w }, 32) }
             *x += w + 8;
         }
         (0, 0, 0, 0)
@@ -248,6 +258,10 @@ impl Pantalla {
                 if ahora >= self.destello {
                     let (t, mas): (&CStr, &CStr) = match self.estado {
                         Estado::Ninguna => (c"No hay ninguna cámara", c"Si es externa, enchúfala a un puerto USB."),
+                        Estado::DeDentro(DeDentro::EnLaBios) => (c"La cámara está desactivada en la BIOS", c"Al encender: F1, Security, I/O Port Access, Integrated Camera: Enabled."),
+                        Estado::DeDentro(DeDentro::Buscando) => (c"Buscando la cámara del equipo...", c"Tarda unos segundos."),
+                        Estado::DeDentro(DeDentro::NoEsta) => (c"No se ha encontrado ninguna cámara", c"Muchos equipos se vendieron sin ella; si el tuyo la lleva, está suelta o averiada."),
+                        Estado::DeDentro(_) => (c"No aparece ninguna cámara", c"Si el equipo lleva una por dentro, pulsa Buscar la cámara."),
                         Estado::Invitado => (c"El invitado no puede usar la cámara", c"Entra con tu PIN para usarla."),
                         Estado::SinPermiso => (c"No has dado permiso para usar la cámara", c"Se cambia en Configuración, Conexiones."),
                         Estado::Ocupada => (c"Otro programa está usando la cámara", c"Se verá aquí en cuanto la deje libre."),
@@ -275,6 +289,7 @@ impl Pantalla {
         for (b, ..) in BOTONES {
             let r = self.boton(b);
             match b {
+                Boton::Foto if self.se_busca() => self.v.boton(r.0, r.1, r.2, r.3, c"Buscar la cámara", 1),
                 Boton::Foto if viendo => self.v.boton(r.0, r.1, r.2, r.3, c"Hacer foto", 1),
                 Boton::Video if viendo => self.v.boton(r.0, r.1, r.2, r.3, if grabando { c"Parar" } else { c"Grabar vídeo" }, if grabando { 2 } else { 1 }),
                 Boton::Micro if viendo => {
@@ -312,6 +327,7 @@ impl Pantalla {
     }
     fn pulsa(&mut self, b: Boton, ahora: u64) {
         match b {
+            Boton::Foto if self.se_busca() => { self.de_dentro(true); self.enciende(ahora) }
             Boton::Foto => self.foto(ahora),
             Boton::Espejo => self.espejo = !self.espejo,
             Boton::Video if self.video.is_some() => self.deja_de_grabar(ahora),
@@ -329,12 +345,13 @@ impl Pantalla {
 #[unsafe(no_mangle)]
 extern "C" fn main(a: *const core::ffi::c_char) -> i32 {
     let en_jpeg = argumentos(a) == "jpeg";
+    let de_prueba = argumentos(a).strip_prefix("x220 ").and_then(|n| n.parse().ok());
     let s = Sistema::lee();
     let (w, h) = (720.min(s.ancho as i32 - 40), (540 + BARRA).min(s.alto as i32 - 90));
     let Some(v) = Ventana::nueva(c"Cámara", w, h, CON_MARCO | REDIMENSIONABLE) else { return 1 };
     let mut p = Pantalla { v, estado: Estado::Ninguna, viva: None, ficha: Ficha::NADA, medidas: [Medida::default(); 12], n: 0, cual: 0, espejo: true,
         destello: 0, aviso: Cadena::nueva(), aviso_fin: 0, cuenta: 0, por_segundo: 0, desde: 0, reintenta: 0, en_jpeg,
-        con_micro: true, micro: None, sin_micro: false, nivel: 0, video: None, nombre: Cadena::nueva() };
+        con_micro: true, micro: None, sin_micro: false, nivel: 0, video: None, nombre: Cadena::nueva(), de_prueba };
     let (mut dicho, mut pintado, mut vivo) = ((Estado::Ninguna, Medida::default(), 99), 0, 0);
     loop {
         let e = p.v.espera(if p.viva.is_some() { 8 } else { 200 });
@@ -342,7 +359,7 @@ extern "C" fn main(a: *const core::ffi::c_char) -> i32 {
         let mut pinta = false;
         match e {
             Some(e) if e.tipo == CERRAR || (e.tipo == TECLA && e.letra == 27) => { p.deja_de_grabar(ahora); return 0 }
-            Some(e) if e.tipo == TECLA && matches!(e.letra, 10 | 13 | 32) => { p.foto(ahora); pinta = true }
+            Some(e) if e.tipo == TECLA && matches!(e.letra, 10 | 13 | 32) => { p.pulsa(Boton::Foto, ahora); pinta = true }
             Some(e) if e.tipo == TECLA && matches!(e.letra as u8, b'v' | b'V') && p.estado == Estado::Viendo => { p.pulsa(Boton::Video, ahora); pinta = true }
             Some(e) if e.tipo == PULSA => { if let Some(b) = p.en(e.x, e.y) { p.pulsa(b, ahora) } pinta = true }
             Some(_) => pinta = true,

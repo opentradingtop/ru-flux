@@ -216,6 +216,8 @@ extern "C" fn thread_exit(codigo: i32) -> ! {
     let p = unsafe { (*tarea()).proceso };
     if p.is_null() || vivos(p) <= 1 { proc_exit(codigo) } else { task_exit() }
 }
+/// En `matado`: se va porque uno de sus hilos ha salido. 1 es que lo han mandado terminar desde fuera.
+const SALE: i32 = 2;
 #[unsafe(no_mangle)]
 pub extern "C" fn proc_exit(codigo: i32) -> ! {
     // SEGURIDAD: es el programa de la propia tarea, que sigue ahí hasta que la recoja `recogedor`.
@@ -223,8 +225,11 @@ pub extern "C" fn proc_exit(codigo: i32) -> ! {
         let t = tarea();
         let p = (*t).proceso;
         (*t).fija += 1; // si dos hilos terminan a la vez, uno de los dos tiene que ver que es el último
-        (*p).matado = 1;
-        (*p).salida = codigo;
+        // el código que cuenta es el del primero que sale: los demás hilos solo se van detrás
+        if (*p).matado != SALE {
+            (*p).matado = SALE;
+            (*p).salida = codigo;
+        }
         if !(*t).lx.is_null() {
             c::lx_thread_gone();
         }
@@ -244,7 +249,7 @@ pub extern "C" fn proc_exit(codigo: i32) -> ! {
                 c::lx_proc_gone(p);
             }
             lista(|l| l.p.iter_mut().filter(|q| **q == p).for_each(|q| *q = null_mut()));
-            registro!("proceso {} ({}) termino: {codigo}", (*p).pid, nombre(&(*p).nombre));
+            registro!("proceso {} ({}) termino: {}", (*p).pid, nombre(&(*p).nombre), (*p).salida);
         }
         task_exit()
     }
@@ -271,7 +276,11 @@ pub extern "C" fn proc_kill(pid: i32) -> i32 {
     // SEGURIDAD: los de la lista están vivos.
     let p = lista(|l| l.p.iter().copied().find(|q| !q.is_null() && unsafe { (**q).pid } == pid));
     let Some(p) = p else { return NO_HAY };
-    unsafe { (*p).matado = 1 };
+    unsafe {
+        if (*p).matado == 0 {
+            (*p).matado = 1;
+        }
+    }
     despierta_a_todos(p);
     0
 }
@@ -290,6 +299,24 @@ unsafe extern "C" fn proc_list(o: *mut InfoProceso, max: i32) -> i32 {
         n += 1;
     }
     n as i32
+}
+
+/// Llama a `f` con cada programa: su número, los milisegundos y los ciclos que ha trabajado, y los que ha esperado a la memoria.
+pub fn cada_uno(mut f: impl FnMut(i32, u64, u64, u64)) {
+    let ps = lista(|l| l.p);
+    for p in ps.into_iter().filter(|p| !p.is_null()) {
+        let (mut tics, mut ciclos, mut parados) = (0, 0, 0);
+        // SEGURIDAD: con el cerrojo, los de la lista siguen vivos.
+        let pid = unsafe {
+            de(p, |t| {
+                tics += (&raw const (*t).tics).read_volatile();
+                ciclos += (&raw const (*t).ciclos).read_volatile();
+                parados += (&raw const (*t).parados).read_volatile();
+            });
+            (*p).pid
+        };
+        f(pid, tics, ciclos, parados);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ memoria de cada programa

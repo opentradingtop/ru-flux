@@ -80,6 +80,7 @@ static void show_error(int e, const char *u, zhttp_info *inf) {
         long n = snprintf(h, 6000, "<html><head><title>%s</title></head><body><h1 style=\"color:#b91c1c\">%s</h1><p>%s</p><p><b>%s</b></p><p>%s</p><p><a href=\"zunzun:volver\">%s</a></p><p><a href=\"zunzun:continuar\">%s</a></p></body></html>",
             _("Conexión no segura"), _("Conexión no segura"), eu, why, _("Si sigues, lo que envíes o recibas podría verse o cambiarse por el camino."), _("Volver (recomendado)"), _("Continuar de todos modos"));
         set_page(h, n); certst = -e - 1000; secure = 0; return; }
+    if (e == -13 && z_ninos()) { sb_t b = {0}; char host[128]; const char *p = strstr(u, "://"); int i = 0; if (p) { p += 3; while (*p && *p != '/' && *p != ':' && i < 127) host[i++] = *p++; } host[i] = 0; z_ninos_no(&b, host, "zunzun:inicio"); set_page(b.p, b.n); z_log("[prueba] navegador: fuera de la lista de los ninos"); return; }
     page_text("<html><head><title>Error</title></head><body><h1>%s</h1><p>%s</p></body></html>", _("No se puede abrir la página"), e == -1004 ? inf->err : z_http_err(e)); }
 /* ---------- historial (Ctrl+H) y gestor de cookies: paginas internas zunzun:historial y zunzun:cookies ---------- */
 #define HISTF "/sys/ZUNZUN/HISTORIAL.TXT"
@@ -135,6 +136,7 @@ static void page_cookies(const char *u) { const char *q = strchr(u, '?'); if (q)
 static void navigate(const char *u0, const char *post, int push) {
     char u[1100]; strncpy0(u, u0, sizeof u);
     if (!strcmp(u, "zunzun:volver")) { if (nb) { char *p = hb[--nb]; if (nf < 64) hf[nf++] = strdup(url); navigate(p, 0, 0); free(p); } return; }
+    if (!strcmp(u, "zunzun:inicio")) { if (!z_ninos()) strcpy(u, "/rd/res/inicio.html"); else { sb_t b = {0}; if (push && url[0] && strcmp(url, u) && nb < 64) hb[nb++] = strdup(url); strcpy(url, u); strcpy(addr, _("Internet para aprender")); acur = 0; afoc = 0; img_clear(); secure = 0; certst = 0; loading = 0; z_ninos_inicio(&b); set_page(b.p, b.n); msg[0] = 0; z_log("[prueba] navegador: inicio de los ninos"); return; } }
     if (!strncmp(u, "zunzun:historial", 16) || !strncmp(u, "zunzun:cookies", 14)) { int ul = 0; while (u[ul] && u[ul] != '?') ul++; if (push && url[0] && ((int)strlen(url) != ul || strncmp(url, u, ul))) { if (nb == 64) { free(hb[0]); memmove(hb, hb + 1, 63 * sizeof *hb); nb--; } hb[nb++] = strdup(url); } if (u[7] == 'h') page_hist(u); else page_cookies(u); return; }
     if (!strcmp(u, "zunzun:continuar")) { char host[128]; const char *p = strstr(url, "://"); int i = 0; if (p) { p += 3; while (*p && *p != '/' && *p != ':' && i < 127) host[i++] = *p++; } host[i] = 0; z_https_allow(host); navigate(url, 0, 0); return; }
     if (push && url[0]) { if (nb == 64) { free(hb[0]); memmove(hb, hb + 1, 63 * sizeof *hb); nb--; } hb[nb++] = strdup(url); for (int i = 0; i < nf; i++) free(hf[i]); nf = 0; }
@@ -241,7 +243,7 @@ static void draw(void) {
 int main(const char *a) { int wp; a = z_print_arg(a, &wp);
     zsys s; z_sysinfo(&s); int sm = s.scr_w < 640;   /* pantalla pequena: toda la zona de trabajo */
     G = zw_new(APPNAME, sm ? 0 : -1, 0, sm ? (int)s.scr_w : MIN(1040, (int)s.scr_w - 40), sm ? (int)s.scr_h : MIN(720, (int)s.scr_h - 80), WF_DECOR | WF_RESIZE); html_img_get = img_get;
-    navigate(a[0] ? a : "/rd/res/inicio.html", 0, 0); draw(); if (wp) { print_(); draw(); } zevent e; int sel_drag = 0; (void)sel_drag;
+    navigate(a[0] ? a : "zunzun:inicio", 0, 0); draw(); if (wp) { print_(); draw(); } zevent e; int sel_drag = 0; (void)sel_drag;
     for (;;) { if (pend_ref[0]) { char u[1100]; strcpy(u, pend_ref); pend_ref[0] = 0; navigate(u, 0, 1); draw(); continue; } int idle = D && pending_imgs() > 0;
 #ifdef CON_JS
         long jw = D ? html_js_tick(D) : -1; if (D && html_js_update(D)) { js_title(); draw(); }
@@ -267,8 +269,8 @@ int main(const char *a) { int wp; a = z_print_arg(a, &wp);
                 else if (e.x < bx(1)) navigate("zunzun:volver", 0, 0);
                 else if (e.x < bx(2)) { if (nf) { char *p = hf[--nf]; if (nb < 64) hb[nb++] = strdup(url); navigate(p, 0, 0); free(p); } }
                 else if (e.x < bx(3)) navigate(url, 0, 0);
-                else if (e.x >= bx(4) && e.x < bx(4) + bw(7)) navigate(SITIOS, 0, 1);
-                else if (e.x < bx(4)) navigate("/rd/res/inicio.html", 0, 1);
+                else if (e.x >= bx(4) && e.x < bx(4) + bw(7)) navigate(z_ninos() ? "zunzun:inicio" : SITIOS, 0, 1);
+                else if (e.x < bx(4)) navigate("zunzun:inicio", 0, 1);
                 else if (e.x >= rx(3)) print_();
                 else if (e.x >= rx(2)) { z_log("[prueba] boton historial"); navigate("zunzun:historial", 0, 1); }
                 else if (e.x >= rx(1)) { int sx, sy; zw_screen(G, e.x, e.y + 20, &sx, &sy); marks_menu(sx, sy); }

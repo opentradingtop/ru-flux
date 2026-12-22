@@ -218,6 +218,7 @@ pub extern "C" fn schedule() {
 unsafe fn cambia(n: usize, a: *mut Tarea, s: *mut Tarea) {
     let cpu = &CPUS[n];
     unsafe {
+        crate::bus::cuenta(a, n);
         cpu::fpu_save((*a).fx.cast());
         cpu::pila_del_nucleo(cpu, (*s).pila_fin);
         let cr3 = if (*s).proceso.is_null() { kernel_cr3.load(Relaxed) } else { (*(*s).proceso).cr3 };

@@ -32,6 +32,36 @@ pub fn camaras(o: &mut [Ficha]) -> Result<usize, ()> {
     // SEGURIDAD: el sistema escribe como mucho `len` fichas con esta misma forma.
     usize::try_from(unsafe { llama4(N, 0, 0, o.as_mut_ptr() as i64, o.len() as i64) }).map(|n| n.min(o.len())).map_err(|_| ())
 }
+/// La cámara de dentro de un X220 que no aparece.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DeDentro {
+    /// No es un X220, o tiene la cámara a la vista.
+    Nada,
+    /// La BIOS la tiene desactivada.
+    EnLaBios,
+    /// No contesta. Se puede buscar.
+    Callada,
+    Buscando,
+    /// Ya se ha buscado, y nada.
+    NoEsta,
+}
+impl DeDentro {
+    /// De los bits que da el sistema (`acpi_camara`, en `kernel/acpi.c`).
+    pub fn de(n: i64) -> DeDentro {
+        match n {
+            n if n <= 0 => DeDentro::Nada,
+            n if n & 8 != 0 => DeDentro::Buscando,
+            n if n & 2 != 0 => DeDentro::EnLaBios,
+            n if n & 16 != 0 => DeDentro::NoEsta,
+            _ => DeDentro::Callada,
+        }
+    }
+}
+/// Cómo está la de dentro; con `busca`, la busca (tarda unos 15 segundos, aparte).
+pub fn de_dentro(busca: bool) -> DeDentro {
+    // SEGURIDAD: no lleva direcciones.
+    DeDentro::de(unsafe { llama4(N, 5, busca as i64, 0, 0) })
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum NoVa {

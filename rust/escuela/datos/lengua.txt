@@ -1,0 +1,485 @@
+# Escrito para Ru Flux.
+# ort|edad|palabra con hueco|letra buena|letra mala|regla
+ort|8|ár_ol|b|v|
+ort|8|_entana|v|b|
+ort|8|_razo|b|v|br
+ort|8|ca_ra|b|v|br
+ort|8|_lanco|b|v|br
+ort|8|ha_lar|b|v|br
+ort|8|ca_po|m|n|mp
+ort|8|ca_biar|m|n|mp
+ort|8|bo_billa|m|n|mp
+ort|8|so_brero|m|n|mp
+ort|8|_ueso|q|c|que
+ort|8|_uince|q|c|que
+ort|8|_apato|z|c|za
+ort|8|_ielo|c|z|ce
+ort|8|_ereza|c|z|ce
+ort|8|_uevo|h|g|hue
+ort|8|gu_tarra|i|y|
+ort|8|_irafa|j|g|
+ort|8|_ente|g|j|gen
+ort|8|pá_aro|j|g|
+ort|9|escri_ir|b|v|bir
+ort|9|reci_ir|b|v|bir
+ort|9|vi_ir|v|b|bir
+ort|9|ser_ir|v|b|bir
+ort|9|canta_a|b|v|aba
+ort|9|juga_an|b|v|aba
+ort|9|in_ierno|v|b|nv
+ort|9|en_iar|v|b|nv
+ort|9|nue_o|v|b|avo
+ort|9|octa_o|v|b|avo
+ort|9|amari_o|ll|y|illo
+ort|9|bolsi_o|ll|y|illo
+ort|9|a_udar|y|ll|
+ort|9|_ave|ll|y|
+ort|9|ga_ina|ll|y|
+ort|9|_oyo|h|j|
+ort|9|le_ó|y|ll|yer
+ort|9|corri_ió|g|j|gir
+ort|9|reco_er|g|j|gir
+ort|9|te_er|j|g|teger
+ort|9|cru_ir|j|g|teger
+ort|10|_ueco|h|g|hue
+ort|10|_uérfano|h|g|hue
+ort|10|_ierba|h|y|hie
+ort|10|_ierro|h|y|hie
+ort|10|via_e|j|g|aje
+ort|10|gara_e|j|g|aje
+ort|10|di_e|j|g|dije
+ort|10|tra_eron|j|g|dije
+ort|10|prote_er|g|j|gir
+ort|10|a_ua|g|j|
+ort|10|e_amen|x|s|
+ort|10|e_plicar|x|s|expl
+ort|10|e_presar|x|s|expl
+ort|10|ama_ilidad|b|v|bilidad
+ort|10|posi_ilidad|b|v|bilidad
+ort|10|_isiesto|b|v|bi
+ort|10|_icicleta|b|v|bi
+ort|10|estu_e|v|b|uve
+ort|10|tu_ieron|v|b|uve
+ort|11|a_sorber|b|v|bcons
+ort|11|o_tener|b|v|bcons
+ort|11|o_jeto|b|v|bcons
+ort|11|ad_ertir|v|b|dv
+ort|11|ad_erbio|v|b|dv
+ort|11|sua_e|v|b|avo
+ort|11|bre_e|v|b|avo
+ort|11|contribu_ó|y|ll|yer
+ort|11|o_endo|y|ll|yer
+ort|11|e_traño|x|s|extra
+ort|11|e_tranjero|x|s|extra
+ort|11|e_céntrico|x|s|
+ort|11|e_pléndido|s|x|
+ort|11|e_trecho|s|x|
+ort|12|_ipopótamo|h|j|hipo
+ort|12|_idratar|h|j|hidr
+ort|12|_exágono|h|j|hidr
+ort|12|geolo_ía|g|j|logia
+ort|12|biolo_ía|g|j|logia
+ort|12|here_ía|j|g|
+ort|12|e_haustivo|x|s|
+ort|12|e_onerar|x|s|
+ort|13|prohi_ir|b|v|bir
+ort|13|e_uberante|x|s|
+ort|13|absor_er|b|v|
+ort|13|ambi_alente|v|b|
+ort|13|di_ergencia|v|b|
+ort|13|ob_io|v|b|bv
+ort|13|sub_ención|v|b|bv
+# reg|clave|regla|rule
+reg|br|Delante de r o de l se escribe b.|Before r or l, write b.
+reg|mp|Delante de p y de b se escribe m.|Before p and b, write m.
+reg|que|El sonido k delante de e, i se escribe qu.|The k sound before e, i is written qu.
+reg|za|Con a, o, u se escribe z.|With a, o, u, write z.
+reg|ce|Con e, i se escribe c.|With e, i, write c.
+reg|hue|Las palabras que empiezan por hue llevan h.|Words that begin with hue have an h.
+reg|hie|Las palabras que empiezan por hie llevan h.|Words that begin with hie have an h.
+reg|gen|Las palabras que empiezan por gen llevan g.|Words that begin with gen have a g.
+reg|bir|Los verbos en -bir llevan b, menos hervir, servir y vivir.|Verbs in -bir have b, except hervir, servir and vivir.
+reg|aba|El pasado en -aba, -aban siempre lleva b.|The past in -aba, -aban always has b.
+reg|nv|Después de n se escribe v.|After n, write v.
+reg|avo|Los adjetivos en -avo, -ave, -evo, -eve llevan v.|Adjectives in -avo, -ave, -evo, -eve have v.
+reg|illo|Las palabras en -illo, -illa llevan ll.|Words in -illo, -illa have ll.
+reg|yer|En las formas de los verbos, entre vocales, va y: leyó, oyendo.|In verb forms, between vowels, write y: leyó, oyendo.
+reg|gir|Los verbos en -ger, -gir llevan g, menos tejer y crujir.|Verbs in -ger, -gir have g, except tejer and crujir.
+reg|teger|Tejer y crujir son las excepciones: llevan j.|Tejer and crujir are the exceptions: they have j.
+reg|aje|Las palabras en -aje llevan j.|Words in -aje have j.
+reg|dije|Los pasados de decir y traer llevan j: dije, trajeron.|The past forms of decir and traer have j: dije, trajeron.
+reg|expl|Las palabras que empiezan por expl- y expr- llevan x.|Words that begin with expl- and expr- have x.
+reg|extra|Lo que empieza por extra- lleva x.|What begins with extra- has x.
+reg|bilidad|Las palabras en -bilidad llevan b, menos movilidad y civilidad.|Words in -bilidad have b, except movilidad and civilidad.
+reg|bi|Lo que empieza por bi- (dos) lleva b.|What begins with bi- (two) has b.
+reg|uve|Los pasados en -uve llevan v: tuve, estuve.|Past forms in -uve have v: tuve, estuve.
+reg|bcons|Delante de otra consonante se escribe b.|Before another consonant, write b.
+reg|dv|Después de d se escribe v.|After d, write v.
+reg|bv|Después de b se escribe v: obvio, subvención.|After b, write v: obvio, subvención.
+reg|hipo|Lo que empieza por hipo- o hiper- lleva h.|What begins with hipo- or hiper- has h.
+reg|hidr|Lo que empieza por hidr- (agua) o hexa- (seis) lleva h.|What begins with hidr- (water) or hexa- (six) has h.
+reg|logia|Las palabras en -logía llevan g.|Words in -logía have g.
+# sil|edad|palabra partida en sílabas|la fuerte, contando desde el final
+sil|8|me-sa|2
+sil|8|pa-to|2
+sil|8|sol|1
+sil|8|ca-ba-llo|2
+sil|8|ca-mión|1
+sil|8|ár-bol|2
+sil|8|ra-tón|1
+sil|8|plá-ta-no|3
+sil|8|co-che|2
+sil|8|flor|1
+sil|8|za-pa-to|2
+sil|8|pe-lo-ta|2
+sil|8|lá-piz|2
+sil|9|pá-ja-ro|3
+sil|9|pa-red|1
+sil|9|ma-ri-po-sa|2
+sil|9|re-loj|1
+sil|9|te-lé-fo-no|3
+sil|9|ciu-dad|1
+sil|9|hue-vo|2
+sil|9|puer-ta|2
+sil|9|ca-ra-col|1
+sil|9|fút-bol|2
+sil|9|mú-si-ca|3
+sil|9|ja-món|1
+sil|9|li-bro|2
+sil|10|ín-di-ce|3
+sil|10|tí-o|2
+sil|10|rí-o|2
+sil|10|le-ón|1
+sil|10|pa-ís|1
+sil|10|bú-ho|2
+sil|10|a-é-re-o|3
+sil|10|cons-truir|1
+sil|10|his-to-ria|2
+sil|10|a-gua|2
+sil|10|pei-ne|2
+sil|10|mur-cié-la-go|3
+sil|10|di-fí-cil|2
+sil|10|a-zú-car|2
+sil|11|te-a-tro|2
+sil|11|hé-ro-e|3
+sil|11|ma-íz|1
+sil|11|ba-úl|1
+sil|11|a-ho-ra|2
+sil|11|cien-cia|2
+sil|11|trans-por-te|2
+sil|11|a-e-ro-puer-to|2
+sil|11|lim-piáis|1
+sil|11|bio-lo-gí-a|2
+sil|11|cons-ti-tu-ción|1
+sil|12|po-é-ti-co|3
+sil|12|ca-ó-ti-co|3
+sil|12|ins-truc-ción|1
+sil|12|ve-hí-cu-lo|3
+sil|12|pro-hi-bi-do|2
+sil|12|pers-pec-ti-va|2
+sil|12|a-ve-ri-güéis|1
+sil|12|sub-ma-ri-no|2
+# til|edad|palabra (las malas se hacen cambiando o quitando la tilde)
+til|8|ratón
+til|8|árbol
+til|8|lápiz
+til|8|camión
+til|8|sofá
+til|8|café
+til|8|jardín
+til|8|león
+til|8|rápido
+til|8|mágico
+til|9|pájaro
+til|9|lámpara
+til|9|semáforo
+til|9|película
+til|9|túnel
+til|10|brújula
+til|10|miércoles
+til|9|plátano
+til|9|difícil
+til|9|corazón
+til|9|autobús
+til|9|sábado
+til|9|bolígrafo
+til|9|fácil
+til|10|murciélago
+til|10|azúcar
+til|10|cárcel
+til|10|relámpago
+til|10|océano
+til|10|allí
+til|10|útil
+til|10|matemáticas
+til|10|exámenes
+til|11|país
+til|11|baúl
+til|11|energía
+til|11|policía
+til|11|raíz
+til|11|geografía
+til|11|héroe
+til|11|jóvenes
+til|12|carácter
+til|12|imágenes
+til|12|huésped
+til|12|bíceps
+til|12|césped
+til|12|espécimen
+til|12|régimen
+# dia|edad|frase con hueco|buena;mala|porque|why
+dia|10|___ hermano juega al tenis.|Mi;Mí|Mi, sin tilde, dice de quién es.|Mi without an accent tells whose it is.
+dia|10|¿Este regalo es para ___?|mí;mi|Mí, con tilde, es la persona: para mí.|Mí with an accent is the person: para mí.
+dia|10|¿Vienes ___ también?|tú;tu|Tú, con tilde, es la persona.|Tú with an accent is the person.
+dia|10|No olvides ___ mochila.|tu;tú|Tu, sin tilde, dice de quién es.|Tu without an accent tells whose it is.
+dia|10|___ llegó el primero.|Él;El|Él, con tilde, es la persona.|Él with an accent is the person.
+dia|10|___ perro ladra mucho.|El;Él|El, sin tilde, acompaña a un nombre.|El without an accent goes with a noun.
+dia|11|___, quiero ir contigo.|Sí;Si|Sí, con tilde, es afirmar.|Sí with an accent means yes.
+dia|11|___ llueve, no salimos.|Si;Sí|Si, sin tilde, pone una condición.|Si without an accent sets a condition.
+dia|11|Quiero ___ sopa.|más;mas|Más, con tilde, es cantidad.|Más with an accent is a quantity.
+dia|11|¿Te apetece un ___?|té;te|Té, con tilde, es la bebida.|Té with an accent is the drink.
+dia|11|¿___ hora es?|Qué;Que|En las preguntas, qué lleva tilde.|In questions, qué has an accent.
+dia|11|Creo ___ va a nevar.|que;qué|No pregunta nada: sin tilde.|It does not ask anything: no accent.
+dia|11|No ___ la respuesta.|sé;se|Sé, con tilde, es de saber.|Sé with an accent comes from saber.
+dia|11|Ana ___ lava las manos.|se;sé|Se, sin tilde, es el pronombre.|Se without an accent is the pronoun.
+dia|12|¿___ vives?|Dónde;Donde|En las preguntas lleva tilde.|In questions it has an accent.
+dia|12|Esta es la casa ___ nací.|donde;dónde|No pregunta: sin tilde.|It does not ask: no accent.
+dia|12|Quiero que me ___ la razón.|dé;de|Dé, con tilde, es de dar.|Dé with an accent comes from dar.
+dia|12|No vino ___ estaba enfermo.|porque;por qué;porqué|Da la causa: porque, junto y sin tilde.|It gives the cause: porque, one word, no accent.
+dia|12|¿___ no viniste?|Por qué;Porque;Porqué|Pregunta: por qué, separado y con tilde.|A question: por qué, two words, with an accent.
+dia|13|Nadie sabe el ___ de su enfado.|porqué;porque;por qué|Es un nombre (el motivo): porqué, junto y con tilde.|It is a noun (the reason): porqué, one word, with an accent.
+dia|13|___ no ha llegado el tren.|Aún;Aun|Aún, con tilde, es todavía.|Aún with an accent means still.
+dia|13|___ con frío, salió a correr.|Aun;Aún|Aun, sin tilde, es incluso.|Aun without an accent means even.
+# hom|edad|frase con hueco|buena;mala|porque|why
+hom|8|Mañana vamos ___ jugar al parque.|a;ha;ah|A, sin h: preposición. Ha es de haber.|A without h is a preposition. Ha comes from haber.
+hom|8|El niño ___ comido una pera.|ha;a;ah|Ha, con h, es de haber.|Ha with h comes from haber.
+hom|8|¡___, qué susto!|Ah;Ha;A|Ah es para exclamar.|Ah is an exclamation.
+hom|8|Mi hermana ___ siete años.|tiene;tine;tyene|Se dice y se escribe tie-ne.|It is said and written tie-ne.
+hom|8|Me duele la ___.|mano;manos;mana|Es una sola: la mano.|Only one: la mano.
+hom|8|Los perros ___ en el parque.|corren;corre;corremos|Son varios: corren.|There are several: corren.
+hom|8|La nieve es ___.|blanca;blanco;blancas|Nieve es femenino y singular.|Nieve is feminine and singular.
+hom|8|Ayer ___ a la playa.|fui;voy;iré|Ayer ya pasó: fui.|Yesterday is over: fui.
+hom|8|Hemos visto dos ___.|peces;pezes;pez|Pez, en plural, cambia la z por c: peces.|In the plural, pez changes z to c: peces.
+hom|9|He dibujado tres ___.|lápices;lápizes;lápiz|La z del final pasa a c: lápices.|The final z becomes c: lápices.
+hom|9|___ un gato en el tejado.|Hay;Ahí;Ay|Hay es de haber: existe.|Hay comes from haber: there is.
+hom|9|El libro está ___, en la mesa.|ahí;hay;ay|Ahí es un lugar.|Ahí is a place.
+hom|9|¡___, me he pinchado!|Ay;Hay;Ahí|¡Ay! es una queja.|¡Ay! is a cry of pain.
+hom|9|Ayer ___ mucho frío.|hizo;izo;hiso|Hizo, con h, es de hacer.|Hizo with h comes from hacer.
+hom|9|El barco lanzó una ___ al mar.|red;rez;ret|Red acaba en d: en plural, redes.|Red ends in d: the plural is redes.
+hom|10|Voy a ___ si ha llegado.|ver;haber;a ver|Ver es mirar.|Ver means to look.
+hom|10|Tiene que ___ una solución.|haber;a ver;haver|Haber: existir.|Haber: to exist.
+hom|10|___, enséñame el dibujo.|A ver;Haber;Aver|A ver, separado: vamos a mirar.|A ver, two words: let us see.
+hom|10|El pájaro ___ sobre el lago.|voló;boló;voyó|De volar, con v.|From volar, with v.
+hom|10|He ___ la puerta con llave.|abierto;habierto;avierto|De abrir: sin h y con b.|From abrir: no h, and with b.
+hom|11|Ayer me ___ una abeja.|picó;pico;pica|Pasado: la fuerza va al final, con tilde.|Past tense: the stress is at the end, with an accent.
+hom|11|La ___ rodeaba el castillo.|valla;vaya;baya|Valla es una cerca; vaya, de ir; baya, un fruto.|Valla is a fence; vaya comes from ir; baya is a fruit.
+hom|11|Espero que ___ todo bien.|vaya;valla;baya|Vaya es de ir.|Vaya comes from ir.
+hom|11|El río se ___ con la lluvia.|desbordó;desvordó;desbordo|Con b, de borde, y tilde de pasado.|With b, from borde, and the accent of the past.
+hom|12|No he ___ nada malo.|hecho;echo;hechado|Hecho, con h, es de hacer.|Hecho with h comes from hacer.
+hom|12|Yo ___ sal a la sopa.|echo;hecho;hecho de|Echar no lleva h.|Echar has no h.
+hom|12|___ de clases, nadie quería jugar.|Aparte;A parte;Haparte|Aparte, junto.|Aparte, one word.
+hom|12|___ a mi abuela.|Echo de menos;Hecho de menos;Echo demenos|Echar de menos, sin h.|Echar de menos, without h.
+hom|13|No quiero esto, ___ lo otro.|sino;si no;sinó|Sino, junto, opone una cosa a otra.|Sino, one word, opposes one thing to another.
+hom|13|___ estudias, no aprobarás.|Si no;Sino;Sinó|Si no, separado: condición.|Si no, two words: a condition.
+# sin|edad|palabra|sinónimo
+sin|8|contento|alegre
+sin|8|bonito|hermoso
+sin|8|rápido|veloz
+sin|8|empezar|comenzar
+sin|8|terminar|acabar
+sin|8|caminar|andar
+sin|8|colegio|escuela
+sin|8|delgado|flaco
+sin|8|coche|automóvil
+sin|8|regalo|obsequio
+sin|9|enfadado|enojado
+sin|9|perro|can
+sin|9|mirar|observar
+sin|9|médico|doctor
+sin|9|miedo|temor
+sin|9|contestar|responder
+sin|9|pelo|cabello
+sin|9|barco|nave
+sin|10|ayudar|auxiliar
+sin|10|valiente|intrépido
+sin|10|cansado|agotado
+sin|10|romper|quebrar
+sin|10|lugar|sitio
+sin|10|burro|asno
+sin|11|extraño|raro
+sin|11|tranquilo|sosegado
+sin|11|elegir|escoger
+sin|11|cima|cumbre
+sin|11|mentira|embuste
+sin|12|abundante|copioso
+sin|12|breve|conciso
+sin|12|ocultar|esconder
+sin|12|tozudo|terco
+sin|13|efímero|pasajero
+sin|13|perspicaz|sagaz
+sin|13|erudito|sabio
+sin|14|locuaz|hablador
+sin|14|ineludible|inevitable
+# ant|edad|palabra|contrario
+ant|8|alto|bajo
+ant|8|día|noche
+ant|8|frío|calor
+ant|8|abrir|cerrar
+ant|8|subir|bajar
+ant|8|limpio|sucio
+ant|8|largo|corto
+ant|8|lleno|vacío
+ant|8|reír|llorar
+ant|8|dentro|fuera
+ant|9|fácil|difícil
+ant|9|fuerte|débil
+ant|9|encender|apagar
+ant|9|recordar|olvidar
+ant|9|ganar|perder
+ant|9|rico|pobre
+ant|9|dulce|amargo
+ant|10|verdadero|falso
+ant|10|antiguo|moderno
+ant|10|valiente|cobarde
+ant|10|aumentar|disminuir
+ant|10|entrada|salida
+ant|11|generoso|tacaño
+ant|11|ruido|silencio
+ant|11|ancho|estrecho
+ant|11|unir|separar
+ant|12|optimista|pesimista
+ant|12|permitir|prohibir
+ant|12|superficial|profundo
+ant|12|construir|destruir
+ant|13|escaso|copioso
+ant|13|humilde|soberbio
+ant|13|efímero|duradero
+ant|14|ignorante|erudito
+# cla|edad|frase con la palabra entre []|clase
+cla|8|El [gato] duerme en el sofá.|sustantivo
+cla|8|Mi prima [canta] muy bien.|verbo
+cla|8|Tengo una bici [roja].|adjetivo
+cla|8|La [luna] brilla.|sustantivo
+cla|8|Los niños [juegan] en el patio.|verbo
+cla|8|Es un perro [pequeño].|adjetivo
+cla|8|La [mesa] está puesta.|sustantivo
+cla|8|El tren [llegó] tarde.|verbo
+cla|9|El agua está [fría].|adjetivo
+cla|9|[Los] zapatos son nuevos.|determinante
+cla|9|[Un] pájaro se posó en la rama.|determinante
+cla|9|La [alegría] se contagia.|sustantivo
+cla|9|[Este] cuento me gusta.|determinante
+cla|10|[Ella] vive en Cuenca.|pronombre
+cla|10|El caracol se mueve [lentamente].|adverbio
+cla|10|[Nosotros] iremos en tren.|pronombre
+cla|10|Hemos comido [bien].|adverbio
+cla|10|[Mi] hermana es ingeniera.|determinante
+cla|10|La casa está [lejos].|adverbio
+cla|11|El vaso es [de] cristal.|preposición
+cla|11|Voy [con] mis amigos.|preposición
+cla|11|Pan [y] queso.|conjunción
+cla|11|Quiero ir, [pero] no puedo.|conjunción
+cla|11|El libro está [sobre] la mesa.|preposición
+cla|11|¿Té [o] café?|conjunción
+cla|12|[Aquella] montaña está nevada.|determinante
+cla|12|[Nadie] lo sabía.|pronombre
+cla|12|Vino [hacia] nosotros.|preposición
+cla|12|Lo haré [mañana].|adverbio
+cla|12|Me duele, [aunque] poco.|conjunción
+cla|13|Habla [demasiado].|adverbio
+cla|13|[Alguien] ha llamado.|pronombre
+cla|13|No vino [porque] llovía.|conjunción
+cla|13|El [azul] es mi color favorito.|sustantivo
+# suj|edad|sujeto|predicado
+suj|10|El perro de Marta|ladra a los coches
+suj|10|Mis abuelos|viven en un pueblo
+suj|10|La profesora de música|toca el violín
+suj|10|Las nubes negras|traen lluvia
+suj|10|Ana y Luis|preparan una tarta
+suj|11|El equipo de mi barrio|ganó el partido
+suj|11|Los árboles del parque|perdieron las hojas
+suj|11|Una tormenta de verano|inundó la plaza
+suj|12|La mayoría de los insectos|tiene seis patas
+suj|12|Aquel viejo faro|guía a los barcos
+# irr|edad|infinitivo|tiempo|yo|tú|él|nosotros|vosotros|ellos
+irr|9|ser|presente|soy|eres|es|somos|sois|son
+irr|9|ir|presente|voy|vas|va|vamos|vais|van
+irr|9|tener|presente|tengo|tienes|tiene|tenemos|tenéis|tienen
+irr|9|hacer|presente|hago|haces|hace|hacemos|hacéis|hacen
+irr|9|jugar|presente|juego|juegas|juega|jugamos|jugáis|juegan
+irr|10|ir|pasado|fui|fuiste|fue|fuimos|fuisteis|fueron
+irr|10|tener|pasado|tuve|tuviste|tuvo|tuvimos|tuvisteis|tuvieron
+irr|10|hacer|pasado|hice|hiciste|hizo|hicimos|hicisteis|hicieron
+irr|10|decir|presente|digo|dices|dice|decimos|decís|dicen
+irr|10|poder|presente|puedo|puedes|puede|podemos|podéis|pueden
+irr|11|decir|pasado|dije|dijiste|dijo|dijimos|dijisteis|dijeron
+irr|11|traer|pasado|traje|trajiste|trajo|trajimos|trajisteis|trajeron
+irr|11|andar|pasado|anduve|anduviste|anduvo|anduvimos|anduvisteis|anduvieron
+irr|11|poner|futuro|pondré|pondrás|pondrá|pondremos|pondréis|pondrán
+irr|11|salir|futuro|saldré|saldrás|saldrá|saldremos|saldréis|saldrán
+irr|12|conducir|pasado|conduje|condujiste|condujo|condujimos|condujisteis|condujeron
+irr|12|caber|presente|quepo|cabes|cabe|cabemos|cabéis|caben
+irr|12|haber|subjuntivo|haya|hayas|haya|hayamos|hayáis|hayan
+irr|12|ir|subjuntivo|vaya|vayas|vaya|vayamos|vayáis|vayan
+irr|12|saber|subjuntivo|sepa|sepas|sepa|sepamos|sepáis|sepan
+# reb|edad|verbo regular|para completar la frase
+reg2|8|cantar
+reg2|8|saltar
+reg2|8|comer
+reg2|8|vivir
+reg2|8|hablar
+reg2|8|beber
+reg2|8|subir
+reg2|8|bailar
+reg2|9|correr
+reg2|9|escribir
+reg2|9|abrir
+reg2|9|aprender
+reg2|9|nadar
+reg2|10|compartir
+reg2|10|vender
+reg2|10|ayudar
+reg2|11|decidir
+reg2|11|prometer
+reg2|11|viajar
+reg2|12|cumplir
+reg2|12|sorprender
+reg2|12|interrumpir
+# fra|edad|frase|
+fra|8|El sol calienta la arena de la playa|
+fra|8|Mi gato bebe leche|
+fra|8|Los pájaros cantan en el árbol|
+fra|8|Hoy comemos sopa de fideos|
+fra|8|La niña lee un cuento|
+fra|8|El tren llega a la estación|
+fra|9|Mañana iremos a ver el museo|
+fra|9|El panadero amasa la harina con agua|
+fra|10|Cuando llueve me gusta mirar por la ventana|
+fra|10|Mi hermana tiene una caja llena de dibujos|
+fra|11|Aunque hacía frío salimos a pasear|
+fra|12|No sabía que vivieras tan cerca de aquí|
+# lec|clave|edad|texto
+lec|faro|8|Olmo vive en un faro con su abuela Carmela. Cada tarde suben juntos los ciento veinte escalones para encender la luz. Un día la bombilla se rompió y Olmo hizo señales con una linterna hasta que llegó el barco del pan. Desde entonces los marineros lo llaman «el farero pequeño».
+lec|erizo|9|Al llegar el otoño, el erizo come todo lo que encuentra: escarabajos, lombrices y fruta caída. Así engorda para el invierno, porque pasará varios meses durmiendo en un nido de hojas secas. Durante ese sueño su corazón late muy despacio. Si haces una hoguera de hojas, mira antes por si hay un erizo dentro.
+lec|pan|10|Hace unos cinco mil años, en Egipto, alguien olvidó un trozo de masa al calor. Cuando volvió, la masa había crecido y estaba llena de burbujas. En vez de tirarla, la coció, y le salió un pan más blando que los de siempre. Eso es lo que cuentan algunos sobre el primer pan con levadura, aunque nadie lo vio y no se puede asegurar.
+lec|sal|12|Durante siglos la sal fue tan valiosa que se construyeron caminos solo para transportarla. No era por su sabor: sin neveras, la sal era la manera más segura de conservar la carne y el pescado. De ella viene la palabra «salario». Hoy es uno de los productos más baratos de la tienda, y los médicos recomiendan tomar poca.
+lec|bici|13|En muchas ciudades se discute si conviene quitar aparcamientos para hacer carriles bici. Los comerciantes temen perder clientes que llegan en coche. Quienes defienden los carriles responden que una calle con menos coches invita a pasear y a entrar en las tiendas. Los estudios dan resultados distintos según el barrio, así que quizá la respuesta no sea la misma para todas las calles.
+# q|clave|pregunta|bien;mal;mal
+q|faro|¿Con quién vive Olmo?|Con su abuela;Con un marinero;Con su padre
+q|faro|¿Qué hizo Olmo cuando se rompió la bombilla?|Señales con una linterna;Llamar por teléfono;Encender una hoguera
+q|faro|¿Qué traía el barco?|Pan;Bombillas;Peces
+q|faro|¿Cuántos escalones tiene el faro?|Ciento veinte;Veinte;Doscientos
+q|erizo|¿Por qué come tanto el erizo en otoño?|Para tener reservas en invierno;Porque hace calor;Para dar de comer a sus crías
+q|erizo|¿Dónde duerme en invierno?|En un nido de hojas;En un árbol;En el agua
+q|erizo|¿Qué le pasa a su corazón mientras duerme?|Late muy despacio;Late más deprisa;Se para
+q|erizo|¿Qué aconseja el texto?|Mirar las hojas antes de quemarlas;Dar leche a los erizos;Despertar a los erizos
+q|pan|¿Qué le pasó a la masa olvidada?|Creció y se llenó de burbujas;Se puso negra;Se la comió un animal
+q|pan|¿Cómo era el nuevo pan?|Más blando;Más duro;Más dulce
+q|pan|¿Es seguro que ocurrió así?|No, es lo que cuentan algunos;Sí, alguien lo vio;Sí, está escrito en una pirámide
+q|sal|¿Por qué era tan valiosa la sal?|Porque conservaba los alimentos;Porque era muy rara;Porque curaba a los enfermos
+q|sal|¿Qué palabra viene de «sal»?|Salario;Salida;Salto
+q|sal|¿Qué ha cambiado hoy?|Es barata y conviene tomar poca;Ya no existe;Es más cara que nunca
+q|bici|¿Qué temen los comerciantes?|Perder clientes;Que haya más ruido;Que suban los precios
+q|bici|¿Qué opina el texto al final?|Que puede depender de la calle;Que hay que quitar los coches;Que los carriles no sirven
+q|bici|¿Qué dicen los estudios?|Cosas distintas según el barrio;Que siempre se vende más;Que nadie va en bici

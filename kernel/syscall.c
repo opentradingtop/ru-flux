@@ -76,10 +76,10 @@ u64 syscall_dispatch(regs_t *r) {
     case 70: { FD(f, a); UCHK(b, c); UCHK(e, 8); i64 r = sock_recv(f, (void *)b, c, (int)d); if (r >= 0) { u32 ip; u16 pt; sock_from(f, &ip, &pt); ((u32 *)e)[0] = ip; ((u32 *)e)[1] = pt; } return r; }
     case 71: { FD(f, a); UCHK(b, 8); if (!f->is_sock) return E_INVAL; u32 ip; u16 pt; sock_from(f, &ip, &pt); ((u32 *)b)[0] = ip; ((u32 *)b)[1] = pt; return 0; }   /* el otro extremo de una conexion */
 
-    case 80: UCHK(a, b); return snd_write((void *)a, b);
+    case 80: UCHK(a, b); if (c) { UCHK(c, 8); u64 q = *(u64 *)c; i64 r = snd_mix(&q, (void *)a, b, d); *(u64 *)c = q; return r; } return snd_write((void *)a, b);   /* con c: mezclado con lo que ya suena, desde esa posicion */
     case 81: UCHK(a, b); return snd_info((char *)a, b);
     case 82: if ((int)a > 0) ec_con_sonido(); return snd_volume((int)a);
-    case 83: return snd_space();
+    case 83: if ((int)a == 2) return snd_pending(b) + snd_ahead(); return (int)a == 1 ? snd_corta() : snd_space();   /* 1: callar ya */
     case 84: { if (!rec_hay()) return E_NOSYS; int g = guard_aparato('M'); return g ? g : rec_start(); }
     case 85: UCHK(a, b); return rec_read((void *)a, b);
     case 86: rec_stop(); return 0;
@@ -124,7 +124,7 @@ u64 syscall_dispatch(regs_t *r) {
         return E_INVAL; }
     case 121: { if ((a == 1 || a == 2) && cur->proc->pid != 1) return E_ACCES;   /* limite de carga y bateria simulada: solo el escritorio */
         if (a == 3) { char m[48]; acpi_bat_ctl(3, (long)m, 0); UCHK(b, 48); memcpy((void *)b, m, 48); return 0; } return acpi_bat_ctl(a, b, c); }
-    case 109: { if (a >= 7 && a <= 11) return sess_cara(a, b, c, d); char pb[8] = "", pc[8] = ""; if (b && user_str((char *)b, pb, 8) < 0) return E_INVAL; if (c && user_str((char *)c, pc, 8) < 0) return E_INVAL; return sess_syscall(a, b ? pb : 0, c ? pc : 0); }
+    case 109: { if (a >= 7 && a <= 11) return sess_cara(a, b, c, d); char pb[32] = "", pc[8] = ""; if (b && user_str((char *)b, pb, a == 13 || a == 15 ? 32 : 8) < 0) return E_INVAL; if (c && user_str((char *)c, pc, 8) < 0) return E_INVAL; return sess_syscall(a, b ? pb : 0, c ? pc : 0); }
     case 108: { UCHK(b, c); extern long usbprn_write(int, const void *, long); return usbprn_write(a, (const void *)b, c); }
     case 106: { char n[16]; if (user_str((char *)a, n, 16) < 0) return E_INVAL; return blk_eject(n); }
     /* clonador: 0 desmontar todas las particiones de un disco (sin retirarlo), 1 contador de escrituras del disco,
@@ -142,12 +142,14 @@ u64 syscall_dispatch(regs_t *r) {
         { extern long serie_sys(long, long, void *, long); if (sess_guest()) return E_ACCES; if (a == 0) { if (d < 1 || d > 64) return E_INVAL; UCHK(c, d * 112); } else if (a == 1) UCHK(c, 16); else if (a == 2 || a == 3) UCHK(c, d); return serie_sys(a, b, (void *)c, d); }
 #endif
     case 127: { PATHW(p, a, 1); return acpi_guarda(p); }   /* tablas ACPI a un archivo, con el diagnostico */
-    case 128: return ps2_dedo(a != 0, cur->proc ? cur->proc->pid : 0);   /* panel tactil en "modo dedo" (para firmar): 1 si queda puesto */
-    case 126:   /* camaras USB (rust/nucleo/usb/camara.rs): 0 lista, 1 encender, 2 ultima imagen, 3 apagar, 4 cuantas hay encendidas */
+    case 128: if (a >= 2) { if (a > 4 || (a == 3 && cur->proc->pid != 1)) return E_ACCES; return ps2_panel((int)a - 2, b); }   /* panel tactil: 2 que hay, 3 gustos (solo el escritorio), 4 paquete de mentira (solo en maquina virtual) */
+        return ps2_dedo(a != 0, cur->proc ? cur->proc->pid : 0);   /* panel tactil en "modo dedo" (para firmar): 1 si queda puesto */
+    case 126:   /* camaras USB (rust/nucleo/usb/camara.rs): 0 lista, 1 encender, 2 ultima imagen, 3 apagar, 4 cuantas hay encendidas, 5 la de dentro
+                   de un X220 que no aparece (acpi_camara) */
 #ifndef __x86_64__
         return E_NOSYS;
 #else
-        { extern long camara_sys(long, long, void *, long); if (a == 4) return camara_sys(4, 0, 0, 0); if (sess_guest()) return E_ACCES; if (a == 0) { if (d < 1 || d > 4) return E_INVAL; UCHK(c, d * 380); } else if (a == 1) { UCHK(c, 28); int g = guard_aparato('C'); if (g) return g; } else if (a == 2) UCHK(c, d); return camara_sys(a, b, (void *)c, d); }
+        { extern long camara_sys(long, long, void *, long); if (a == 4) return camara_sys(4, 0, 0, 0); if (sess_guest()) return E_ACCES; if (a == 5) return acpi_camara(b); if (a == 0) { if (d < 1 || d > 4) return E_INVAL; UCHK(c, d * 380); } else if (a == 1) { UCHK(c, 28); int g = guard_aparato('C'); if (g) return g; } else if (a == 2) UCHK(c, d); return camara_sys(a, b, (void *)c, d); }
 #endif
     case 129:   /* WiFi (rust/nucleo/wifi.rs): 0 estado (128 bytes en b), 1 redes (48 bytes cada una, c bytes en b), 2 buscar,
                    3 conectar (nombre en b; c = largo del nombre | largo de la contrasena << 8; contrasena en d), 4 desconectar,
@@ -161,6 +163,15 @@ u64 syscall_dispatch(regs_t *r) {
           else if (a >= 3 && a <= 5) { if (sess_guest()) return E_ACCES; if (a != 4) { u64 n = c & 0xff, k = a == 3 ? (c >> 8) & 0xff : 0; if (n < 1 || n > 32 || k > 63) return E_INVAL; UCHK(b, n); if (k) UCHK(d, k); } }
           else if (a != 2) return E_INVAL;
           return wifi_sys(a, b, c, d); }
+#endif
+    case 130:   /* que frena al equipo (rust/nucleo/bus.rs): 0 lo medido (104 bytes en b), 1 lo que espera cada programa (24 bytes cada uno, c en total), 2 numeros de mentira (maquina virtual) */
+#ifndef __x86_64__
+        return E_NOSYS;
+#else
+        { extern long bus_sys(int, void *, u64); if (a == 0) UCHK(b, 104); else if (a == 1) { if (c > 65536) return E_INVAL; UCHK(b, c); } else if (a != 2) return E_INVAL; return bus_sys((int)a, a == 2 ? 0 : (void *)b, a == 2 ? b : c); }
+#endif
+#ifdef __x86_64__
+    case 131: { extern void lx_random(void *, u64); if (b > 4096) return E_INVAL; UCHK(a, b); lx_random((void *)a, b); return 0; }   /* b bytes al azar en a */
 #endif
     case 120: thread_exit((int)a);   /* terminar solo este hilo */
 #ifdef __x86_64__

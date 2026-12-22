@@ -23,7 +23,7 @@ subprocess.run([sys.executable, '-I', 'tools/mkinitrd.py', ini, rd, 'user/res', 
 subprocess.run([sys.executable, '-I', 'tools/mkimage.py', 'build/boot.bin', 'build/BOOTX64.EFI', 'build/KERNEL.BIN', ini, 'docs/LEEME.TXT', img, '--disk-bytes', str(400 << 20), '--docs', docs], check=True, stdout=subprocess.DEVNULL); os.truncate(img, 400 << 20)
 m = E('MODO', 'bios'); seg = E('SEG', '2')
 # Menu > Sistema > Terminal, con la pantalla de 1280x800
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2; F = 5; y0 = min(42 + F * 28, MH - 6 - 8 * 28); fy = MY + 42 + 28 * F + 14; ay = MY + y0 + 28 * 2 + 14
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; F = 6; y0 = min(42 + F * 28, MH - 6 - 9 * 28); fy = MY + 42 + 28 * F + 14; ay = MY + y0 + 28 * 2 + 14
 TERM = ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:2', 'click:400,300', 'sleep:0.3']
 ROTO = r'PANICO|excepcion|fallo de pagina|no contesta|ya estaban libres'
 for n in cuantos:

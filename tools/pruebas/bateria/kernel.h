@@ -16,3 +16,13 @@ static inline void udelay(int u) { (void)u; } static inline void mdelay_busy(int
 static inline u64 irq_save(void) { return 0; } static inline void irq_restore(u64 f) { (void)f; }
 #define kprintf printf
 #define __asm__(...) ((void)0)   /* el Mac de la prueba puede no ser x86 */
+/* y para la camara del X220: el puerto 0xB2 (peticiones al firmware), el modo ACPI y las camaras USB, de mentira */
+#define ZZ_PRUEBA 1
+typedef struct { int x; } task_t; task_t *kthread(const char *n, void (*f)(void *), void *a); void msleep(u64 ms);
+/* lo que usa el diagnostico (acpi_usb_interno, acpi_guarda) y aqui no se prueba */
+typedef struct { u8 bus, dev, fn, cls, sub, pif; u16 vendor, device; } pci_t; static pci_t pci_devs[1]; static int pci_count;
+static inline u32 pci_read(pci_t *p, int r) { (void)p; (void)r; return 0; } static inline u32 inl(u16 p) { (void)p; return 0; }
+#define R32(p) (*(volatile u32 *)(p))
+enum { O_WRITE = 1, O_CREATE = 2, O_TRUNC = 4 }; typedef struct { int x; } file_t;
+static inline int vfs_open(const char *r, int m, file_t **f) { (void)r; (void)m; (void)f; return -2; } static inline i64 vfs_write(file_t *f, const void *b, u64 n) { (void)f; (void)b; return n; } static inline void vfs_close(file_t *f) { (void)f; }
+typedef struct { char name[16]; } blkdev_t; extern blkdev_t *blkdevs[4]; extern int blk_count;

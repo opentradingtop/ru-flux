@@ -53,6 +53,9 @@ pub fn retira(num: u32) {
 }
 pub fn busca(nombre: &str) -> Option<Comun<Camara>> { CAMARAS.coge().iter().flatten().find(|p| p.nombre.texto() == nombre).cloned() }
 pub fn todas(mut f: impl FnMut(&Camara)) { CAMARAS.coge().iter().flatten().for_each(|c| f(c)) }
+/// Cuántas hay enchufadas (lo pregunta `kernel/acpi.c` al buscar la de un X220).
+#[unsafe(no_mangle)]
+extern "C" fn camara_cuantas() -> i32 { CAMARAS.coge().iter().flatten().count() as i32 }
 impl Camara {
     pub fn tamanos(&self) -> impl Iterator<Item = &Tamano> { self.que.tamanos.iter().filter(|t| t.tope() <= TOPE) }
     pub fn ocupada(&self) -> bool { self.ocupada.load(Acquire) }

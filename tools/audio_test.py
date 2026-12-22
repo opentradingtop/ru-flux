@@ -4,8 +4,8 @@ abre y toca ese MP3. QEMU guarda en un WAV lo que suena por la tarjeta; aqui se 
 frecuencia y duracion). Uso: audio_test.py DIR_SALIDA"""
 import math, os, shutil, struct, subprocess, sys
 out = sys.argv[1]; os.makedirs(out, exist_ok=True); SND = os.path.join(out, 'sonido.wav')
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2
-FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps']]
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
+FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
 k = [0]
 def M(b, h=500):
     f = [i for i, l in enumerate(FAM) if b in l][0]; L = FAM[f]; i = L.index(b); y0 = max(42, min(42 + f * 28, MH - 6 - len(L) * 28)); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
@@ -18,7 +18,7 @@ def steps(record):
     g, st = M('grabadora', 400); s += st; row = 156 + 8
     if record:   # MP3 (el boton WAV/MP3) y grabar 2,5 s; la lista va por nombre al reves: voz-... primero, tono.wav despues
         s += [at(g, 160, 92), 'sleep:0.4', 'shot:a-opciones', 'key:spc', 'wait:grabacion iniciada mp3 2', 'sleep:2.5', 'key:spc', 'wait:grabacion guardada', 'sleep:0.5']; row += 22
-    s += [at(g, 60, row), 'sleep:0.3', at(g, 220, 400 - 22), 'wait:mp3 convertido', 'sleep:0.5', 'shot:a-convertido', at(g, 50, 400 - 22), 'wait:mp3 abierto', 'sleep:1.5', 'shot:a-musica', 'key:spc', 'wait:reproduccion terminada', 'sleep:3']   # lo ultimo aun esta en el bufer de la tarjeta
+    s += [at(g, 60, row), 'sleep:0.3', at(g, 220, 400 - 22), 'wait:mp3 convertido', 'sleep:0.5', 'shot:a-convertido', at(g, 50, 400 - 22), 'wait:musica: toca 1', 'sleep:0.3', 'shot:a-musica', 'wait:musica: acaba', 'sleep:3']   # lo ultimo aun esta en el bufer de la tarjeta
     return s
 logs = ''
 for name, q, rec in [('grabar', '-audiodev none,id=au -device intel-hda -device hda-duplex,audiodev=au', 1), ('sonido', f'-audiodev wav,id=au,path={SND} -device intel-hda -device hda-output,audiodev=au', 0)]:
@@ -30,7 +30,7 @@ for name, q, rec in [('grabar', '-audiodev none,id=au -device intel-hda -device 
 log = logs
 def need(t):
     if t not in log: print('audio: FALLO, falta:', t); sys.exit(1)
-for t in ['grabacion iniciada mp3 2', 'mp3 convertido', 'mp3 abierto 44100 Hz 1 canales', 'reproduccion terminada']: need(t)
+for t in ['grabacion iniciada mp3 2', 'mp3 convertido', 'musica: toca 1', 'musica: acaba']: need(t)
 import re
 g_ = re.search(r'grabacion guardada (\d+) bytes', log); kb = int(g_.group(1)) if g_ else 0
 if kb < 30000 or kb % 384: print('audio: FALLO, grabacion MP3 de', kb, 'bytes (cuadros de 384 bytes a 128 kbps y 48 kHz)'); sys.exit(1)
@@ -49,5 +49,5 @@ def info(rate, x):
     return dur, zc / 2 / dur, math.sqrt(sum(v * v for v in seg) / len(seg))
 d0, f0, r0 = info(*wav('user/res/tono.wav')); d1, f1, r1 = info(*wav(SND))
 print('original: %.3f s, %.1f Hz, rms %.0f | sonado: %.3f s, %.1f Hz, rms %.0f' % (d0, f0, r0, d1, f1, r1))
-if abs(d1 - d0) > 0.05 or abs(f1 - f0) > f0 * 0.02 or not 0.3 < r1 / r0 < 3: print('audio: FALLO, el sonido no coincide'); sys.exit(1)
+if abs(d1 - d0) > 0.05 or abs(f1 - f0) > f0 * 0.02 or not 0.5 < r1 / r0 < 0.6: print('audio: FALLO, el sonido no coincide'); sys.exit(1)
 print('audio: OK')

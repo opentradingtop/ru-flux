@@ -19,11 +19,11 @@ img = os.path.join(out, 'stick.img'); shutil.copy('build/zunzun.img', img)
 imgfs.put(img, {'DOCS/foto.png': png(160, 90)})
 
 # el terminal, desde el menu (igual que tools/firmar_test.py)
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
 def fam_y(f): return MY + 42 + 28 * f + 14
 def app_y(f, i, n): y0 = max(42, min(42 + f * 28, MH - 6 - n * 28)); return MY + y0 + 28 * i + 14
 def menu_inicio(f, i, n): return ['click:50,782', 'sleep:0.6', f'move:100,{fam_y(f)}', 'sleep:0.5', f'move:350,{app_y(f, i, n)}', 'sleep:0.3', f'click:350,{app_y(f, i, n)}', 'sleep:2']
-s = ['wait:escritorio listo', 'wait:vfs: /sys', 'sleep:1'] + menu_inicio(5, 2, 8) + ['click:400,300', 'type:escritor\\n', 'wait:escritor listo', 'sleep:2', 'shot:vacio']
+s = ['wait:escritorio listo', 'wait:vfs: /sys', 'sleep:1'] + menu_inicio(6, 2, 9) + ['click:400,300', 'type:escritor\\n', 'wait:escritor listo', 'sleep:2', 'shot:vacio']
 
 # lo que se pulsa, desde la esquina de la ventana (la anota el Escritor: "escritor listo X,Y"); igual que en escritor.c
 ORIGEN = r'escritor listo (\d+),(\d+)'

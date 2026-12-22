@@ -5,7 +5,7 @@ import os, re, subprocess, sys
 out = sys.argv[1]; os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 Q = ('-M q35 -smp 4 -device pcie-root-port,id=r1,chassis=1 -device pcie-root-port,id=r2,chassis=2 -device e1000e,bus=r1,netdev=n -netdev user,id=n '
      '-device qemu-xhci,bus=r2,id=x -device usb-tablet,bus=x.0 -device usb-kbd,bus=x.0 -device pci-bridge,id=b1,chassis_nr=3 -device ahci,bus=b1,addr=3')
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2; f, i, n = 5, 2, 8
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; f, i, n = 6, 2, 9
 y0 = max(42, min(42 + f * 28, MH - 6 - n * 28)); ay = MY + y0 + 28 * i + 14; fy = MY + 42 + 28 * f + 14
 s = ['wait:escritorio listo', 'sleep:2', 'click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:1.5',
      'type:acerca\\n', 'wait:acerca abierto', 'sleep:1', 'shot:acerca', 'key:esc', 'sleep:1', 'type:sysmon\\n', 'wait:monitor abierto', 'sleep:2', 'shot:monitor', 'key:alt-f4', 'sleep:1']

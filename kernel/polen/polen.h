@@ -35,7 +35,10 @@ u64 lx_ms(void);
 #define PR_X 4
 struct node;
 typedef struct { u64 lo, hi, off; struct node *n; u32 prot, fl; } vma_t;
-typedef struct { int refs; u64 cr3; vma_t **v; int n, cap, last; u64 brk0, brk, top; u64 rss; } lxmm_t;
+#define NHUECO 36
+/* zona i de la lista: ver vgap en mem.c */
+#define ZN(mm, i) ((mm)->v[(i) < (mm)->g ? (i) : (i) + (mm)->cap - (mm)->n])
+typedef struct { int refs; u64 cr3; vma_t **v; int n, cap, g, last; u64 brk0, brk, top; u64 rss; u64 hueco[NHUECO]; } lxmm_t;   /* hueco: ver find_free en mem.c */
 lxmm_t *mm_new(u64 cr3); lxmm_t *mm_fork(lxmm_t *o); void mm_put(lxmm_t *mm); void mm_clear(lxmm_t *mm);
 int lx_fault(u64 a, u64 err);         /* 1 resuelto, 0 violacion de segmento, -1 mas alla del final del archivo (SIGBUS) */
 int lx_vma_ok(u64 a);
@@ -57,9 +60,9 @@ typedef struct node {
     struct node *parent; struct dent *ents; int nents;   /* carpetas */
     u64 **pg; u32 npg; u64 npages;                       /* paginas: bloques de 512 */
     struct zpk *z; u64 zoff, zsize;                      /* datos en el paquete */
-    char *link; int dev; void *sock; flk_t *lk; wq_t wq; int fl_ex, fl_sh; int wshare;
+    char *link; int dev; void *sock; flk_t *lk; wq_t wq; int fl_ex, fl_sh; int wshare; u64 cambio;   /* sube cada vez que se escribe: ver node_tocado */
 } node_t;
-typedef struct dent { struct dent *next, *hn; node_t *dir, *n; u32 h; u64 ck; char name[]; } dent_t;
+typedef struct dent { struct dent *next, **ant, *hn; node_t *dir, *n; u32 h; u64 ck; char name[]; } dent_t;
 #define NPROC_EXE 1
 #define S_IFMT 0170000
 #define S_IFSOCK 0140000
@@ -68,7 +71,7 @@ typedef struct dent { struct dent *next, *hn; node_t *dir, *n; u32 h; u64 ck; ch
 #define S_IFDIR 0040000
 #define S_IFCHR 0020000
 #define S_IFIFO 0010000
-node_t *node_new(int type, u32 mode); void node_ref(node_t *n); void node_put(node_t *n);
+node_t *node_new(int type, u32 mode); void node_tocado(node_t *n); void node_ref(node_t *n); void node_put(node_t *n);
 u64 node_page(node_t *n, u64 idx, int make);  /* direccion fisica de la pagina o 0 */
 u64 node_peek(node_t *n, u64 idx);            /* sin leer del paquete */
 int node_trunc(node_t *n, u64 size); i64 node_rw(node_t *n, u64 pos, u64 ubuf, void *kbuf, u64 len, int wr);
@@ -113,7 +116,7 @@ i64 tty_lee(void *o, u64 ub, u64 n); i64 tty_escribe(void *o, u64 ub, u64 n); lo
 long red_ordena(u32 rq, u64 a); u64 red_enlace(const void *pet, u64 n, u32 quien, void *o, u64 cabe); long red_ata(const void *b, u64 n);   /* rust/nucleo/red.rs: que redes hay */
 u32 v4l_cambios(void); int v4l_nombres(char (*o)[16], int n); long v4l_abre(const char *nombre, void **o); void v4l_suelta(void *o); node_t *v4l_memoria(void *o); u32 v4l_mira(void *o); long v4l_ordena(void *o, u32 rq, u64 a);
 long mic_abre(void); void mic_cierra(u32 m); long mic_anda(u32 m, int si); u64 mic_hay(u32 m); i64 mic_lee(u32 m, u64 ub, u64 n);
-node_t *fs_lookup(node_t *at, const char *path, int follow, int *err); int fs_mount(const char *zpk, node_t **root); void fs_path(node_t *n, char *o, int cap);
+node_t *fs_lookup(node_t *at, const char *path, int follow, int *err); int fs_mount(const char *zpk, node_t **root); void fs_olvida(node_t *root); void fs_path(node_t *n, char *o, int cap);
 node_t *fs_mk(node_t *dir, const char *name, int type, u32 mode);
 node_t *fs_create_at(int dfd, const char *path, int type, u32 mode, int *err);
 int lz4_dec(const u8 *s, u64 n, u8 *d, u64 cap);

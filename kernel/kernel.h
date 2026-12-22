@@ -178,8 +178,9 @@ void pci_enable(const pci_t *, int mem, int io, int master); u64 pci_bar(const p
 u16 pci_read16(const pci_t *, int); void pci_write16(const pci_t *, int, u16);
 
 /* --- acpi --- */
-void acpi_init(void); void acpi_poweroff(void); void acpi_reboot(void); int acpi_battery(int *o); void ec_con_sonido(void); void acpi_usb_interno(void); long acpi_guarda(const char *); long acpi_bat_ctl(int op, long a, long b);
+void acpi_init(void); void acpi_poweroff(void); void acpi_reboot(void); int acpi_battery(int *o); void ec_con_sonido(void); void acpi_usb_interno(void); int acpi_camara(int a); long acpi_guarda(const char *); long acpi_bat_ctl(int op, long a, long b);
 int ps2_dedo(int si, int pid);   /* panel Synaptics en "modo dedo" para firmar (rust/nucleo/entrada.rs) */
+long ps2_panel(int op, u64 v);   /* panel Synaptics: 0 que hay, 1 gustos, 2 paquete de mentira (rust/nucleo/entrada.rs) */
 
 /* --- bloques --- */
 typedef struct blkdev {
@@ -202,7 +203,8 @@ void ata_init(void); void ahci_init(void); void nvme_init(void); void sdhci_init
 #define O_TRUNC 8
 #define O_APPEND 16
 enum { E_OK = 0, E_NOENT = -2, E_IO = -5, E_BADF = -9, E_NOMEM = -12, E_EXIST = -17, E_NOTDIR = -20, E_ISDIR = -21, E_ACCES = -13, E_INVAL = -22, E_NOSPC = -28, E_ROFS = -30, E_NOTEMPTY = -39, E_NOSYS = -38, E_TIMEOUT = -110, E_CONN = -111 };
-typedef struct { u64 size; u32 is_dir; u32 mtime; char name[256]; } zdirent_t;
+typedef struct { u64 size; u32 is_dir; u32 mtime; char name[256]; } zdirent_t;   /* mtime: segundos desde 1970 en hora local, 0 si no se sabe */
+u32 dos_seg(u32 ts);
 struct mount;
 typedef struct file {
     struct mount *m; u64 pos, size; int flags, refs, is_sock; void *priv; u64 a, b, c, d;
@@ -224,7 +226,10 @@ i64 vfs_seek(file_t *, i64, int); void vfs_close(file_t *); int vfs_stat(const c
 int vfs_readdir(const char *, int, zdirent_t *); int vfs_mkdir(const char *); int vfs_unlink(const char *); int vfs_rename(const char *, const char *);
 void *vfs_slurp(const char *, u64 *); mount_t *vfs_resolve(const char *, const char **);
 /* sesion.c */
-int sess_path(char *p, int write); int sess_spawn_ok(const char *path); int sess_guest(void); int sess_has_pin(void); long sess_syscall(u64 op, const char *b, const char *c); long sess_cara(u64 op, u64 b, u64 c, u64 d);
+#ifdef __x86_64__   /* el modo ninos: rust/nucleo/ninos.rs */
+void ninos_pon(const void *a, u64 na, const void *l, u64 nl); int ninos_activo(const void *a, u64 na); int ninos_programa(const char *n); u32 ninos_nombre(const char *h); int ninos_consulta(const void *q, u64 n, void *o, u64 cabe); void ninos_ve(u32 ip); int ninos_ip(u32 ip); u32 ninos_dns(void);
+#endif
+int sess_path(char *p, int write); int sess_spawn_ok(const char *path); int sess_guest(void); int sess_ninos(void); int sess_modo(void); int sess_has_pin(void); long sess_syscall(u64 op, const char *b, const char *c); long sess_cara(u64 op, u64 b, u64 c, u64 d);
  int vfs_contig(const char *, u64, u64 *); void vfs_sync(void);
 typedef struct { char name[16]; char fstype[8]; char label[16]; u64 total, free_b; char dev[16]; u32 ro, pad; } zmount_t;
 int vfs_set_ro(const char *, int);
@@ -268,7 +273,7 @@ typedef struct netdev {
     u64 rxp, txp, rxb, txb;
 } netdev_t;
 void net_register(netdev_t *); void netdrv_init(void); void net_init(void);
-void wifi_init(void);   /* WiFi Intel 6205 (rust/nucleo/wifi.rs, solo 64 bits) */
+void wifi_init(void);   /* WiFi Intel 6205, 1000, 6200 y 6300 (rust/nucleo/wifi.rs, solo 64 bits) */
 typedef struct { u8 mac[6]; u8 up, dhcp, local; u32 ip, mask, gw, dns; u64 rxp, txp, rxb, txb; char name[8]; char kind[16]; } znet_t;
 /* guardia de red (guardia.c) */
 typedef struct { u64 t, t0; u32 seq, ip; u16 port; u8 proto, verdict; u32 count; char app[24]; char host[48]; u64 tx, rx; } gl_t;   /* verdict: 1 permitido, 2 bloqueado, 3 red local */
@@ -285,7 +290,7 @@ i64 sock_recv(file_t *, void *, u64, int timeout); int sock_bind(file_t *, int p
 void sock_close(file_t *); i64 sock_sendto(file_t *, u32, int, const void *, u64); file_t *sock_file(int type);
 
 /* --- sonido --- */
-void snd_init(void); i64 snd_write(const void *, u64); int snd_info(char *, int); int snd_volume(int); int snd_space(void); i64 snd_mix(u64 *pos, const void *, u64, u32 lim); u32 snd_pending(u64 pos); u32 snd_ahead(void); int snd_ok(void); extern void (*snd_hook)(void); int rec_start(void); i64 rec_read(void *, u64); void rec_stop(void); void rec_gain(int);
+void snd_init(void); i64 snd_write(const void *, u64); int snd_info(char *, int); int snd_volume(int); int snd_space(void); int snd_corta(void); i64 snd_mix(u64 *pos, const void *, u64, u32 lim); u32 snd_pending(u64 pos); u32 snd_ahead(void); int snd_ok(void); extern void (*snd_hook)(void); int rec_start(void); i64 rec_read(void *, u64); void rec_stop(void); void rec_gain(int);
 void backlight_init(void); int backlight_get(void); int backlight_set(int);
 
 int fd_alloc(file_t *);

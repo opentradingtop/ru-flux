@@ -253,7 +253,8 @@ int lx_enable(const char *zpk) {
 const char *lx_guard_name(proc_t *pp) { return pp->lx && !pp->lx->native ? pp->lx->pkg : 0; }
 void lx_init(void) { tsc0 = rdtsc(); u32 t[6]; rtc_read(t); real0 = epoch(t) * 1000000000UL; tm_task = kthread("polen", tm_fn, 0); }
 /* el reloj del equipo lleva la hora local: s son los segundos que hay que sumarle para tener la hora universal */
-void lx_set_offset(i64 s) { u32 t[6]; rtc_read(t); real0 = epoch(t) * 1000000000UL - lx_ns() + s * 1000000000L; }
+i64 lx_dif;
+void lx_set_offset(i64 s) { lx_dif = s; u32 t[6]; rtc_read(t); real0 = epoch(t) * 1000000000UL - lx_ns() + s * 1000000000L; }
 
 static lxt_t *found; static int want_tid; static void ftid(task_t *t, void *a) { if (t->lx && t->lx->tid == want_tid) found = t->lx; }
 static lxt_t *lxt_find(int tid) { found = 0; want_tid = tid; for (lxp_t *p = lx_procs; p && !found; p = p->next) if (p->p) lx_tasks(p->p, ftid, 0); return found; }

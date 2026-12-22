@@ -177,6 +177,8 @@ extern "C" fn hilo(_: *mut c_void) {
                     3 => w.g.raton(e.a, e.b, e.c as u32, e.d),
                     4 => w.g.mando(e.a as u32, e.b, e.c, e.d as u32),
                     5 => fuera |= !w.g.dedo(e.a, e.b, e.c as u32, e.d as u32, entrada::dedo_de()),
+                    6 => w.g.desliza(e.a, e.b, e.c != 0),
+                    7 => w.g.zoom(e.a),
                     _ => {}
                 }
             }

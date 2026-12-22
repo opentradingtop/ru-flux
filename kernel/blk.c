@@ -16,17 +16,26 @@ blkdev_t *blk_new(const char *prefix) {
     blkdev_t *d = kzalloc(sizeof *d); snprintf(d->name, 16, "%s%d", prefix, cnt[i].n++); d->present = 1;
     return d;
 }
+#ifdef __x86_64__
+u64 blk_us, blk_leidos, blk_escritos;   /* tiempo ocupado y bytes de todos los discos (el Monitor, rust/nucleo/bus.rs) */
+static void apunta(u64 t0, u64 n, int wr) { u64 k = tsc_khz / 1000; __atomic_fetch_add(&blk_us, (rdtsc() - t0) / (k ? k : 1), __ATOMIC_RELAXED); __atomic_fetch_add(wr ? &blk_escritos : &blk_leidos, n, __ATOMIC_RELAXED); }
+#define AHORA() rdtsc()
+#else
+#define AHORA() 0
+#define apunta(t, n, w) ((void)(t))
+#endif
 static int raw(blkdev_t *d, u64 lba, u32 n, void *b, int wr) {
     if (!d->present) return E_IO;
     if (lba + n > d->sectors) return E_INVAL;
     u8 *p = b; u32 max = MIN(d->maxsect ? d->maxsect : 256, BOUNCE / d->ssize);
-    mutex_lock(&d->lock); int r = 0;
+    mutex_lock(&d->lock); int r = 0; u64 t0 = AHORA(), todo = (u64)n * d->ssize;
     while (n && !r) {
         u32 c = MIN(n, max); u64 len = (u64)c * d->ssize;
         if (wr) { memcpy(d->bounce, p, len); r = d->write(d, lba, c, d->bounce); }
         else { r = d->read(d, lba, c, d->bounce); if (!r) memcpy(p, d->bounce, len); }
         p += len; lba += c; n -= c;
     }
+    apunta(t0, todo - (u64)n * d->ssize, wr);
     mutex_unlock(&d->lock);
     return r ? E_IO : 0;
 }
@@ -107,36 +116,59 @@ static void scan_parts(blkdev_t *d) {
     kfree(s);
 }
 
-/* ===== IDE / ATAPI (PIO) ===== */
+/* Esperar a un disco: lo normal es que conteste enseguida, y mientras se deja pasar a los demas; si tarda mas de un milisegundo, a dormir */
+static __attribute__((unused)) void paciencia(u64 desde) { if (rdtsc() - desde < tsc_khz) yield(); else msleep(1); }
+
+/* ===== IDE / ATAPI ===== */
 #ifdef __arm__
 /* la Raspberry Pi no tiene ATA, AHCI ni NVMe: solo la tarjeta SD (sdhci.c) */
 void ata_init(void) {} void ahci_init(void) {} void nvme_init(void) {}
 #else
-typedef struct { u16 io, ctl; int slave, atapi, lba48; } ata_t;
+typedef struct { u16 io, ctl, bm; int slave, atapi, lba48, mal; u32 *prd; } ata_t;   /* bm: puertos para mover los datos sin el procesador (0: no hay) */
 static int ata_wait(ata_t *a, u8 mask, u8 val, int ms) {
-    u64 end = ticks + ms;
-    for (;;) { u8 s = inb(a->io + 7); if (s != 0xFF && !(s & 0x80) && (s & 1) && val) return -1; if ((s & mask) == val) return 0; if (ticks > end) return -1; yield(); }
+    u64 end = ticks + ms, t0 = rdtsc();
+    for (;;) { u8 s = inb(a->io + 7); if (s != 0xFF && !(s & 0x80) && (s & 1) && val) return -1; if ((s & mask) == val) return 0; if (ticks > end) return -1; paciencia(t0); }
 }
 static void ata_sel(ata_t *a, u32 hi) { outb(a->io + 6, 0xE0 | a->slave << 4 | hi); udelay(2); }
-static int ata_rw(blkdev_t *d, u64 lba, u32 n, void *buf, int wr) {
-    ata_t *a = d->drv; u16 *p = buf;
+static int ata_orden(ata_t *a, u64 lba, u32 n, u8 orden) {
     if (ata_wait(a, 0x80, 0, 3000)) return -1;
     ata_sel(a, a->lba48 ? 0 : (lba >> 24) & 15);
     if (a->lba48) { outb(a->io + 2, n >> 8); outb(a->io + 3, lba >> 24); outb(a->io + 4, lba >> 32); outb(a->io + 5, lba >> 40); }
-    outb(a->io + 2, n); outb(a->io + 3, lba); outb(a->io + 4, lba >> 8); outb(a->io + 5, lba >> 16);
-    outb(a->io + 7, a->lba48 ? (wr ? 0x34 : 0x24) : (wr ? 0x30 : 0x20));
+    outb(a->io + 2, n); outb(a->io + 3, lba); outb(a->io + 4, lba >> 8); outb(a->io + 5, lba >> 16); outb(a->io + 7, orden); return 0;
+}
+/* El disco y la memoria se entienden solos: el procesador da la orden y espera. Un tramo de la lista no puede cruzar un multiplo de 64 KB */
+static int ata_dma(ata_t *a, u64 lba, u32 n, void *buf, int wr) {
+    u64 f = V2P(buf), fin = f + n * 512; int k = 0; u8 va = wr ? 0 : 8;
+    while (f < fin) { u64 z = MIN(fin, (f | 0xFFFF) + 1); a->prd[k * 2] = f; a->prd[k * 2 + 1] = ((z - f) & 0xFFFF) | (z == fin ? 1u << 31 : 0); k++; f = z; }
+    outb(a->bm, va); outb(a->bm + 2, inb(a->bm + 2) | 6); outl(a->bm + 4, V2P(a->prd)); mb();
+    if (ata_orden(a, lba, n, a->lba48 ? (wr ? 0x35 : 0x25) : (wr ? 0xCA : 0xC8))) return -1;
+    outb(a->bm, va | 1); udelay(1); u64 end = ticks + 10000, t0 = rdtsc(); int r = -1;
+    while (ticks <= end) { u8 b = inb(a->bm + 2), s = inb(a->ctl); if (b & 2 || (!(s & 0x80) && s & 0x21)) break; if (!(s & 0x88) && !(b & 1)) { r = 0; break; } paciencia(t0); }
+    outb(a->bm, va); u8 b = inb(a->bm + 2); outb(a->bm + 2, b | 6); inb(a->io + 7); return b & 2 ? -1 : r;
+}
+static int ata_rw(blkdev_t *d, u64 lba, u32 n, void *buf, int wr) {
+    ata_t *a = d->drv; u16 *p = buf;
+    if (ata_orden(a, lba, n, a->lba48 ? (wr ? 0x34 : 0x24) : (wr ? 0x30 : 0x20))) return -1;
     for (u32 i = 0; i < n; i++) {
         if (ata_wait(a, 0x88, 8, 5000)) return -1;
         if (wr) __asm__ volatile("rep outsw" : "+S"(p), "=c"((int){0}) : "c"(256), "d"(a->io));
         else __asm__ volatile("rep insw" : "+D"(p), "=c"((int){0}) : "c"(256), "d"(a->io) : "memory");
-        p += 0; if (!wr) {}
     }
-    if (wr) { if (ata_wait(a, 0x80, 0, 5000)) return -1; outb(a->io + 7, a->lba48 ? 0xEA : 0xE7); ata_wait(a, 0x80, 0, 5000); }
-    return 0;
+    return wr ? ata_wait(a, 0x80, 0, 5000) : 0;
 }
+/* que lo que el disco tiene en su memoria quede escrito de verdad (blk_sync) */
+static int ata_flush(blkdev_t *d) { ata_t *a = d->drv; if (ata_wait(a, 0x80, 0, 5000)) return -1; ata_sel(a, 0); outb(a->io + 7, a->lba48 ? 0xEA : 0xE7); udelay(1); return ata_wait(a, 0x80, 0, 30000); }
 static void ata_srst(ata_t *a) { outb(a->ctl, 6); udelay(20); outb(a->ctl, 2); msleep(5); ata_wait(a, 0x80, 0, 3000); }
-static int ata_read(blkdev_t *d, u64 l, u32 n, void *b) { int r = ata_rw(d, l, n, b, 0); if (r) ata_srst(d->drv); return r; }
-static int ata_write(blkdev_t *d, u64 l, u32 n, const void *b) { int r = ata_rw(d, l, n, (void *)b, 1); if (r) ata_srst(d->drv); return r; }
+static int ata_mueve(blkdev_t *d, u64 l, u32 n, void *b, int wr) {
+    ata_t *a = d->drv; int r;
+    if (a->bm) {
+        if (!ata_dma(a, l, n, b, wr)) { a->mal = 0; return 0; }
+        ata_srst(a); if (++a->mal == 3) { a->bm = 0; kprintf("%s: la copia directa falla; se sigue palabra a palabra\n", d->name); }
+    }
+    for (r = 0; n && !r;) { u32 c = MIN(n, 128U); r = ata_rw(d, l, c, b, wr); l += c; n -= c; b = (u8 *)b + c * 512; } if (r) ata_srst(a); return r;
+}
+static int ata_read(blkdev_t *d, u64 l, u32 n, void *b) { return ata_mueve(d, l, n, b, 0); }
+static int ata_write(blkdev_t *d, u64 l, u32 n, const void *b) { return ata_mueve(d, l, n, (void *)b, 1); }
 static int atapi_cmd(ata_t *a, const u8 *pkt, void *buf, u32 len) {
     if (ata_wait(a, 0x80, 0, 3000)) return -1;
     ata_sel(a, 0); outb(a->io + 1, 0); outb(a->io + 4, len & 0xFF); outb(a->io + 5, len >> 8); outb(a->io + 7, 0xA0);
@@ -157,8 +189,8 @@ static int atapi_read(blkdev_t *d, u64 lba, u32 n, void *b) {
 }
 static int no_write(blkdev_t *d, u64 l, u32 n, const void *b) { return -1; }
 static void swapstr(char *o, u16 *w, int n) { for (int i = 0; i < n; i++) { o[i * 2] = w[i] >> 8; o[i * 2 + 1] = w[i]; } o[n * 2] = 0; for (int i = n * 2 - 1; i >= 0 && o[i] == ' '; i--) o[i] = 0; }
-static void ata_probe(u16 io, u16 ctl, int slave) {
-    ata_t t = {io, ctl, slave, 0, 0}; static u16 id[256];
+static void ata_probe(u16 io, u16 ctl, u16 bm, int slave) {
+    ata_t t = {.io = io, .ctl = ctl, .slave = slave}; static u16 id[256];
     outb(ctl, 2); outb(io + 6, 0xA0 | slave << 4); udelay(10);
     if (inb(io + 7) == 0xFF) return;
     outb(io + 2, 0); outb(io + 3, 0); outb(io + 4, 0); outb(io + 5, 0); outb(io + 7, 0xEC); udelay(50);
@@ -175,7 +207,11 @@ static void ata_probe(u16 io, u16 ctl, int slave) {
         if (atapi_cmd(a, k, cap, 8)) { d->sectors = 0; kprintf("%s: unidad sin disco\n", d->name); return; }
         d->sectors = (u64)(cap[0] << 24 | cap[1] << 16 | cap[2] << 8 | cap[3]) + 1;
     } else {
-        a->lba48 = !!(id[83] & 0x400); d->ssize = 512; d->read = ata_read; d->write = ata_write;
+        a->lba48 = !!(id[83] & 0x400); d->ssize = 512; d->read = ata_read; d->write = ata_write; d->flush = ata_flush; d->maxsect = 256;
+        /* copia directa: si el disco sabe y tiene puesta una velocidad para ello (lo hace la BIOS); en los SATA da igual la que ponga */
+        int sata = id[76] && id[76] != 0xFFFF, vel = (id[53] & 4 && id[88] >> 8) || id[63] >> 8;
+        if (bm && id[49] & 0x100 && (sata || vel) && (a->prd = dma_alloc(4096))) a->bm = bm;
+        kprintf("%s: %s\n", d->name, a->bm ? "copia directa a memoria (DMA)" : "copia palabra a palabra (PIO)");
         d->sectors = a->lba48 ? *(u64 *)(id + 100) : *(u32 *)(id + 60);
     }
     blk_register(d);
@@ -186,7 +222,8 @@ void ata_init(void) {
         pci_enable(p, 0, 1, 1);
         u16 a = (p->pif & 1) && p->bar[0] > 1 ? p->bar[0] & ~3 : 0x1F0, ac = (p->pif & 1) && p->bar[1] > 1 ? (p->bar[1] & ~3) + 2 : 0x3F6;
         u16 b = (p->pif & 4) && p->bar[2] > 1 ? p->bar[2] & ~3 : 0x170, bc = (p->pif & 4) && p->bar[3] > 1 ? (p->bar[3] & ~3) + 2 : 0x376;
-        for (int s = 0; s < 2; s++) { ata_probe(a, ac, s); ata_probe(b, bc, s); }
+        u16 bm = p->pif & 0x80 && p->bar[4] & 1 && (p->bar[4] & 0xFFFC) ? p->bar[4] & 0xFFFC : 0;
+        for (int s = 0; s < 2; s++) { ata_probe(a, ac, bm, s); ata_probe(b, bc, bm ? bm + 8 : 0, s); }
     }
 }
 
@@ -198,8 +235,8 @@ static int ahci_cmd(ahci_t *a, const u8 *cfis, void *buf, u32 len, int wr) {
     memcpy(a->ct, cfis, 20); u64 ph = len ? V2P(buf) : 0;
     u32 *prd = (u32 *)(a->ct + 0x80); prd[0] = ph; prd[1] = ph >> 32; prd[2] = 0; prd[3] = len - 1;
     a->cl[0] = 5 | (wr ? 1 << 6 : 0) | (len ? 1u << 16 : 0); a->cl[1] = 0; PR(0x10) = 0xFFFFFFFF; mb(); PR(0x38) = 1;
-    end = ticks + 15000;
-    int bad = 0; while (PR(0x38) & 1) { if (PR(0x10) & (1 << 30)) { bad = 1; break; } if (ticks > end) { bad = 1; break; } yield(); }
+    end = ticks + 15000; u64 t0 = rdtsc();
+    int bad = 0; while (PR(0x38) & 1) { if (PR(0x10) & (1 << 30)) { bad = 1; break; } if (ticks > end) { bad = 1; break; } paciencia(t0); }
     if (PR(0x10) & (1 << 30)) bad = 1;
     if (bad) { PR(0x18) &= ~1u; for (int i = 0; i < 100 && (PR(0x18) & 0x8000); i++) msleep(5); PR(0x30) = 0xFFFFFFFF; PR(0x10) = 0xFFFFFFFF; if (PR(0x20) & 0x88) { PR(0x18) |= 8; for (int i = 0; i < 100 && (PR(0x18) & 8); i++) msleep(5); } PR(0x18) |= 1; return -1; }
     return 0;
@@ -244,7 +281,7 @@ void ahci_init(void) {
 typedef struct { volatile u8 *r; u32 dstrd; u32 *asq, *acq, *iosq, *iocq; u16 at, ah, it, ih; u8 ap, ip; u16 cid; u64 *prp; u32 nsid; } nvme_t;
 #define NR(o) R32(n->r + (o))
 static int nv_wait(nvme_t *n, u32 *cq, u16 *head, u8 *ph, int qid, int qsz) {
-    u64 end = ticks + 15000;
+    u64 end = ticks + 15000, t0 = rdtsc();
     for (;;) {
         u32 *e = cq + *head * 4;
         if (((R32(&e[3]) >> 16) & 1) == *ph) {
@@ -254,7 +291,7 @@ static int nv_wait(nvme_t *n, u32 *cq, u16 *head, u8 *ph, int qid, int qsz) {
             return st ? -1 : 0;
         }
         if (ticks > end) return -1;
-        yield();
+        paciencia(t0);
     }
 }
 static int nv_admin(nvme_t *n, u32 *c) { memcpy(n->asq + n->at * 16, c, 64); n->at = (n->at + 1) % 32; mb(); NR(0x1000) = n->at; return nv_wait(n, n->acq, &n->ah, &n->ap, 0, 32); }

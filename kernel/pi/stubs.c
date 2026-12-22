@@ -18,6 +18,6 @@ void snd_init(void) {}
 i64 snd_write(const void *b, u64 n) { return E_NOSYS; }
 int snd_info(char *o, int n) { strncpy0(o, "sin tarjeta de sonido", n); return 0; }
 int snd_volume(int v) { return 0; }
-int snd_space(void) { return 0; }
+int snd_space(void) { return 0; } int snd_corta(void) { return 0; } i64 snd_mix(u64 *pos, const void *b, u64 n, u32 lim) { return n; } u32 snd_pending(u64 pos) { return 0; } u32 snd_ahead(void) { return 0; }
 int rec_hay(void) { return 0; } int rec_start(void) { return E_NOSYS; } void rec_stop(void) {} i64 rec_read(void *b, u64 n) { return 0; } void rec_gain(int g) {} int rec_oyentes(void) { return 0; }
 int snd_monitor(int on) { return E_NOSYS; } i64 snd_monitor_read(void *b, u64 n) { return 0; }

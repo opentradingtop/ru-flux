@@ -65,6 +65,8 @@ pub fn todos() -> &'static [Pci] {
 impl Pci {
     pub fn es(&self, clase: u8, sub: u8, pif: u8) -> bool { (self.clase, self.sub, self.pif) == (clase, sub, pif) }
     pub fn id(&self) -> (u16, u16) { (self.fabricante, self.aparato) }
+    pub fn clase(&self) -> (u8, u8) { (self.clase, self.sub) }
+    pub fn sitio(&self) -> (u32, u32, u32) { (self.bus as u32, self.dev as u32, self.func as u32) }
     pub fn pon(&self, r: i32, v: u32) { PUERTOS.coge().escribe(self.bus, self.dev, self.func, r, v) }
     pub fn pon16(&self, r: i32, v: u16) { pci_write16(self, r, v) }
     pub fn enciende(&self, mem: bool, io: bool) { pci_enable(self, mem as i32, io as i32, 1) }

@@ -1,0 +1,33 @@
+# Palabras de cinco letras para la palabra secreta, sin tildes. Idioma y desde qué edad.
+es|8|perro gatos libro playa queso nieve silla fuego verde negro lunes abeja avión tigre cebra oveja huevo pasta fruta leche carta papel lápiz globo barco coche rueda calle plaza campo monte selva arena piano radio reloj llave dedos brazo pecho nariz labio pelos pollo cerdo burro cabra zorro lobos koala panda
+es|10|mundo cielo sueño hielo marea costa bahía valle metal cobre plomo tinta pluma letra verso prosa resta doble mitad curva recta punto signo grado
+es|12|ruido jamás justo noble breve denso opaco tenue audaz sagaz vigor honor pacto norma razón ética arduo cauce erizo tejón ganso cisne garza avaro necio cuota banco error datos pixel virus clave
+en|8|apple bread water house table chair horse sheep mouse tiger zebra green black white brown happy music pizza lemon juice plate spoon knife train plane truck beach river cloud storm grass plant tooth mouth smile dance party phone clock paper
+en|10|earth ocean night light heart brain blood world globe stone metal glass sugar flour berry peach grape onion shirt skirt dress shoes scarf glove uncle aunts child woman queen crown sword magic ghost witch
+en|12|dream truth peace pride brave quiet noisy angry proud silly sharp blunt early later never above below round field wheat ocean space orbit laser robot mouse cable virus pixel error input
+# temas para la sopa de letras
+sopa|8|animales|animals|PERRO GATO CABALLO VACA OVEJA CERDO CONEJO PATO LEON TIGRE RANA OSO MONO|DOG CAT HORSE COW SHEEP PIG RABBIT DUCK LION TIGER FROG BEAR MONKEY
+sopa|8|frutas|fruit|PERA MANZANA NARANJA LIMON FRESA UVA MELON SANDIA PIÑA CEREZA KIWI|PEAR APPLE ORANGE LEMON GRAPE MELON CHERRY KIWI BANANA PEACH PLUM
+sopa|8|colores|colours|ROJO AZUL VERDE AMARILLO NEGRO BLANCO ROSA GRIS MARRON NARANJA|RED BLUE GREEN YELLOW BLACK WHITE PINK GREY BROWN ORANGE PURPLE
+sopa|9|el tiempo|the weather|LLUVIA NIEVE VIENTO SOL NUBE TRUENO RAYO NIEBLA GRANIZO TORMENTA|RAIN SNOW WIND SUN CLOUD THUNDER FOG HAIL STORM LIGHTNING
+sopa|10|el sistema solar|the Solar System|MERCURIO VENUS TIERRA MARTE JUPITER SATURNO URANO NEPTUNO LUNA SOL|MERCURY VENUS EARTH MARS JUPITER SATURN URANUS NEPTUNE MOON SUN
+sopa|10|instrumentos|instruments|PIANO VIOLIN FLAUTA TAMBOR GUITARRA TROMPETA ARPA OBOE GAITA|PIANO VIOLIN FLUTE DRUM GUITAR TRUMPET HARP OBOE CELLO
+sopa|11|el cuerpo por dentro|inside the body|CORAZON PULMON HIGADO RIÑON CEREBRO HUESO MUSCULO SANGRE NERVIO|HEART LUNG LIVER KIDNEY BRAIN BONE MUSCLE BLOOD NERVE
+sopa|12|informática|computing|RATON TECLADO PANTALLA MEMORIA DISCO RED PROGRAMA ARCHIVO CLAVE|MOUSE KEYBOARD SCREEN MEMORY DISK NETWORK PROGRAM FILE PASSWORD
+sopa|13|elementos|elements|HIERRO COBRE ORO PLATA OXIGENO CARBONO HELIO SODIO PLOMO ZINC NEON|IRON COPPER GOLD SILVER OXYGEN CARBON HELIUM SODIUM LEAD ZINC NEON
+# mecanografía: nivel, español, inglés
+mec|1|asdf ñlkj asdf ñlkj|asdf jkl; asdf jkl;
+mec|1|sala lada dala falla|a sad lad; a fall; ask dad
+mec|1|la sala dala la falda|all lads fall; dad asks
+mec|2|la ola salada llega a la playa|the red fox had a good rest
+mec|2|el loro rojo quiere pera|we like to read good letters
+mec|2|todo el pueblo sale a pasear|you are quite right for once
+mec|3|el gato duerme encima del sofá|the cat sleeps on top of the sofa
+mec|3|mañana comeremos arroz con pollo|tomorrow we will eat rice and chicken
+mec|3|un barco cruza la bahía con viento|a boat crosses the bay in the wind
+mec|4|El zorro veloz saltó por encima del perro dormido.|The quick fox jumped over the sleeping dog.
+mec|4|Mi abuela guarda cartas, fotos y un reloj viejo.|My grandmother keeps letters, photos and an old clock.
+mec|4|¿Vienes a jugar? Trae la pelota y 2 raquetas.|Are you coming to play? Bring the ball and 2 rackets.
+mec|5|En 1969, dos personas pisaron la Luna por primera vez.|In 1969, two people walked on the Moon for the first time.
+mec|5|Un kilo de hierro y un kilo de paja pesan lo mismo.|A kilo of iron and a kilo of straw weigh the same.
+mec|5|Quien lee mucho y anda mucho, ve mucho y sabe mucho.|A bird in the hand is worth two in the bush.

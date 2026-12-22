@@ -110,6 +110,10 @@ static const u8 DI256[] = {0x30,0x31,0x30,0x0d,0x06,0x09,0x60,0x86,0x48,0x01,0x6
 int rsa_verify_pkcs1(const u8 *n, int nl, const u8 *e, int el, const u8 *sig, int sl, int alg, const u8 *hash) {
     u8 em[512]; int k = rsa_raw(n, nl, e, el, sig, sl, em); if (k < 0) return -1; const u8 *di = alg == 256 ? DI256 : alg == 384 ? DI384 : DI512; int hl = zc_hlen(alg), tl = 19 + hl; if (k < tl + 11) return -1;
     if (em[0] != 0 || em[1] != 1) return -1; for (int i = 2; i < k - tl - 1; i++) if (em[i] != 0xFF) return -1; if (em[k - tl - 1] != 0) return -1; if (zcmp(em + k - tl, di, 19) || zcmp(em + k - hl, hash, hl)) return -1; return 0; }
+/* con SHA-1: solo para los indices de Alpine Linux, que aun se firman asi (Actualizar Firefox). En TLS no vale */
+int rsa_verify_sha1(const u8 *n, int nl, const u8 *e, int el, const u8 *sig, int sl, const u8 *hash) {
+    static const u8 DI1[15] = {0x30,0x21,0x30,0x09,0x06,0x05,0x2b,0x0e,0x03,0x02,0x1a,0x05,0x00,0x04,0x14}; u8 em[512]; int k = rsa_raw(n, nl, e, el, sig, sl, em), t = k - 35; if (k < 0 || t < 11 || em[0] || em[1] != 1 || em[t - 1]) return -1;
+    for (int i = 2; i < t - 1; i++) if (em[i] != 0xFF) return -1; return zcmp(em + t, DI1, 15) || zcmp(em + t + 15, hash, 20) ? -1 : 0; }
 int rsa_verify_pss(const u8 *n, int nl, const u8 *e, int el, const u8 *sig, int sl, int alg, const u8 *hash) {
     u8 em[512]; while (nl > 1 && !*n) { n++; nl--; } int k = rsa_raw(n, nl, e, el, sig, sl, em); if (k < 0) return -1; int hl = zc_hlen(alg);
     int bits = 8 * nl; for (u8 t = n[0]; !(t & 0x80) && bits; t <<= 1) bits--; int embits = bits - 1, emlen = (embits + 7) / 8; u8 *E = em + (k - emlen); if (emlen < 2 * hl + 2 || E[emlen - 1] != 0xbc) return -1;

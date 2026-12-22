@@ -81,6 +81,10 @@ void vfs_close(file_t *f) {
     mutex_lock(&vfs_lock); if (--f->refs == 0) { if (!f->m->dead && f->m->ops->close) f->m->ops->close(f); kfree(f); } mutex_unlock(&vfs_lock);
 }
 #define WRAP(name, call) mutex_lock(&vfs_lock); const char *r; mount_t *m = resolve(p, &r); int e = E_NOENT; if (m) { e = m->ops->name ? call : E_ROFS; } mutex_unlock(&vfs_lock); return e;
+/* la fecha de un archivo como la guardan FAT y exFAT (dia << 16 | hora) en segundos desde 1970 */
+u32 dos_seg(u32 ts) {
+    int y = 1980 + (ts >> 25), m = ts >> 21 & 15, d = ts >> 16 & 31; if (m < 1 || m > 12 || !d) return 0; y -= m <= 2; int ye = y % 400, dy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    return (u32)(y / 400 * 146097 + ye * 365 + ye / 4 - ye / 100 + dy - 719468) * 86400u + (ts >> 11 & 31) * 3600 + (ts >> 5 & 63) * 60 + (ts & 31) * 2; }
 int vfs_stat(const char *p, zdirent_t *d) {
     if (!strcmp(p, "/")) { memset(d, 0, sizeof *d); d->is_dir = 1; return 0; }
     WRAP(stat, m->ops->stat(m, r, d))
@@ -108,7 +112,7 @@ void *vfs_slurp(const char *p, u64 *size) {
     u8 *b = kmalloc(f->size + 1);
     if (!b) { vfs_close(f); return 0; }
     u64 got = 0;
-    while (got < f->size) { i64 r = vfs_read(f, b + got, f->size - got); if (r <= 0) break; got += r; }
+    while (got < f->size) { i64 r = vfs_read(f, b + got, f->size - got); if (r < 0) { kfree(b); vfs_close(f); return 0; } if (!r) break; got += r; }
     b[got] = 0; *size = got; vfs_close(f);
     return b;
 }

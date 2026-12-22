@@ -10,7 +10,7 @@ static void mueve(u32 *o, int mi) {
     if (!mi) return; i32 dia = civ(o[5], o[4], o[3]), t = o[2] * 60 + o[1] + mi; while (t < 0) { t += 1440; dia--; } while (t >= 1440) { t -= 1440; dia++; } o[2] = t / 60; o[1] = t % 60;
     i32 z = dia + 719468, e = z / 146097, de = z - e * 146097, ye = (de - de / 1460 + de / 36524 - de / 146096) / 365, dy = de - (365 * ye + ye / 4 - ye / 100), mp = (5 * dy + 2) / 153; o[3] = dy - (153 * mp + 2) / 5 + 1; o[4] = mp < 10 ? mp + 3 : mp - 9; o[5] = ye + e * 400 + (o[4] <= 2);
 }
-int rtc_desfase(int pon, int mi) { int v = rtc_min; if (pon && mi > -1000 && mi < 1000) rtc_min = mi; return v; }
+int rtc_desfase(int pon, int mi) { int v = rtc_min; if (pon && mi > -1600 && mi < 1600) rtc_min = mi; return v; }
 void rtc_read(u32 *o) {
     static const u8 regs[6] = {0, 2, 4, 7, 8, 9}; u8 v[6], w[6];
     #define CM(r) (outb(0x70, r), inb(0x71))

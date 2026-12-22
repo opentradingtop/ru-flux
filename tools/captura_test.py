@@ -5,19 +5,19 @@ Las capturas se comprueban leyendo la memoria de QEMU en el Mac (hdiutil) y deco
 Uso: captura_test.py DIR_SALIDA IMAGEN_MEMORIA "args de qemu" """
 import os, re, struct, subprocess, sys, zlib
 out, img, q = sys.argv[1:4]
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
 def M(f, i, n):
     y0 = max(42, min(42 + f * 28, MH - 6 - n * 28)); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
     return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:2']
 OX, OY = 88, 76
 s = ['wait:escritorio listo', 'wait:vfs: /sys', 'wait:red: IP', 'sleep:1', 'key:print', 'wait:[prueba] captura', 'sleep:1', 'shot:k-aviso']
-s += M(5, 1, 8) + ['key:alt-print', 'sleep:2']   # Impresoras abierta: captura solo de su ventana
+s += M(6, 1, 9) + ['key:alt-print', 'sleep:2']   # Impresoras abierta: captura solo de su ventana
 s += ['key:meta_l-shift-4', 'sleep:2', 'key:meta_l-shift-3', 'sleep:2']   # lo mismo con Win+Mayus+4 y Win+Mayus+3 (como en el Mac)
 s += [f'click:{OX+168},{OY+20}', 'sleep:0.6', 'type:10.0.2.2:9101\\n', 'sleep:2', 'shot:k-menu', f'click:{OX+180},{OY+40+15}', 'wait:impresora anadida', 'sleep:0.5']
 lang = f'click:{OX+380+150},{OY+80+13}'   # PCL -> Texto -> Samsung SPL2 (trabajo de ~700 KB, unos 11 s a 64 KB/s)
 s += [lang, 'sleep:0.4', lang, 'sleep:0.6', 'key:alt-f4', 'sleep:0.6']
 # trabajo largo: toda la salida de la terminal a 600 ppp; se cancela mientras se prepara
-s += M(5, 2, 8) + ['type:dmesg\\n', 'sleep:0.6'] * 8 + ['type:lspci\\n', 'sleep:0.5', 'key:ctrl-p', 'wait:dialogo imprimir abierto', 'sleep:1', 'click:955,625', 'sleep:0.8',
+s += M(6, 2, 9) + ['type:dmesg\\n', 'sleep:0.6'] * 8 + ['type:lspci\\n', 'sleep:0.5', 'key:ctrl-p', 'wait:dialogo imprimir abierto', 'sleep:1', 'click:955,625', 'sleep:0.8',
        'click:987,782', 'sleep:0.8', 'shot:k-cola', 'click:1238,533', 'wait:imprimir 10.0.2.2', 'sleep:1', 'click:987,782', 'sleep:0.8', 'shot:k-cancelado', 'key:esc', 'sleep:0.5']
 r = subprocess.call(['python3', '-I', 'tools/vm.py', '--mode', 'bios', '--no-disk', '--abs', '--out', out, '--timeout', '60', '--port', '4699', '--qemu', q] + s, stdout=subprocess.DEVNULL)
 log = open(os.path.join(out, 'serial-bios.log'), errors='replace').read(); ok = r == 0

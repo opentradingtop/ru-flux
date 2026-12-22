@@ -35,7 +35,50 @@ def put(img, files):
             subprocess.run(['mcopy', '-o', '-i', im, src, '::/' + n], env=_env(), check=True, capture_output=True)
     finally: shutil.rmtree(tmp)
 
+class Fat:
+    """Lee una particion FAT16 o FAT32 directamente del archivo, sin montarla: montar una imagen con hdiutil cuesta mas de cinco segundos cada vez"""
+    def __init__(s, img):
+        s.f = open(img, 'rb'); s.o = _off(img); s.f.seek(s.o); b = s.f.read(512)
+        if b[510:512] != b'\x55\xAA' or b[3:11] == b'EXFAT   ' or struct.unpack('<H', b[11:13])[0] not in (512, 1024, 2048, 4096): raise ValueError('no es FAT')
+        s.bs, s.spc, res, s.nf, s.re, t16, _, f16 = struct.unpack('<HBHBHHBH', b[11:24]); t = t16 or struct.unpack('<I', b[32:36])[0]; s.fsz = f16 or struct.unpack('<I', b[36:40])[0]
+        s.rd = res + s.nf * s.fsz; s.dat = s.rd + (s.re * 32 + s.bs - 1) // s.bs; n = (t - s.dat) // s.spc; s.w = 4 if n >= 65525 else 2; s.raiz = struct.unpack('<I', b[44:48])[0] if s.w == 4 else 0
+        if n < 4085: raise ValueError('FAT12')
+        s.f.seek(s.o + res * s.bs); s.fat = s.f.read(s.fsz * s.bs)
+    def cadena(s, c):
+        r = []; tope = 0x0FFFFFF8 if s.w == 4 else 0xFFF8
+        while 2 <= c < tope and len(r) < len(s.fat): r.append(c); c = int.from_bytes(s.fat[c * s.w:c * s.w + s.w], 'little') & (0x0FFFFFFF if s.w == 4 else 0xFFFF)
+        return r
+    def datos(s, c):
+        o = bytearray()
+        for k in s.cadena(c): s.f.seek(s.o + (s.dat + (k - 2) * s.spc) * s.bs); o += s.f.read(s.spc * s.bs)
+        return bytes(o)
+    def carpeta(s, c):   # (nombre, es carpeta, primer grupo, tamano)
+        if not c and s.w == 2: s.f.seek(s.o + s.rd * s.bs); d = s.f.read(s.re * 32)
+        else: d = s.datos(c or s.raiz)
+        r = []; l = {}
+        for i in range(0, len(d) - 31, 32):
+            e = d[i:i + 32]
+            if not e[0]: break
+            if e[0] == 0xE5: l = {}; continue
+            if e[11] == 15: l[e[0] & 31] = e[1:11] + e[14:26] + e[28:32]; continue
+            if e[11] & 8: l = {}; continue
+            corto = e[:8].decode('cp437').rstrip(); ext = e[8:11].decode('cp437').rstrip(); corto = corto.lower() if e[12] & 8 else corto; ext = ext.lower() if e[12] & 16 else ext
+            n = b''.join(l[k] for k in sorted(l)).decode('utf-16-le', 'replace').split('\0')[0] if l else corto + ('.' + ext if ext else ''); l = {}
+            if n not in ('.', '..'): r.append((n, bool(e[11] & 16), struct.unpack('<H', e[20:22])[0] << 16 | struct.unpack('<H', e[26:28])[0], struct.unpack('<I', e[28:32])[0]))
+        return r
+    def halla(s, path):
+        e = ('', True, 0, 0)
+        for p in [x for x in path.split('/') if x]:
+            if not e[1]: return None
+            e = next((x for x in s.carpeta(e[2]) if x[0].lower() == p.lower()), None)
+            if not e: return None
+        return e
+    def get(s, path): e = s.halla(path); return None if not e or e[1] else s.datos(e[2])[:e[3]] if e[2] else b''
+    def ls(s, path): e = s.halla(path); return sorted(x[0] for x in s.carpeta(e[2])) if e and e[1] else []
+
 def get(img, path):
+    try: return Fat(img).get(path)
+    except ValueError: pass   # exFAT y lo demas, como siempre
     if _mac():
         dev, mnt = _attach(img, True)
         try:
@@ -46,6 +89,8 @@ def get(img, path):
 
 def ls(img, path):
     """nombres de una carpeta (lista vacia si no existe)"""
+    try: return Fat(img).ls(path)
+    except ValueError: pass
     if _mac():
         dev, mnt = _attach(img, True)
         try:

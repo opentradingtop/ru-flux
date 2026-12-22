@@ -68,6 +68,11 @@ pub const E_MANDO: u32 = 15;
 /// El dedo sobre el panel táctil en modo dedo: `x`,`y` en unidades del panel (la y hacia arriba), `tecla` la presión y
 /// el ancho del dedo (`presión | ancho << 8`), `boton` los botones del panel. 16 lo usa la biblioteca de C (EV_REDRAW).
 pub const E_DEDO: u32 = 17;
+/// Dos dedos deslizan en el panel táctil: micras que baja (`tecla`) y va a la derecha (`letra`) la página; con `boton` 1, se
+/// han levantado. Solo para las ventanas que lo piden (`zw_op` 13); a las demás les llega como la rueda del ratón.
+pub const E_DESLIZA: u32 = 18;
+/// Micras de deslizar que hacen un paso de rueda.
+pub const MUESCA: i32 = 3500;
 
 // errores (los del núcleo)
 pub const SIN_MEMORIA: i32 = -12;
@@ -195,6 +200,8 @@ pub struct Ventana<M: Medio> {
     crudas: bool,
     /// con el foco, recibe también Mayús, Ctrl, Alt y AltGr sueltas, y Ctrl+W (Polen)
     sueltas: bool,
+    /// quiere el deslizar de los dedos tal cual, no a pasos de rueda (Polen)
+    fina: bool,
     escritorio: u8,
     fija: bool,
 }
@@ -251,6 +258,8 @@ pub struct Gestor<M: Medio> {
     repite: u8,
     repite_en: u64,
     solo_win: bool,
+    /// lo deslizado que no llega a un paso de rueda
+    deslizado: i32,
 }
 
 /// Las coordenadas que llegan de los programas se acotan: así ninguna cuenta puede desbordarse.
@@ -262,7 +271,7 @@ impl<M: Medio> Gestor<M> {
         Gestor {
             m, v: [const { None }; MAXV], z: [0; MAXV], nz: 0, foco: None, agarre: None, encima: None, arrastre: Arrastre::Nada,
             forma: 0, sin_puntero: false, puntero_antes: None, an: 0, al: 0, mx: 0, my: 0, botones: 0, modos: M_NUM, cascada: 0, tema: Tema::INICIAL,
-            sucio: Zona::NADA, activo: 0, aviso_hasta: 0, repite: 0, repite_en: 0, solo_win: false,
+            sucio: Zona::NADA, activo: 0, aviso_hasta: 0, repite: 0, repite_en: 0, solo_win: false, deslizado: 0,
         }
     }
     pub fn pantalla(&mut self, an: i32, al: i32) {
@@ -320,7 +329,7 @@ impl<M: Medio> Gestor<M> {
     fn envia(&mut self, i: usize, e: Evento) {
         let Some(v) = self.v[i].as_ref() else { return };
         let mut e = Evento { ventana: i as u32 + 1, modos: self.modos, ..e };
-        if matches!(e.tipo, E_MUEVE | E_BAJA | E_SUBE | E_RUEDA) {
+        if matches!(e.tipo, E_MUEVE | E_BAJA | E_SUBE | E_RUEDA | E_DESLIZA) {
             let ajusta = |p: i32, lienzo: i32, vista: i32| if lienzo != vista && vista > 0 { (p as i64 * lienzo as i64 / vista as i64) as i32 } else { p };
             e.x = ajusta(e.x, v.can, v.an);
             e.y = ajusta(e.y, v.cal, v.al);
@@ -510,7 +519,7 @@ impl<M: Medio> Gestor<M> {
         self.v[i] = Some(Ventana {
             flags: p.flags, estado: 0, titulo: corta_titulo(titulo), x, y, an: van, al: val, can: an, cal: al, lienzo, duenio, pid,
             antes: Zona::de(x, y, van, val), antes_completa: Zona::de(x, y, van, val), cierre: 0,
-            sin_puntero: false, crudas: false, sueltas: false,
+            sin_puntero: false, crudas: false, sueltas: false, fina: false,
             escritorio: self.escritorio_para(pid, p.flags),
             fija: pid == 1, // los avisos y menús del propio escritorio se ven en todos
         });
@@ -635,6 +644,7 @@ impl<M: Medio> Gestor<M> {
             10 => return self.orden_escritorio(a),
             11 => return self.manda_a(i, a, b != 0),
             12 => self.fija(i, a != 0),
+            13 => if suya { v.fina = a != 0 },
             _ => return NO_VALE,
         }
         0

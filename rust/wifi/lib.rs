@@ -7,6 +7,7 @@
 pub mod cifra;
 pub mod estado;
 pub mod firmware;
+pub mod modelos;
 pub mod ordenes;
 pub mod simulada;
 pub mod tramas;

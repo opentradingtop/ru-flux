@@ -37,8 +37,8 @@ fn igual_que_en_c() {
                 Suceso::Tecla { tecla, baja } => [1, tecla as i32, baja as i32, 0, 0],
                 Suceso::Raton { dx, dy, botones, rueda } => [2, dx, dy, botones, rueda],
                 // el modo dedo (panel Synaptics) no está en C ni se pone aquí: si saliera, la prueba fallaría
-                Suceso::Dedo { .. } => [9, 0, 0, 0, 0],
-            });
+                Suceso::Dedo { .. } | Suceso::Paquete(_) | Suceso::Desliza { .. } | Suceso::Zoom(_) => [9, 0, 0, 0, 0],   // lo del panel, que en C no estaba
+            }).filter(|r| !(r[0] == 1 && (TOCA as i32..=SIGUIENTE as i32).contains(&r[1])));   // ni las teclas de la música
             assert_eq!(c.map(|mut c| { if c[0] == 1 { c[2] = (c[2] != 0) as i32 } c }), r, "raton {raton} byte {b:x}");
         }
     }

@@ -6,13 +6,18 @@ extern crate alloc;
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_long, c_void, CStr};
 use core::ptr::NonNull;
+pub use ru_comun::bus;
 pub use ru_comun::{Cadena, Porcentaje, Tamano};
 pub use ru_cara as cara;
 pub use ru_gps as gps;
 pub use ru_sonido as sonido;
 pub use ru_vision as vision;
+pub mod archivos;
 pub mod camara;
+mod dibujo;
+pub mod hilos;
 pub mod microfono;
+pub mod musica;
 pub mod ojo;
 pub mod serie;
 pub mod video;
@@ -31,6 +36,8 @@ pub const CAMBIA: u32 = 8;
 pub const REDIBUJA: u32 = 16;
 pub const MUEVE: u32 = 3;
 pub const SUELTA: u32 = 5;
+/// La rueda: cuánto, en `tecla` (con signo).
+pub const RUEDA: u32 = 6;
 /// El dedo en el panel en modo dedo (ver `dedo`): `x`,`y` del panel (la y hacia arriba), `tecla` = presión | ancho << 8.
 pub const DEDO: u32 = 17;
 pub const CON_MARCO: u32 = 1;
@@ -45,12 +52,18 @@ struct Tema { marco: [u32; 10], acc: u32, acc2: u32, fondo: u32, panel: u32, lin
 pub struct Proceso { pub pid: c_int, pub hilos: c_int, nombre: [u8; 32], pub mem_kb: u64, pub cpu_ms: u64 }
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct Sistema { pub mem_total: u64, pub mem_libre: u64, pub activo_ms: u64, pub ancho: u32, pub alto: u32, pub procesos: u32, pub modo: u32, cpu: [u8; 49], _r1: [u8; 7], pub tsc_khz: u64, pub teclado: c_int, _mac: [u8; 6], _r2: [u8; 2] }
+pub struct Sistema { pub mem_total: u64, pub mem_libre: u64, pub activo_ms: u64, pub ancho: u32, pub alto: u32, pub procesos: u32, pub modo: u32, cpu: [u8; 49], _r1: [u8; 7], pub tsc_khz: u64, pub teclado: c_int, pub mac: [u8; 6], _r2: [u8; 2] }
 const _: () = assert!(size_of::<Proceso>() == 56 && size_of::<Sistema>() == 120 && size_of::<Tema>() == 108 && size_of::<Evento>() == 32);
 
 unsafe extern "C" {
     static TH: Tema;
     fn tr(s: *const c_char) -> *const c_char;
+    fn z_cfg_gets(k: *const c_char, o: *mut c_char, n: c_int);
+    fn z_cfg_sets(k: *const c_char, v: *const c_char);
+    fn z_zona(o: *mut c_char, n: c_int);
+    fn z_zona_num(z: *const c_char) -> c_int;
+    fn z_zona_dato(i: c_int, que: c_int) -> *const c_char;
+    fn z_firefox() -> c_int;
     fn zw_new(t: *const c_char, x: c_int, y: c_int, w: c_int, h: c_int, f: u32) -> *mut ZWin;
     fn zw_present(w: *mut ZWin);
     fn zw_resized(w: *mut ZWin, a: c_int, b: c_int);
@@ -66,6 +79,7 @@ unsafe extern "C" {
     fn g_textb(w: *mut ZWin, x: c_int, y: c_int, s: *const c_char, c: u32) -> c_int;
     fn g_text2(w: *mut ZWin, x: c_int, y: c_int, s: *const c_char, c: u32, e: c_int) -> c_int;
     fn g_textw(s: *const c_char) -> c_int;
+    fn z_rotulo(w: *mut ZWin, x: c_int, y: c_int, s: *const c_char, cuerpo: c_int, c: u32, fam: c_int) -> c_int;
     fn ui_button(w: *mut ZWin, x: c_int, y: c_int, a: c_int, b: c_int, s: *const c_char, e: c_int);
     fn calloc(n: usize, t: usize) -> *mut c_void;
     fn free(p: *mut c_void);
@@ -77,6 +91,26 @@ unsafe extern "C" {
     fn z_writefile(p: *const c_char, b: *const c_void, n: c_long) -> c_int;
     fn z_png_save(p: *const c_char, px: *const u32, w: c_int, h: c_int) -> c_int;
     fn z_jpeg_decode(d: *const u8, n: c_long, o: *mut *mut u32, w: *mut c_int, h: *mut c_int) -> c_int;
+    fn zw_clip(w: *mut ZWin, x: c_int, y: c_int, a: c_int, b: c_int);
+    fn zw_noclip(w: *mut ZWin);
+    fn zw_screen(w: *mut ZWin, x: c_int, y: c_int, sx: *mut c_int, sy: *mut c_int);
+    fn ui_menu(x: c_int, y: c_int, t: *const *const c_char, n: c_int) -> c_int;
+    fn ui_input(w: *mut ZWin, x: c_int, y: c_int, a: c_int, b: c_int, t: *const c_char, cur: c_int, activa: c_int);
+    fn ui_input_key(b: *mut c_char, cabe: c_int, cur: *mut c_int, e: *mut Evento) -> c_int;
+    fn ui_input_click(w: *mut ZWin, e: *mut Evento, b: *const c_char, cur: *mut c_int) -> c_int;
+    fn ui_input_menu(w: *mut ZWin, b: *mut c_char, cabe: c_int, cur: *mut c_int, e: *mut Evento) -> c_int;
+    fn ui_clicks(e: *mut Evento) -> c_int;
+    fn ui_prompt(t: *const c_char, m: *const c_char, b: *mut c_char, cabe: c_int) -> c_int;
+    fn ui_confirm(t: *const c_char, m: *const c_char) -> c_int;
+    fn z_pick_file(t: *const c_char, ext: *const c_char, o: *mut c_char, cabe: c_int) -> c_int;
+    fn z_pick_save(t: *const c_char, ext: *const c_char, o: *mut c_char, cabe: c_int) -> c_int;
+    fn z_pick_dir(t: *const c_char, o: *mut c_char, cabe: c_int) -> c_int;
+    fn z_trash(p: *const c_char) -> c_int;
+    fn z_png_decode(d: *const u8, n: c_long, o: *mut *mut u32, w: *mut c_int, h: *mut c_int) -> c_int;
+    fn z_thread(f: extern "C" fn(*mut c_void), a: *mut c_void, pila: c_int) -> c_int;
+    fn mp3d_new() -> *mut c_void;
+    fn mp3d_frame(d: *mut c_void, b: *const u8, n: c_long, o: *mut i16, usados: *mut c_int, hz: *mut c_int, canales: *mut c_int) -> c_int;
+    fn zw_present_rect(w: *mut ZWin, x: c_int, y: c_int, a: c_int, b: c_int);
     fn zp_print_text(t: *const c_char, sub: *const c_char, s: *const c_char, fija: c_int) -> c_int;
 }
 
@@ -109,6 +143,10 @@ pub fn ahora_ms() -> u64 {
     // SEGURIDAD: sin punteros.
     unsafe { llama(3, 0, 0) as u64 }
 }
+pub fn duerme(ms: u64) {
+    // SEGURIDAD: sin punteros.
+    unsafe { llama(2, ms as i64, 0) };
+}
 pub fn anota(s: &CStr) {
     // SEGURIDAD: cadena terminada en cero que el núcleo copia.
     unsafe { llama(12, s.as_ptr() as i64, 0) };
@@ -128,6 +166,25 @@ pub fn nucleos_en_uso() -> usize {
     // SEGURIDAD: sin punteros.
     unsafe { llama(124, 2, 0) }.max(1) as usize
 }
+/// Lo que ha pasado por la memoria y por el disco, y lo que ha esperado el procesador, en total. Se comparan dos lecturas.
+pub fn mide_bus() -> bus::Bus {
+    let mut b = bus::Bus::default();
+    // SEGURIDAD: el núcleo rellena esta misma estructura.
+    unsafe { llama(130, 0, &raw mut b as i64) };
+    b
+}
+/// Lo mismo de cada programa, solo la espera. Devuelve cuántos hay.
+pub fn espera_de(o: &mut [bus::EsperaDe]) -> usize {
+    // SEGURIDAD: el núcleo escribe como mucho lo que ocupa `o`.
+    let n = unsafe { llama3(130, 1, o.as_mut_ptr() as i64, size_of_val(o) as i64) };
+    (n.max(0) as usize).min(o.len())
+}
+/// Números de mentira para probar el Monitor: MB/s que se leen y se escriben y espera en tanto por ciento. Solo en una
+/// máquina virtual.
+pub fn simula_bus(lee: u16, escribe: u16, espera: u8) {
+    // SEGURIDAD: sin punteros.
+    unsafe { llama(130, 2, lee as i64 | (escribe as i64) << 16 | (espera as i64) << 32) };
+}
 fn hasta_cero(b: &[u8]) -> &str {
     let n = b.iter().position(|&c| c == 0).unwrap_or(b.len());
     core::str::from_utf8(&b[..n]).unwrap_or("?")
@@ -145,7 +202,7 @@ pub fn procesos(o: &mut [Proceso]) -> usize {
 }
 impl Sistema {
     pub fn lee() -> Sistema {
-        let mut s = Sistema { mem_total: 0, mem_libre: 0, activo_ms: 0, ancho: 0, alto: 0, procesos: 0, modo: 0, cpu: [0; 49], _r1: [0; 7], tsc_khz: 0, teclado: 0, _mac: [0; 6], _r2: [0; 2] };
+        let mut s = Sistema { mem_total: 0, mem_libre: 0, activo_ms: 0, ancho: 0, alto: 0, procesos: 0, modo: 0, cpu: [0; 49], _r1: [0; 7], tsc_khz: 0, teclado: 0, mac: [0; 6], _r2: [0; 2] };
         // SEGURIDAD: el núcleo rellena esta misma estructura (`zsys_t`).
         unsafe { llama(8, &raw mut s as i64, 0) };
         s
@@ -250,6 +307,23 @@ pub fn abre_jpeg(b: &[u8], o: &mut [u32], w: usize) -> bool {
         bien
     }
 }
+/// Un JPEG o un PNG de cualquier tamaño: los puntos y el ancho.
+pub fn abre_imagen(b: &[u8]) -> Option<(alloc::vec::Vec<u32>, usize)> {
+    let (mut px, mut w, mut h) = (core::ptr::null_mut(), 0, 0);
+    // SEGURIDAD: `b` son `len` bytes; si vuelve con 0, hay `w` por `h` puntos en memoria nuestra, que se suelta aquí.
+    unsafe {
+        let r = if b.starts_with(b"\x89PNG") { z_png_decode(b.as_ptr(), b.len() as c_long, &mut px, &mut w, &mut h) } else if b.starts_with(&[0xFF, 0xD8]) { z_jpeg_decode(b.as_ptr(), b.len() as c_long, &mut px, &mut w, &mut h) } else { -1 };
+        if r != 0 || px.is_null() || w <= 0 || h <= 0 { return None; }
+        let v = core::slice::from_raw_parts(px, w as usize * h as usize).to_vec();
+        free(px.cast());
+        Some((v, w as usize))
+    }
+}
+/// Hace sonar unas muestras: 48.000 por segundo, izquierda y derecha alternadas.
+pub fn suena(m: &[i16]) {
+    // SEGURIDAD: el sistema copia los bytes de `m`.
+    unsafe { llama(80, m.as_ptr() as i64, size_of_val(m) as i64) };
+}
 /// Hay un vídeo en marcha: que no salte el salvapantallas. Hay que repetirlo cada pocos segundos.
 pub fn viendo() {
     // SEGURIDAD: sin punteros.
@@ -332,6 +406,7 @@ pub fn dedo(si: bool) -> bool {
     unsafe { llama(128, si as i64, 0) == 1 }
 }
 
+pub use dibujo::{ancho_rotulo, Campo, corta, letras, mezcla, parte};
 pub struct Ventana(NonNull<ZWin>);
 // SEGURIDAD de todo el bloque: el puntero viene de `zw_new`, no se libera nunca y lo usa un solo hilo (la ventana no es
 // `Send`). Las funciones de dibujo recortan a la ventana y copian los textos si los guardan.
@@ -343,11 +418,36 @@ impl Ventana {
     pub fn cierra(self) { unsafe { zw_close(self.0.as_ptr()) } }
     pub fn ancho(&self) -> i32 { unsafe { self.0.as_ref().w } }
     pub fn alto(&self) -> i32 { unsafe { self.0.as_ref().h } }
+    /// A partir de aquí solo se dibuja dentro de ese cuadro; `sin_recorte` lo quita.
+    pub fn recorta(&mut self, x: i32, y: i32, w: i32, h: i32) { unsafe { zw_clip(self.0.as_ptr(), x, y, w, h) } }
+    pub fn sin_recorte(&mut self) { unsafe { zw_noclip(self.0.as_ptr()) } }
+    /// Dónde cae en la pantalla ese punto de la ventana.
+    pub fn en_pantalla(&self, x: i32, y: i32) -> (i32, i32) {
+        let (mut sx, mut sy) = (0, 0);
+        // SEGURIDAD: la ventana está viva y los dos punteros son de aquí.
+        unsafe { zw_screen(self.0.as_ptr(), x, y, &mut sx, &mut sy) };
+        (sx, sy)
+    }
+    /// Un menú que se abre en ese punto de la ventana. Devuelve cuál se elige.
+    pub fn menu(&mut self, x: i32, y: i32, textos: &[&CStr]) -> Option<usize> {
+        let t: alloc::vec::Vec<*const c_char> = textos.iter().map(|s| s.as_ptr()).collect();
+        let (sx, sy) = self.en_pantalla(x, y);
+        // SEGURIDAD: cada texto acaba en cero y vive hasta que el menú se cierra.
+        let r = unsafe { ui_menu(sx, sy, t.as_ptr(), t.len() as c_int) };
+        usize::try_from(r).ok().filter(|&r| r < textos.len())
+    }
     /// Los puntos de la ventana, fila a fila, con su ancho y su alto.
     pub fn puntos(&mut self) -> (&mut [u32], usize, usize) {
         let v = unsafe { self.0.as_ref() };
         let (w, h) = (v.w.max(0) as usize, v.h.max(0) as usize);
         (unsafe { core::slice::from_raw_parts_mut(v.px, w * h) }, w, h)
+    }
+    /// Dónde se puede dibujar ahora (`recorta`): izquierda, arriba, derecha y abajo, sin salirse de la ventana.
+    pub(crate) fn corte(&self) -> (usize, usize, usize, usize) {
+        let v = unsafe { self.0.as_ref() };
+        let r = v.recorte;
+        let (x0, y0) = (r[0].clamp(0, v.w.max(0)), r[1].clamp(0, v.h.max(0)));
+        (x0 as usize, y0 as usize, r[2].clamp(x0, v.w.max(x0)) as usize, r[3].clamp(y0, v.h.max(y0)) as usize)
     }
     pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u32) { unsafe { g_rect(self.0.as_ptr(), x, y, w, h, c) } }
     pub fn degradado(&mut self, x: i32, y: i32, w: i32, h: i32, a: u32, b: u32) { unsafe { g_grad(self.0.as_ptr(), x, y, w, h, a, b) } }
@@ -363,6 +463,10 @@ impl Ventana {
     /// Empieza a dibujar; lo escrito por encima de `hasta` se podrá seleccionar con el ratón.
     pub fn empieza(&mut self, hasta: i32) { let w = self.ancho(); unsafe { zs_area(self.0.as_ptr(), 0, 0, w, hasta, 0) } }
     pub fn presenta(&mut self) { unsafe { zs_show(self.0.as_ptr()); zw_present(self.0.as_ptr()) } }
+    /// Solo un trozo: lo que se mueve muchas veces por segundo.
+    pub fn presenta_trozo(&mut self, x: i32, y: i32, w: i32, h: i32) { unsafe { zw_present_rect(self.0.as_ptr(), x, y, w, h) } }
+    /// Cuántas pulsaciones seguidas van en el mismo sitio.
+    pub fn veces(&self, e: &Evento) -> i32 { let mut e = *e; unsafe { ui_clicks(&mut e) } }
     /// Espera un evento de esta ventana hasta `ms` (-1: sin límite). Ya atiende la selección de texto y el tamaño.
     pub fn espera(&mut self, ms: i64) -> Option<Evento> {
         let mut e = Evento::default();
@@ -388,4 +492,95 @@ fn panico(i: &core::panic::PanicInfo) -> ! {
         // SEGURIDAD: termina el programa con el código de error 101.
         unsafe { llama(0, 101, 0) };
     }
+}
+/// Bytes al azar, del núcleo.
+pub fn azar(o: &mut [u8]) {
+    // SEGURIDAD: el núcleo escribe solo en `o`, a trozos de lo más que admite.
+    for c in o.chunks_mut(4096) { unsafe { llama(131, c.as_mut_ptr() as i64, c.len() as i64) }; }
+}
+/// Lo que hay en el portapapeles.
+pub fn pega() -> alloc::string::String {
+    let mut b = alloc::vec![0u8; 65536];
+    // SEGURIDAD: caben los que se dicen.
+    let n = unsafe { llama(16, b.as_mut_ptr() as i64, b.len() as i64 - 1) }.max(0) as usize;
+    b.truncate(n.min(65535));
+    alloc::string::String::from_utf8_lossy(&b).into_owned()
+}
+/// Los segundos desde 1970, en hora local.
+pub fn segundos() -> u64 {
+    let [a, m, d, h, min, s] = fecha().map(i64::from);
+    let a = a - (m <= 2) as i64;
+    let n = 365 * a + a / 4 - a / 100 + a / 400 + (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1 - 719468;
+    (n * 86400 + h * 3600 + min * 60 + s).max(0) as u64
+}
+/// (año, mes, día, hora, minuto) de esos segundos.
+pub fn de_segundos(s: u64) -> [u32; 5] {
+    let z = (s / 86400) as i64 + 719468;
+    let (era, d) = (z / 146097, z % 146097);
+    let a = (d - d / 1460 + d / 36524 - d / 146096) / 365;
+    let n = d - (365 * a + a / 4 - a / 100);
+    let m = (5 * n + 2) / 153;
+    let (dia, mes) = (n - (153 * m + 2) / 5 + 1, if m < 10 { m + 3 } else { m - 9 });
+    [(a + era * 400 + (mes <= 2) as i64) as u32, mes as u32, dia as u32, (s / 3600 % 24) as u32, (s / 60 % 60) as u32]
+}
+/// «22/12/2026».
+pub fn dia(s: u64) -> alloc::string::String { let f = de_segundos(s); alloc::format!("{:02}/{:02}/{}", f[2], f[1], f[0]) }
+/// Que lo escrito llegue al disco.
+pub fn sincroniza() {
+    // SEGURIDAD: sin punteros.
+    unsafe { llama(51, 0, 0) };
+}
+/// El PIN del administrador, para abrir el llavero. 0: es ese; más de 0: hay que esperar esos segundos; menos: no lo es, o no lo hay. Solo le contesta al llavero.
+pub fn pin_del_llavero(pin: &CStr) -> i64 {
+    // SEGURIDAD: cadena terminada en cero.
+    unsafe { llama3(109, 12, pin.as_ptr() as i64, 0) }
+}
+/// ¿Se ha abierto este programa con ese nombre? Hay programas que tienen varios.
+pub fn me_llamo(nombre: &CStr) -> bool {
+    // SEGURIDAD: cadena terminada en cero.
+    unsafe { llama3(109, 15, nombre.as_ptr() as i64, 0) == 1 }
+}
+/// ¿Es la sesión de los niños?
+pub fn de_ninos() -> bool {
+    // SEGURIDAD: sin punteros.
+    unsafe { llama3(109, 0, 0, 0) & 7 == 3 }
+}
+/// ¿Es la sesión de invitado?
+pub fn invitado() -> bool {
+    // SEGURIDAD: sin punteros.
+    unsafe { llama3(109, 0, 0, 0) & 7 >= 2 }
+}
+/// Un ajuste del sistema (`AJUSTES.TXT`); vacío si no está.
+pub fn ajuste(nombre: &CStr) -> alloc::string::String {
+    let mut b = [0u8; 256];
+    // SEGURIDAD: cadena terminada en cero, y no escribe más de lo que se le dice.
+    unsafe { z_cfg_gets(nombre.as_ptr(), b.as_mut_ptr().cast(), b.len() as c_int) };
+    CStr::from_bytes_until_nul(&b).ok().and_then(|s| s.to_str().ok()).unwrap_or("").into()
+}
+pub fn pon_ajuste(nombre: &CStr, valor: &str) {
+    // SEGURIDAD: las dos, terminadas en cero.
+    if let Ok(v) = alloc::ffi::CString::new(valor) { unsafe { z_cfg_sets(nombre.as_ptr(), v.as_ptr()) }; }
+}
+/// Las dos letras del país donde está el equipo, según su zona horaria (puede dar varias, separadas por espacios, o ninguna).
+pub fn pais() -> alloc::string::String {
+    let mut b = [0u8; 64];
+    // SEGURIDAD: igual que `ajuste`; la tabla de zonas es fija y sus textos acaban en cero.
+    unsafe {
+        z_zona(b.as_mut_ptr().cast(), b.len() as c_int);
+        let mut i = z_zona_num(b.as_ptr().cast());
+        // las islas y demás ciudades de un país no llevan sus letras: las lleva la primera
+        while i > 0 && *z_zona_dato(i, 3) == 0 { i -= 1; }
+        if i < 0 { return alloc::string::String::new(); }
+        CStr::from_ptr(z_zona_dato(i, 3)).to_str().unwrap_or("").into()
+    }
+}
+/// ¿Está instalado Firefox?
+pub fn hay_firefox() -> bool {
+    // SEGURIDAD: sin punteros.
+    unsafe { z_firefox() != 0 }
+}
+/// ¿Hay un PIN puesto?
+pub fn hay_pin() -> bool {
+    // SEGURIDAD: sin punteros.
+    unsafe { llama3(109, 0, 0, 0) & 8 != 0 }
 }

@@ -25,7 +25,8 @@ make usb-img DISK_BYTES=4026531840 >/dev/null 2>&1; cp build/usb.img "$K/stick.i
 python3 -I tools/disk_test.py "$S/r-disk" bios "$Q" 2>&1 | filt
 ok "bordes, tema, grabadora, restaurar"; cp build/usb.img "$K/stick.img"; truncate -s 4026531840 "$K/stick.img"; cp "$K/inst.img" "$K/hd.img"; hdiutil create -quiet -size 512m -fs "MS-DOS FAT32" -volname COPIAS -layout NONE -type UDTO -ov -o "$K/st2" && mv "$K/st2.cdr" "$K/store.img"
 python3 -I tools/new_test.py "$S/r-new" bios "$STICK -device ich9-ahci,id=a -drive if=none,id=h0,format=raw,file=$K/hd.img -device ide-hd,drive=h0,bus=a.0 -drive if=none,id=h1,format=raw,file=$K/store.img -device ide-hd,drive=h1,bus=a.1 -audiodev none,id=au -device intel-hda -device hda-duplex,audiodev=au" 2>&1 | filt
-ok "idioma, configuracion, imagenes, papelera"; mkstick; python3 -I tools/v21_test.py "$S/r-v21" bios "$STICK -device ich9-ahci,id=a" all 2>&1 | filt
+ok "idioma, configuracion, imagenes, papelera"; cp "$K/limpia.img" "$K/stick.img"   # sin el dibujo de «apps»: asi el visor abre las muestras
+python3 -I tools/v21_test.py "$S/r-v21" bios "$STICK -device ich9-ahci,id=a" all 2>&1 | filt
 ok "impresion"; mkstick; python3 -I tools/fake_printer.py "$S/r-jobs" > "$S/r-fake.log" 2>&1 & FP=$!; sleep 1
 python3 -I tools/print_test.py "$S/r-prn" "-nic user,model=e1000 $STICK" all 2>&1 | filt; kill $FP
 Q1=$(grep -l "LANGUAGE = QPDL" "$S"/r-jobs/* 2>/dev/null | tail -1); if [ -n "$Q1" ]; then python3 -I tools/qpdl2png.py "$Q1" "$S/r-prn/qpdl" 2>&1 | filt; else echo "FALLO: no llego el trabajo Samsung SPL2"; fi
@@ -42,6 +43,7 @@ ok "alquimia (en el anfitrion)"; tools/alquimia_test.sh "$S/r-alq" 2>&1 | filt
 ok "nectar: programas de Windows de 32 y 64 bits (consola, msvcrt, ucrt, reubicacion, ventanas, menus y dialogos)"; python3 -I tools/nectar_test.py "$S/r-nectar" 2>&1 | filt
 ok "tcp con redes como las de verdad (paquetes pequenos, desorden, perdidas) y hora de verano"; python3 -I tools/tcp_test.py "$S/r-tcp" 2>&1 | filt; tools/pruebas/hora/prueba.sh 2>&1 | filt
 ok "polen: programas de Linux y Firefox (si estan hechos los paquetes de build/polen)"; python3 -I tools/polen_test.py "$S/r-polen" 2>&1 | filt
+ok "uso prolongado: zonas, memoria, guardar el perfil de Firefox y cortes de luz"; python3 -I tools/acumula_test.py "$S/r-acu" 2>&1 | filt
 ok "USB en Rust: arrancar, copiar y desenchufar a medias, con USB 1, 2 y 3"; python3 -I tools/usb_test.py "$S/r-usb" 2>&1 | filt
 ok "raton USB de informes de 4 bytes: cada clic cuenta una vez, con USB 1, 2 y 3"; python3 -I tools/raton_test.py "$S/r-raton" 2>&1 | filt
 Q="${QEMU_CAMARA:-$PWD/build/qemu-pruebas/bin/qemu-system-x86_64}"   # el QEMU con camara de mentira: tools/pruebas/camara/LEEME.md
@@ -51,6 +53,7 @@ else ok "camara USB: sin el QEMU con camara, no se prueba"; fi
 ok "GPS por USB: el programa, el Terminal y Firefox (puerto serie y ubicacion)"; python3 -I tools/gps_test.py "$S/r-gps" 2>&1 | filt
 ok "PDF: rellenar un cuestionario, firmar con el raton, escribir, marcar y guardar (y que Vista Previa lo lea)"; python3 -I tools/firmar_test.py "$S/r-firmar" 2>&1 | filt
 ok "Escritor: formato, lista, tabla, campo, imagen y pie; DOCX, PDF y ODT (y que TextEdit y Vista Previa los lean)"; python3 -I tools/escritor_test.py "$S/r-escritor" 2>&1 | filt
+ok "arranque con errores de lectura en la memoria USB"; python3 -I tools/arranque_test.py "$S/r-arranque" 2>&1 | filt
 ok "copiar y pegar en el Terminal, tambien desde Firefox, y teclas de volumen"; python3 -I tools/pegar_test.py "$S/r-pegar" 2>&1 | filt
 ok "abrir con Firefox: web apps propias, PDF e imprimir desde Firefox (si esta build/polen/FIREFOX.ZPK)"; python3 -I tools/abrir_test.py "$S/r-abrir" 2>&1 | filt
 ok "teclado, copiar y pegar, cookies y navegador"; mkstick; rm -rf "$S/r-web"; python3 -I tools/fake_web.py "$S/r-web" > "$S/r-web.log" 2>&1 & FW=$!; sleep 1
@@ -64,6 +67,21 @@ ok "nube (pCloud falso)"; python3 -I tools/nube_test.py "$S/r-nube" 2>&1 | filt
 ok "radio (catalogo y emision falsos, sonido grabado)"; python3 -I tools/radio_test.py "$S/r-radio" 2>&1 | filt
 ok "lumen (chat con IA)"; mkstick; rm -rf "$S/r-or"; python3 -I tools/fake_openrouter.py "$S/r-or" > "$S/r-or.log" 2>&1 & FO=$!; sleep 1
 python3 -I tools/lumen_test.py "$S/r-lum" "$S/r-or" "-nic user,model=e1000 $STICK" "$K/stick.img" 2>&1 | filt; kill $FO 2>/dev/null; wait $FO 2>/dev/null
+ok "lumen: modelo local y Hugging Face simulado, con varios nucleos y con uno"; python3 -I tools/local_test.py "$S/r-local" 2>&1 | filt; NUCLEOS=1 python3 -I tools/local_test.py "$S/r-local1" 2>&1 | filt
+ok "panel tactil: dos y tres dedos en el sistema y en Firefox"; python3 -I tools/panel_test.py "$S/r-panel" sistema firefox 2>&1 | filt
+ok "Monitor: bus de memoria, esperas y disco"; python3 -I tools/bus_test.py "$S/r-bus" 2>&1 | filt
+ok "las columnas del escritorio caben en cualquier pantalla"; python3 -I tools/persianas_test.py "$S/r-persianas" 2>&1 | filt
+ok "cambiar un paquete de Linux por otro sin reiniciar"; python3 -I tools/paquetes_test.py "$S/r-paquetes" 2>&1 | filt
+ok "Actualizar Firefox contra un Alpine simulado (la parte larga, si esta build/polen/FIREFOX.ZPK)"; python3 -I tools/renueva_test.py "$S/r-renueva" 2>&1 | filt
+ok "fecha y hora: zonas, verano, hora de Internet y reloj del equipo"; python3 -I tools/hora_test.py "$S/r-hora" 2>&1 | filt
+ok "Terminal: ordenes, tuberias, archivos, Tabulador y Ctrl+C"; python3 -I tools/terminal_test.py "$S/r-term" 2>&1 | filt
+ok "ESCAQUE: el motor contra el original (si esta), una partida, lecciones y pantallas pequenas"; tools/pruebas/ajedrez/prueba.sh "$S/r-ajeh" "$(ls -d ~/.rustup/toolchains/1.100*/bin/rustc | head -1)" 2>&1 | filt; python3 -I tools/escaque_test.py "$S/r-escaque" 2>&1 | filt
+ok "Musica: biblioteca, reproductor, ecualizador; y las funciones matematicas"; tools/pruebas/mate/prueba.sh "$S/r-mate" 2>&1 | filt; python3 -I tools/musica_test.py "$S/r-musica" 2>&1 | filt
+ok "Llavero: crear, usar, cambiar de PIN y copias"; python3 -I tools/llavero_test.py "$S/r-llavero" 2>&1 | filt
+ok "Contactos: traer, editar, WhatsApp y Red local"; python3 -I tools/contactos_test.py "$S/r-contactos" 2>&1 | filt; [ ! -f build/polen/FIREFOX.ZPK ] || python3 -I tools/contactos_test.py "$S/r-contactosff" firefox 2>&1 | filt
+ok "modo ninos: ponerlo, entrar, lo que no deja hacer, la red y Firefox (con Internet)"; python3 -I tools/ninos_test.py "$S/r-ninos" pon entra rincones 2>&1 | filt; python3 -I tools/ninos_test.py "$S/r-ninos2" red familiar 2>&1 | filt; [ ! -f build/polen/FIREFOX.ZPK ] || python3 -I tools/ninos_test.py "$S/r-ninos3" firefox 2>&1 | filt
+ok "Escuela: todas las actividades y los juegos, contestados uno a uno"; python3 -I tools/escuela_test.py "$S/r-escuela" 2>&1 | filt
+ok "puntos de restauracion con PIN, llavero, contactos y ninos"; python3 -I tools/puntos_test.py "$S/r-puntos" 2>&1 | filt
 ok "teclado: repeticion, deshacer y atajos"; mkstick; python3 -I tools/teclado_test.py "$S/r-tec" "$STICK" 2>&1 | filt
 ok "bateria (en el Mac, EC simulado)"; tools/pruebas/bateria/correr.sh "$S/r-bat" 2>&1 | filt
 ok "WiFi (aire de mentira: lista, contrasena, DHCP, recordar, olvidar)"; python3 -I tools/wifi_test.py "$S/r-wifi" "$K" 2>&1 | filt

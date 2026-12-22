@@ -8,16 +8,19 @@ static dent_t *htab[HN];
 u64 lx_real_ns(void);
 
 /* ---------- nodos y paginas ---------- */
-node_t *node_new(int type, u32 mode) { node_t *n = kzalloc(sizeof *n); if (!n) return 0; n->type = type; n->mode = mode; n->refs = 1; n->nlink = 1; n->ino = next_ino++; n->uid = 1000; n->mt = n->ct = lx_real_ns(); return n; }
+/* numero que cambia con cada escritura: el programa polen lo ve en stat y asi sabe que archivos del perfil tiene que volver a guardar */
+void node_tocado(node_t *n) { static u64 cuenta; n->cambio = ++cuenta; }
+node_t *node_new(int type, u32 mode) { node_t *n = kzalloc(sizeof *n); if (!n) return 0; n->type = type; n->mode = mode; n->refs = 1; n->nlink = 1; n->ino = next_ino++; n->uid = 1000; n->mt = n->ct = lx_real_ns(); node_tocado(n); return n; }
 void node_ref(node_t *n) { n->refs++; }
 static void pages_free(node_t *n, u64 from) {
     for (u64 b = from / 512; b < n->npg; b++) { if (!n->pg[b]) continue; int left = 0;
         for (int i = 0; i < 512; i++) if (n->pg[b][i]) { if (b * 512 + i >= from) { pg_put(n->pg[b][i]); n->pg[b][i] = 0; n->npages--; } else left = 1; }
         if (!left) { pmm_free(V2P(n->pg[b])); n->pg[b] = 0; } }
 }
+static void zpk_deja(struct zpk *z);
 void node_put(node_t *n) {
     if (!n || --n->refs > 0) return;
-    pages_free(n, 0); kfree(n->pg); kfree(n->link); while (n->lk) { flk_t *l = n->lk; n->lk = l->next; kfree(l); } kfree(n);
+    pages_free(n, 0); kfree(n->pg); kfree(n->link); while (n->lk) { flk_t *l = n->lk; n->lk = l->next; kfree(l); } if (n->z) zpk_deja(n->z); kfree(n);
 }
 static u64 *slot(node_t *n, u64 idx, int make) {
     if (idx >= LX_FMAX / PAGE) return 0;
@@ -31,8 +34,9 @@ u64 node_peek(node_t *n, u64 idx) { u64 *s = slot(n, idx, 0); return s ? *s : 0;
 /* ---------- paquete .zpk ---------- */
 typedef struct PACKED { char magic[4]; u32 ver, nnodes, shift; u64 idx, idxn, ctab, nch, data, total; } zhdr_t;
 typedef struct PACKED { u32 parent, mode; u64 size, off; u16 nl, ll; } zent_t;
-typedef struct zpk { char path[200]; file_t *f; mutex_t lock; u32 shift; u64 nch, data, puesto; u64 *ctab; u8 *cb, *db; node_t *root; u64 rd; struct zpk *next; } zpk_t;
+typedef struct zpk { char path[200]; file_t *f; mutex_t lock; u32 shift; u64 nch, data, puesto; u64 *ctab; u8 *cb, *db; node_t *root; u64 rd; u64 firma; int vivos, suelto; struct zpk *next; } zpk_t;   /* firma: que paquete es; vivos: los archivos que aun leen de el; suelto: ya no esta montado */
 static zpk_t *zpks;
+static void zpk_deja(zpk_t *z) { if (--z->vivos > 0 || !z->suelto) return; vfs_close(z->f); kfree(z->ctab); kfree(z->cb); kfree(z->db); kfree(z); }
 int lz4_dec(const u8 *s, u64 n, u8 *d, u64 cap) {   /* bloque LZ4 */
     const u8 *e = s + n; u8 *o = d, *oe = d + cap;
     while (s < e) {
@@ -72,7 +76,7 @@ u64 node_page(node_t *n, u64 idx, int make) {
 int node_trunc(node_t *n, u64 size) {
     if (size > LX_FMAX) return LE_FBIG;
     if (size < n->size) { u64 p = ALIGN(size, PAGE) >> 12; pages_free(n, p); if (size & (PAGE - 1)) { u64 pa = node_page(n, size >> 12, 0); if (pa) memset((u8 *)P2V(pa) + (size & (PAGE - 1)), 0, PAGE - (size & (PAGE - 1))); } n->zsize = MIN(n->zsize, size); }
-    n->size = size; n->mt = lx_real_ns(); return 0;
+    n->size = size; n->mt = lx_real_ns(); node_tocado(n); return 0;
 }
 i64 node_rw(node_t *n, u64 pos, u64 ub, void *kb, u64 len, int wr) {
     if (!wr) { if (pos >= n->size) return 0; len = MIN(len, n->size - pos); }
@@ -89,7 +93,7 @@ i64 node_rw(node_t *n, u64 pos, u64 ub, void *kb, u64 len, int wr) {
         if (pa) pg_put(pa); if (r) return done ? (i64)done : r;
         done += c; pos += c; if (wr && pos > n->size) n->size = pos;
     }
-    if (wr && done) n->mt = lx_real_ns();
+    if (wr && done) { n->mt = lx_real_ns(); node_tocado(n); }
     return done;
 }
 
@@ -98,12 +102,12 @@ static u32 hname(node_t *d, const char *s) { u32 h = 2166136261u ^ (u32)((u64)d 
 static dent_t *dfind(node_t *d, const char *nm) { u32 h = hname(d, nm); for (dent_t *e = htab[h % HN]; e; e = e->hn) if (e->h == h && e->dir == d && !strcmp(e->name, nm)) return e; return 0; }
 static int dadd(node_t *d, const char *nm, node_t *n) {   /* la entrada guarda su propia referencia */
     u64 l = strlen(nm); dent_t *e = kmalloc(sizeof *e + l + 1); if (!e) return LE_NOMEM;
-    memcpy(e->name, nm, l + 1); e->dir = d; e->n = n; e->h = hname(d, nm); e->ck = next_ck++; e->hn = htab[e->h % HN]; htab[e->h % HN] = e; e->next = d->ents; d->ents = e; d->nents++;
+    memcpy(e->name, nm, l + 1); e->dir = d; e->n = n; e->h = hname(d, nm); e->ck = next_ck++; e->hn = htab[e->h % HN]; htab[e->h % HN] = e; e->next = d->ents; e->ant = &d->ents; if (e->next) e->next->ant = &e->next; d->ents = e; d->nents++;
     node_ref(n); if (n->type == N_DIR) { n->parent = d; d->nlink++; } else if (!n->parent) n->parent = d; d->mt = lx_real_ns(); return 0;
 }
 static void ddel(dent_t *e) {
     node_t *d = e->dir, *n = e->n; for (dent_t **p = &htab[e->h % HN]; *p; p = &(*p)->hn) if (*p == e) { *p = e->hn; break; }
-    for (dent_t **p = &d->ents; *p; p = &(*p)->next) if (*p == e) { *p = e->next; break; }
+    *e->ant = e->next; if (e->next) e->next->ant = e->ant;
     d->nents--; if (n->type == N_DIR) d->nlink--; if (n->parent == d) n->parent = 0; d->mt = lx_real_ns(); kfree(e); node_put(n);
 }
 node_t *fs_mk(node_t *dir, const char *name, int type, u32 mode) { node_t *n = node_new(type, mode); if (!n) return 0; if (type == N_DIR) n->nlink = 2; if (dadd(dir, name, n)) { node_put(n); return 0; } return n; }   /* devuelve una referencia */
@@ -116,30 +120,44 @@ void fs_path(node_t *n, char *o, int cap) {
     }
     strncpy0(o, b[p] ? b + p : "/", cap);
 }
+static void vacia(node_t *r) { for (node_t *d = r;;) { if (!d->ents) { if (d == r) return; d = d->parent; continue; } node_t *n = d->ents->n; if (n->type == N_DIR && n->ents) d = n; else ddel(d->ents); } }   /* sin llamarse a si misma: un programa puede haber hecho miles de carpetas, una dentro de otra */
+/* lo que pone el sistema manda: si el paquete trae ahi otra cosa se quita. Uno rehecho llevaba la carpeta /proc vacia de Alpine y Firefox no
+   encontraba ni su propio programa */
 static node_t *pathmk(node_t *r, const char *p, int type, u32 mode) {
     char c[256]; node_t *d = r;
     for (;;) {
         while (*p == '/') p++; int k = 0; while (*p && *p != '/' && k < 255) c[k++] = *p++; c[k] = 0; while (*p == '/') p++;
         dent_t *e = dfind(d, c); int last = !*p;
-        if (e) { d = e->n; if (last) return d->type == type ? d : 0; if (d->type != N_DIR) return 0; continue; }
+        if (e && last && e->n->type != type && type != N_DIR) {   /* una carpeta que en el paquete es un enlace a otra vale igual */ if (e->n->type == N_DIR) vacia(e->n); ddel(e); e = 0; }
+        if (e) { d = e->n; if (last) { if (d->type == type && mode & 2 && !(d->mode & 2)) { d->mode = mode; d->uid = 1000; } return d; } if (d->type != N_DIR) return 0; continue; }
         node_t *n = fs_mk(d, c, last ? type : N_DIR, last ? mode : S_IFDIR | 0755); if (!n) return 0; node_put(n); d = n; if (last) return d;
     }
 }
+static u64 fnv(u64 h, const void *b, u64 n) { const u8 *p = b; while (n--) h = (h ^ *p++) * 1099511628211UL; return h; }
+/* se quita de la memoria; lo que este usando todavia algun programa se suelta cuando acabe */
+static void fs_quita(zpk_t *z) { for (zpk_t **p = &zpks; *p; p = &(*p)->next) if (*p == z) { *p = z->next; break; } z->vivos++; z->suelto = 1; vacia(z->root); node_put(z->root); zpk_deja(z); }
+/* para que la proxima vez se monte de cero aunque sea el mismo */
+void fs_olvida(node_t *root) { for (zpk_t *z = zpks; z; z = z->next) if (z->root == root) z->firma = 0; }
+/* Lo montado se guarda para la proxima vez, pero solo vale si en el disco sigue el mismo paquete: Actualizar Firefox lo cambia por otro
+   con el mismo nombre */
 int fs_mount(const char *path, node_t **root) {
-    for (zpk_t *z = zpks; z; z = z->next) if (!strcmp(z->path, path)) { *root = z->root; return 0; }
+    zpk_t *v = zpks; while (v && strcmp(v->path, path)) v = v->next;
     zpk_t *z = kzalloc(sizeof *z); int r = LE_NOMEM; u8 *ix = 0; node_t **t = 0; zhdr_t h; if (!z) return r;
     strncpy0(z->path, path, sizeof z->path); if ((r = vfs_open(path, O_READ, &z->f))) { kfree(z); return r; }
     r = LE_INVAL; if (zread(z, 0, &h, sizeof h) || memcmp(h.magic, "ZPK1", 4) || h.ver != 1 || h.shift < 14 || h.shift > 20 || h.total != z->f->size || h.nnodes > 200000 || h.idxn > (64UL << 20) || h.nch > (1UL << 22)) goto bad;
     r = LE_NOMEM; z->shift = h.shift; z->nch = h.nch; z->data = h.data; z->puesto = ~0UL; z->ctab = kmalloc((h.nch + 1) * 8); z->cb = kmalloc((1UL << h.shift) + 4096); z->db = kmalloc(1UL << h.shift); ix = kmalloc(h.idxn); t = kzalloc((h.nnodes + 1) * 8);
     if (!z->ctab || !z->cb || !z->db || !ix || !t || pg_init()) goto bad;
     r = LE_IO; if (zread(z, h.ctab, z->ctab, (h.nch + 1) * 8) || zread(z, h.idx, ix, h.idxn)) goto bad;
+    { zdirent_t *e = kmalloc(sizeof *e); u64 k = fnv(fnv(fnv(14695981039346656037UL, &h, sizeof h), z->ctab, (h.nch + 1) * 8), ix, h.idxn); if (e && !vfs_stat(path, e)) k = fnv(k, &e->mtime, sizeof e->mtime); kfree(e); z->firma = k | 1; }
+    if (v && v->firma == z->firma) {   /* el mismo; se sigue leyendo por el archivo recien abierto, que el de antes pudo borrarse y copiarse otra vez */
+        mutex_lock(&v->lock); file_t *f = v->f; v->f = z->f; mutex_unlock(&v->lock); z->f = f; *root = v->root; r = 0; goto bad; }
     t[0] = z->root = node_new(N_DIR, S_IFDIR | 0755); z->root->parent = z->root; z->root->uid = 0; u64 o = 0;
     for (u32 i = 1; i <= h.nnodes; i++) {
         zent_t *e = (zent_t *)(ix + o); r = LE_INVAL; if (o + sizeof *e > h.idxn || o + sizeof *e + e->nl + e->ll > h.idxn || e->parent >= i || !t[e->parent] || t[e->parent]->type != N_DIR || e->nl > 250 || !e->nl) goto bad;
         char nm[256]; memcpy(nm, e + 1, e->nl); nm[e->nl] = 0; u32 k = e->mode & S_IFMT; int ty = k == S_IFDIR ? N_DIR : k == S_IFLNK ? N_LNK : N_REG;
-        node_t *n = fs_mk(t[e->parent], nm, ty, e->mode); if (!n) { r = LE_NOMEM; goto bad; } n->uid = 0; n->mt = n->ct = 1735689600UL * 1000000000UL; t[i] = n; node_put(n);
+        node_t *n = fs_mk(t[e->parent], nm, ty, e->mode); if (!n) { r = LE_NOMEM; goto bad; } n->uid = 0; n->mt = n->ct = 1735689600UL * 1000000000UL; t[i] = n;   /* la referencia se queda en t hasta el final: pathmk puede quitar alguno */
         if (ty == N_LNK) { n->link = kmalloc(e->ll + 1); if (!n->link) { r = LE_NOMEM; goto bad; } memcpy(n->link, (u8 *)(e + 1) + e->nl, e->ll); n->link[e->ll] = 0; n->size = e->ll; }
-        else if (ty == N_REG) { if (e->size > LX_FMAX || e->off > LX_FMAX || (e->size && (e->off & (PAGE - 1) || (e->off + e->size - 1) >> h.shift >= h.nch))) goto bad; n->z = z; n->zoff = e->off; n->size = n->zsize = e->size; }
+        else if (ty == N_REG) { if (e->size > LX_FMAX || e->off > LX_FMAX || (e->size && (e->off & (PAGE - 1) || (e->off + e->size - 1) >> h.shift >= h.nch))) goto bad; n->z = z; z->vivos++; n->zoff = e->off; n->size = n->zsize = e->size; }
         o += sizeof *e + e->nl + e->ll;
     }
     static const char *dirs[] = {"tmp", "run/user/1000", "dev/shm", "home/zunzun", "var/tmp", "var/cache/fontconfig"};
@@ -148,9 +166,10 @@ int fs_mount(const char *path, node_t **root) {
     for (unsigned i = 0; i < sizeof devs / sizeof *devs; i++) { node_t *n = pathmk(z->root, devs[i].n, N_CHR, S_IFCHR | 0666); r = LE_INVAL; if (!n) goto bad; n->dev = devs[i].d; }
     { dent_t *dv = dfind(z->root, "dev"); if (dv) dv->n->dev = 78; }   /* ver serie_nodos */
     pathmk(z->root, "proc", N_PROC, S_IFDIR | 0555); node_t *zz = pathmk(z->root, "zunzun", N_ZD, S_IFDIR | 0755), *dn = pathmk(z->root, "etc/resolv.conf", N_REG, S_IFREG | 0644); if (!zz || !dn || !(zz->link = kzalloc(2))) goto bad; dn->dev = 77;
-    for (u32 i = 0; i <= h.nnodes; i++) t[i]->mt = t[i]->ct = 1735689600UL * 1000000000UL;   /* al llenarlas, las carpetas quedaban con la hora del montaje */
-    kfree(ix); kfree(t); z->next = zpks; zpks = z; *root = z->root; kprintf("polen: paquete %s montado (%u archivos, %lu MB)\n", path, h.nnodes, h.total >> 20); return 0;
+    for (u32 i = 0; i <= h.nnodes; i++) { t[i]->mt = t[i]->ct = 1735689600UL * 1000000000UL; if (i) node_put(t[i]); }   /* al llenarlas, las carpetas quedaban con la hora del montaje */
+    kfree(ix); kfree(t); if (v) { fs_quita(v); kprintf("polen: el paquete ha cambiado\n"); } z->next = zpks; zpks = z; *root = z->root; kprintf("polen: paquete %s montado (%u archivos, %lu MB)\n", path, h.nnodes, h.total >> 20); return 0;
 bad:
+    if (z->root) { z->vivos++; for (u32 i = 1; i <= h.nnodes; i++) node_put(t[i]); vacia(z->root); node_put(z->root); }
     kfree(ix); kfree(t); kfree(z->ctab); kfree(z->cb); kfree(z->db); vfs_close(z->f); kfree(z); return r;
 }
 
@@ -202,7 +221,7 @@ static node_t *proc_look(node_t *d, const char *nm, int *err) {
     if (!strcmp(nm, "comm")) { n = snprintf(b, sizeof b, "%s\n", p->comm); return textnode(b, n); }
     if (!strcmp(nm, "environ") || !strcmp(nm, "mountinfo") || !strcmp(nm, "cgroup") || !strcmp(nm, "mounts") || !strcmp(nm, "auxv")) return textnode("", 0);
     if (!strcmp(nm, "oom_score_adj") || !strcmp(nm, "setgroups") || !strcmp(nm, "uid_map") || !strcmp(nm, "gid_map")) { node_t *t = textnode("0\n", 2); if (t) t->mode |= 0666; return t; }
-    count_threads = 0; if (p->p) lx_tasks(p->p, ct, 0); u64 rss = p->mm ? p->mm->rss : 0, vs = 0; if (p->mm) for (int i = 0; i < p->mm->n; i++) vs += p->mm->v[i]->hi - p->mm->v[i]->lo;
+    count_threads = 0; if (p->p) lx_tasks(p->p, ct, 0); u64 rss = p->mm ? p->mm->rss : 0, vs = 0; if (p->mm) for (int i = 0; i < p->mm->n; i++) vs += ZN(p->mm, i)->hi - ZN(p->mm, i)->lo;
     if (!strcmp(nm, "statm")) { n = snprintf(b, sizeof b, "%lu %lu 0 0 0 %lu 0\n", vs >> 12, rss, rss); return textnode(b, n); }
     if (!strcmp(nm, "stat")) { n = snprintf(b, sizeof b, "%d (%s) %c %d %d %d 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 %d 0 0 %lu %lu 18446744073709551615 0 0 0 0 0 0 0 0 0 0 0 0 17 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n", p->pid, p->comm, p->zombie ? 'Z' : 'S', p->ppid, p->pgid, p->sid, count_threads, vs, rss); return textnode(b, n); }
     if (!strcmp(nm, "status")) { n = snprintf(b, sizeof b, "Name:\t%s\nUmask:\t%04x\nState:\t%s\nTgid:\t%d\nPid:\t%d\nPPid:\t%d\nTracerPid:\t0\nUid:\t1000\t1000\t1000\t1000\nGid:\t1000\t1000\t1000\t1000\nVmSize:\t%8lu kB\nVmRSS:\t%8lu kB\nThreads:\t%d\nSeccomp:\t0\n", p->comm, 0x22, p->zombie ? "Z (zombie)" : "S (sleeping)", p->pid, p->pid, p->ppid, vs >> 10, rss * 4, count_threads); return textnode(b, n); }
@@ -222,16 +241,18 @@ static int zpath(char *p, int w) {
     static const char *sys[] = {"DOCS", "ESCRITORIO", 0}, *rd[] = {"tmp", 0}; char a[16], b[16]; int i = 1, k = 0; while (p[i] && p[i] != '/' && k < 15) a[k++] = p[i++]; a[k] = 0; while (p[i] == '/') i++; k = 0; while (p[i] && p[i] != '/' && k < 15) b[k++] = p[i++]; b[k] = 0;
     const char **l = !strcasecmp(a, "sys") ? sys : !strcasecmp(a, "rd") ? rd : 0; if (l && b[0]) { int ok = 0; for (; *l; l++) if (!strcasecmp(b, *l) && (!p[i] || p[i] == '/')) ok = 1; if (!ok && !w && !strcasecmp(a, "sys") && !oculta(p)) { ok = dentro(p, "/sys/PROGRAMAS"); for (int j = 0; j < npermit && j < 24 && !ok; j++) ok = dentro(p, permit[j]) || dentro(permit[j], p); } if (!ok) return E_ACCES; } if (l && !b[0] && w) return E_ACCES; return sess_path(p, w);
 }
+extern i64 lx_dif;   /* los archivos llevan la hora local */
 static node_t *zlook(node_t *d, const char *nm, int *err) {   /* unidades de ZunzunOS */
-    char p[256]; if (snprintf(p, sizeof p, "%s/%s", d->link, nm) >= (int)sizeof p) { *err = LE_NAMETOOLONG; return 0; }
-    int r = zpath(p, 0); zdirent_t *e = kmalloc(sizeof *e); if (!r) r = vfs_stat(p, e); if (r) { kfree(e); *err = r; return 0; }
-    node_t *n = node_new(e->is_dir ? N_ZD : N_ZF, e->is_dir ? S_IFDIR | 0755 : S_IFREG | 0644); if (n) { n->size = e->size; n->mt = e->mtime ? e->mtime * 1000000000UL : n->mt; u64 l = strlen(p); n->link = kmalloc(l + 1); memcpy(n->link, p, l + 1); u32 h = 5381; for (char *q = p; *q; q++) h = h * 33 ^ (u8)*q; n->ino = h | 0x80000000; }
+    char p[256], real[256]; if (snprintf(p, sizeof p, "%s/%s", d->link, nm) >= (int)sizeof p) { *err = LE_NAMETOOLONG; return 0; }
+    /* el nodo se queda con la ruta que ve el programa; donde esta de verdad (con los ninos, en su carpeta) se mira cada vez */
+    strncpy0(real, p, 256); int r = zpath(real, 0); zdirent_t *e = kmalloc(sizeof *e); if (!r) r = vfs_stat(real, e); if (r) { kfree(e); *err = r; return 0; }
+    node_t *n = node_new(e->is_dir ? N_ZD : N_ZF, e->is_dir ? S_IFDIR | 0755 : S_IFREG | 0644); if (n) { n->size = e->size; n->mt = e->mtime ? (u64)(e->mtime + lx_dif) * 1000000000UL : n->mt; u64 l = strlen(p); n->link = kmalloc(l + 1); memcpy(n->link, p, l + 1); u32 h = 5381; for (char *q = p; *q; q++) h = h * 33 ^ (u8)*q; n->ino = h | 0x80000000; }
     kfree(e); return n;
 }
 /* /dev: los puertos serie y las camaras que haya enchufados ahora, /dev/ttyACM0, /dev/ttyUSB0, /dev/video0... Se ponen al dia cada vez
    que alguien los busca. Los puertos serie, solo para Firefox, que pregunta al usuario cada vez que una pagina quiere usar uno. Las camaras
    las ve cualquier paquete, pero al encenderlas pregunta el guardia */
-int lx_serie_ok(void) { return !strcmp(LP->pkg, "zpk.firefox"); }
+int lx_serie_ok(void) { return !strcmp(LP->pkg, "zpk.firefox") && !sess_guest(); }
 static void serie_nodos(node_t *d) {
     u32 g = (tty_cambios() + v4l_cambios()) | 1u << 31; if (d->seals == g) return; char v[20][16]; int ks = lx_serie_ok() ? tty_nombres(v, 16) : 0, k = ks + v4l_nombres(v + ks, 4); d->seals = g;
     for (dent_t *e = d->ents, *s; e; e = s) { s = e->next; if (e->n->type != N_CHR || (e->n->dev != 100 && e->n->dev != 101)) continue; int hay = 0; for (int i = 0; i < k; i++) hay |= !strcmp(v[i], e->name); if (!hay) ddel(e); }
@@ -379,6 +400,7 @@ typedef struct { u64 dev, ino, nlink; u32 mode, uid, gid, pad; u64 rdev; i64 siz
 static void fill(node_t *n, stat_t *s) {
     memset(s, 0, sizeof *s); s->dev = n->type == N_PROC ? 5 : n->type >= N_ZF ? 3 : 1; s->ino = n->ino; s->nlink = n->nlink > 0 ? n->nlink : 0; s->mode = n->mode; s->uid = s->gid = n->uid > 1000 || n->type == N_PROC ? 1000 : n->uid; s->rdev = n->type == N_CHR ? 0x100 + n->dev : 0;
     s->size = n->type == N_DIR ? 4096 : n->size; s->blksize = 4096; s->blocks = ALIGN(n->size, 4096) / 512; s->mt[0] = s->at[0] = n->mt / 1000000000UL; s->mt[1] = s->at[1] = n->mt % 1000000000UL; s->ct[0] = n->ct / 1000000000UL; s->ct[1] = n->ct % 1000000000UL;
+    if (LP->native) s->un[2] = n->wshare ? 0 : n->cambio;   /* 0: alguien lo tiene puesto en su memoria para escribir, no se sabe */
 }
 static void ffill(lxf_t *f, stat_t *s) {
     if (f->n) { fill(f->n, s); if (f->type == F_ZFILE) s->size = ((file_t *)f->o)->size; return; }
@@ -404,7 +426,8 @@ static long getdents(int fd, u64 ub, u64 cap) {
         if (d->uid == 2 && p && p->fs) for (; i < (u64)p->fs->cap; i++) { if (!p->fs->v[i].f) continue; snprintf(b, 32, "%lu", i); r = emit(ub, &o, cap, 100 + i, BIG - i - 1, 10, b); if (r) break; f->pos = BIG - i - 1; }
         else if (d->uid == 0 || d->uid == 1000) { u64 k = 0; for (lxp_t *q = lx_procs; q; q = q->next, k++) { if (k < i) continue; snprintf(b, 32, "%d", q->pid); r = emit(ub, &o, cap, 1000 + q->pid, BIG - k - 1, 4, b); if (r) break; f->pos = BIG - k - 1; } }
     } else {
-        zdirent_t *z = kmalloc(sizeof *z); for (u64 i = BIG - f->pos;; i++) { if (vfs_readdir(d->link[0] ? d->link : "/", i, z)) break; char q[300]; snprintf(q, 300, "%s/%s", d->link, z->name); if (zpath(q, 0)) { f->pos = BIG - i - 1; continue; } r = emit(ub, &o, cap, 0x80000000 + i, BIG - i - 1, z->is_dir ? 4 : 8, z->name); if (r) break; f->pos = BIG - i - 1; } kfree(z);
+        char real[256]; strncpy0(real, d->link, 256); if (real[0] && (r = zpath(real, 0))) return r;
+        zdirent_t *z = kmalloc(sizeof *z); for (u64 i = BIG - f->pos;; i++) { if (vfs_readdir(real[0] ? real : "/", i, z)) break; char q[300]; snprintf(q, 300, "%s/%s", d->link, z->name); if (zpath(q, 0)) { f->pos = BIG - i - 1; continue; } r = emit(ub, &o, cap, 0x80000000 + i, BIG - i - 1, z->is_dir ? 4 : 8, z->name); if (r) break; f->pos = BIG - i - 1; } kfree(z);
     }
     if (r < 0 && !o) return r; if (r == 1 && !o) return LE_INVAL; return o;
 }

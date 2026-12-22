@@ -218,7 +218,9 @@ double z_cos(double x) { __asm__("fcos" : "+t"(x)); return x; }
 double z_tan(double x) { double o; __asm__("fptan; fstp %%st(0)" : "=t"(o) : "0"(x)); return o; }
 double z_atan(double x) { double o; __asm__("fld1; fpatan" : "=t"(o) : "0"(x)); return o; }
 double z_ln(double x) { double o; __asm__("fldln2; fxch; fyl2x" : "=t"(o) : "0"(x)); return o; }
-double z_exp(double x) { double o; __asm__("fldln2; fdivrp; fld %%st(0); frndint; fsub %%st, %%st(1); fxch; f2xm1; fld1; faddp; fscale; fstp %%st(1)" : "=t"(o) : "0"(x)); return o; }
+/* 2^(x*log2 e) = 2^entero * 2^resto. Las restas y divisiones van siempre con destino en st(0): con destino en otro registro, los ensambladores
+   no se ponen de acuerdo en cual de los dos se resta (hasta la 0.8.7 salia el resto con el signo cambiado: 2^0,5 daba 0,707) */
+double z_exp(double x) { double o; __asm__("fldl2e; fmulp; fld %%st(0); frndint; fxch; fsub %%st(1), %%st; f2xm1; fld1; faddp; fscale; fstp %%st(1)" : "=t"(o) : "0"(x)); return o; }
 double z_pow(double a, double b) { if (a == 0) return b == 0 ? 1 : 0; if (a < 0) { long i = (long)b; if ((double)i != b) return 0; double r = z_exp(z_ln(-a) * b); return i & 1 ? -r : r; } return z_exp(z_ln(a) * b); }
 double z_floor(double x) { long i = (long)x; double d = i; return d > x ? d - 1 : d; }
 #endif

@@ -173,3 +173,4 @@ u32 key_translate(u8 u, int m) {
 }
 /* el "modo dedo" del panel Synaptics solo esta en el sistema de 64 bits (rust/nucleo/entrada.rs) */
 int ps2_dedo(int si, int pid) { (void)si; (void)pid; return 0; }
+long ps2_panel(int op, u64 v) { (void)op; (void)v; return 0; }

@@ -1,0 +1,422 @@
+# Escrito para Ru Flux.
+# pal|edad|tema|español|inglés (con / si vale mas de una)
+pal|8|animales|perro|dog
+pal|8|animales|gato|cat
+pal|8|animales|caballo|horse
+pal|8|animales|vaca|cow
+pal|8|animales|oveja|sheep
+pal|8|animales|cerdo|pig
+pal|8|animales|pájaro|bird
+pal|8|animales|pez|fish
+pal|8|animales|conejo|rabbit
+pal|8|animales|ratón|mouse
+pal|8|animales|pato|duck
+pal|8|animales|león|lion
+pal|9|animales|oso|bear
+pal|9|animales|mono|monkey
+pal|9|animales|rana|frog
+pal|9|animales|abeja|bee
+pal|9|animales|mariposa|butterfly
+pal|9|animales|ballena|whale
+pal|10|animales|lobo|wolf
+pal|10|animales|zorro|fox
+pal|10|animales|tiburón|shark
+pal|10|animales|tortuga|turtle/tortoise
+pal|11|animales|búho|owl
+pal|11|animales|ciervo|deer
+pal|12|animales|ardilla|squirrel
+pal|12|animales|erizo|hedgehog
+pal|13|animales|murciélago|bat
+pal|8|cuerpo|cabeza|head
+pal|8|cuerpo|mano|hand
+pal|8|cuerpo|pie|foot
+pal|8|cuerpo|ojo|eye
+pal|8|cuerpo|nariz|nose
+pal|8|cuerpo|boca|mouth
+pal|8|cuerpo|oreja|ear
+pal|8|cuerpo|brazo|arm
+pal|8|cuerpo|pierna|leg
+pal|9|cuerpo|diente|tooth
+pal|9|cuerpo|dedo de la mano|finger
+pal|9|cuerpo|hombro|shoulder
+pal|9|cuerpo|rodilla|knee
+pal|10|cuerpo|espalda|back
+pal|10|cuerpo|cuello|neck
+pal|11|cuerpo|corazón|heart
+pal|11|cuerpo|sangre|blood
+pal|12|cuerpo|codo|elbow
+pal|12|cuerpo|tobillo|ankle
+pal|12|cuerpo|cerebro|brain
+pal|13|cuerpo|pulmón|lung
+pal|13|cuerpo|hueso|bone
+pal|8|casa|casa|house
+pal|8|casa|puerta|door
+pal|8|casa|ventana|window
+pal|8|casa|cama|bed
+pal|8|casa|mesa|table
+pal|8|casa|silla|chair
+pal|8|casa|cocina|kitchen
+pal|9|casa|cuarto de baño|bathroom
+pal|9|casa|dormitorio|bedroom
+pal|9|casa|jardín|garden
+pal|9|casa|llave|key
+pal|9|casa|lámpara|lamp
+pal|10|casa|escaleras|stairs
+pal|10|casa|suelo|floor
+pal|10|casa|techo|ceiling
+pal|10|casa|pared|wall
+pal|11|casa|nevera|fridge
+pal|11|casa|espejo|mirror
+pal|11|casa|cuchillo|knife
+pal|11|casa|cuchara|spoon
+pal|11|casa|tenedor|fork
+pal|12|casa|almohada|pillow
+pal|12|casa|estantería|shelf/bookcase
+pal|13|casa|grifo|tap/faucet
+pal|8|comida|pan|bread
+pal|8|comida|leche|milk
+pal|8|comida|agua|water
+pal|8|comida|manzana|apple
+pal|8|comida|plátano|banana
+pal|8|comida|naranja|orange
+pal|8|comida|huevo|egg
+pal|8|comida|queso|cheese
+pal|9|comida|arroz|rice
+pal|9|comida|pollo|chicken
+pal|9|comida|sopa|soup
+pal|9|comida|azúcar|sugar
+pal|9|comida|sal|salt
+pal|9|comida|mantequilla|butter
+pal|10|comida|fresa|strawberry
+pal|10|comida|zanahoria|carrot
+pal|10|comida|cebolla|onion
+pal|10|comida|limón|lemon
+pal|11|comida|uva|grape
+pal|11|comida|melocotón|peach
+pal|11|comida|miel|honey
+pal|12|comida|ajo|garlic
+pal|12|comida|lechuga|lettuce
+pal|13|comida|harina|flour
+pal|8|escuela|libro|book
+pal|8|escuela|lápiz|pencil
+pal|8|escuela|bolígrafo|pen
+pal|8|escuela|escuela|school
+pal|8|escuela|papel|paper
+pal|9|escuela|goma de borrar|rubber/eraser
+pal|9|escuela|regla|ruler
+pal|9|escuela|tijeras|scissors
+pal|9|escuela|mochila|backpack/schoolbag/rucksack
+pal|10|escuela|deberes|homework
+pal|10|escuela|pizarra|blackboard/board
+pal|10|escuela|recreo|break/playtime/recess
+pal|11|escuela|asignatura|subject
+pal|11|escuela|examen|exam/test
+pal|12|escuela|diccionario|dictionary
+pal|13|escuela|beca|scholarship/grant
+pal|8|ropa|camisa|shirt
+pal|8|ropa|zapatos|shoes
+pal|8|ropa|pantalones|trousers/pants
+pal|8|ropa|sombrero|hat
+pal|8|ropa|vestido|dress
+pal|9|ropa|falda|skirt
+pal|9|ropa|abrigo|coat
+pal|9|ropa|calcetines|socks
+pal|9|ropa|botas|boots
+pal|10|ropa|guantes|gloves
+pal|10|ropa|bufanda|scarf
+pal|10|ropa|bolsillo|pocket
+pal|11|ropa|cinturón|belt
+pal|12|ropa|botón|button
+pal|8|naturaleza|sol|sun
+pal|8|naturaleza|luna|moon
+pal|8|naturaleza|árbol|tree
+pal|8|naturaleza|flor|flower
+pal|8|naturaleza|mar|sea
+pal|8|naturaleza|estrella|star
+pal|9|naturaleza|río|river
+pal|9|naturaleza|montaña|mountain
+pal|9|naturaleza|lluvia|rain
+pal|9|naturaleza|nieve|snow
+pal|9|naturaleza|viento|wind
+pal|9|naturaleza|playa|beach
+pal|10|naturaleza|nube|cloud
+pal|10|naturaleza|bosque|forest/wood
+pal|10|naturaleza|lago|lake
+pal|10|naturaleza|isla|island
+pal|11|naturaleza|desierto|desert
+pal|11|naturaleza|hoja|leaf
+pal|11|naturaleza|niebla|fog
+pal|12|naturaleza|terremoto|earthquake
+pal|12|naturaleza|relámpago|lightning
+pal|12|naturaleza|semilla|seed
+pal|13|naturaleza|marea|tide
+pal|13|naturaleza|sequía|drought
+pal|8|familia|madre|mother
+pal|8|familia|padre|father
+pal|8|familia|hermano|brother
+pal|8|familia|hermana|sister
+pal|8|familia|bebé|baby
+pal|9|familia|abuela|grandmother
+pal|9|familia|abuelo|grandfather
+pal|9|familia|tío|uncle
+pal|9|familia|tía|aunt
+pal|9|familia|hijo|son
+pal|9|familia|hija|daughter
+pal|10|familia|primo|cousin
+pal|10|familia|vecino|neighbour/neighbor
+pal|12|familia|sobrino|nephew
+pal|12|familia|sobrina|niece
+pal|9|ciudad|calle|street
+pal|9|ciudad|tienda|shop/store
+pal|9|ciudad|parque|park
+pal|9|ciudad|iglesia|church
+pal|9|ciudad|puente|bridge
+pal|9|ciudad|tren|train
+pal|8|ciudad|coche|car
+pal|8|ciudad|autobús|bus
+pal|8|ciudad|bicicleta|bike/bicycle
+pal|8|ciudad|avión|plane/airplane/aeroplane
+pal|8|ciudad|barco|boat/ship
+pal|10|ciudad|ayuntamiento|town hall/city hall
+pal|10|ciudad|biblioteca|library
+pal|10|ciudad|semáforo|traffic light/traffic lights
+pal|11|ciudad|acera|pavement/sidewalk
+pal|11|ciudad|esquina|corner
+pal|12|ciudad|rascacielos|skyscraper
+pal|13|ciudad|autopista|motorway/highway
+pal|10|oficios|bombero|firefighter/fireman
+pal|10|oficios|maestra|teacher
+pal|10|oficios|médica|doctor
+pal|10|oficios|enfermera|nurse
+pal|10|oficios|cocinero|cook/chef
+pal|10|oficios|granjero|farmer
+pal|11|oficios|panadero|baker
+pal|11|oficios|abogada|lawyer
+pal|11|oficios|científica|scientist
+pal|12|oficios|carpintero|carpenter
+pal|12|oficios|periodista|journalist
+pal|13|oficios|fontanero|plumber
+pal|13|oficios|juez|judge
+pal|8|adjetivos|grande|big/large
+pal|8|adjetivos|pequeño|small/little
+pal|8|adjetivos|rojo|red
+pal|8|adjetivos|verde|green
+pal|8|adjetivos|amarillo|yellow
+pal|8|adjetivos|feliz|happy
+pal|9|adjetivos|triste|sad
+pal|9|adjetivos|rápido|fast/quick
+pal|9|adjetivos|frío|cold
+pal|9|adjetivos|caliente|hot
+pal|9|adjetivos|nuevo|new
+pal|10|adjetivos|barato|cheap
+pal|10|adjetivos|caro|expensive
+pal|10|adjetivos|fuerte|strong
+pal|10|adjetivos|débil|weak
+pal|10|adjetivos|limpio|clean
+pal|10|adjetivos|sucio|dirty
+pal|11|adjetivos|ruidoso|noisy
+pal|11|adjetivos|aburrido|boring/bored
+pal|11|adjetivos|peligroso|dangerous
+pal|12|adjetivos|orgulloso|proud
+pal|12|adjetivos|tímido|shy
+pal|13|adjetivos|generoso|generous
+pal|13|adjetivos|fiable|reliable
+pal|14|adjetivos|testarudo|stubborn
+pal|8|verbos|comer|eat/to eat
+pal|8|verbos|beber|drink/to drink
+pal|8|verbos|correr|run/to run
+pal|8|verbos|jugar|play/to play
+pal|8|verbos|leer|read/to read
+pal|8|verbos|dormir|sleep/to sleep
+pal|9|verbos|escribir|write/to write
+pal|9|verbos|nadar|swim/to swim
+pal|9|verbos|saltar|jump/to jump
+pal|9|verbos|cantar|sing/to sing
+pal|9|verbos|abrir|open/to open
+pal|10|verbos|ayudar|help/to help
+pal|10|verbos|aprender|learn/to learn
+pal|10|verbos|comprar|buy/to buy
+pal|10|verbos|viajar|travel/to travel
+pal|11|verbos|olvidar|forget/to forget
+pal|11|verbos|crecer|grow/to grow
+pal|11|verbos|reír|laugh/to laugh
+pal|12|verbos|elegir|choose/to choose
+pal|12|verbos|esconder|hide/to hide
+pal|12|verbos|susurrar|whisper/to whisper
+pal|13|verbos|lograr|achieve/to achieve
+pal|13|verbos|mejorar|improve/to improve
+pal|14|verbos|avergonzarse|be ashamed/to be ashamed
+# irr|edad|infinitivo|pasado|participio|español
+irr|10|be|was/were|been|ser o estar
+irr|10|go|went|gone|ir
+irr|10|have|had|had|tener
+irr|10|do|did|done|hacer
+irr|10|see|saw|seen|ver
+irr|10|eat|ate|eaten|comer
+irr|10|come|came|come|venir
+irr|10|make|made|made|fabricar
+irr|10|say|said|said|decir
+irr|10|run|ran|run|correr
+irr|10|drink|drank|drunk|beber
+irr|10|get|got|got/gotten|conseguir
+irr|10|give|gave|given|dar
+irr|10|take|took|taken|coger
+irr|11|buy|bought|bought|comprar
+irr|11|bring|brought|brought|traer
+irr|11|think|thought|thought|pensar
+irr|11|write|wrote|written|escribir
+irr|11|speak|spoke|spoken|hablar
+irr|11|swim|swam|swum|nadar
+irr|11|sing|sang|sung|cantar
+irr|11|sleep|slept|slept|dormir
+irr|11|find|found|found|encontrar
+irr|11|know|knew|known|saber
+irr|11|read|read|read|leer
+irr|12|break|broke|broken|romper
+irr|12|choose|chose|chosen|elegir
+irr|12|drive|drove|driven|conducir
+irr|12|fall|fell|fallen|caer
+irr|12|feel|felt|felt|sentir
+irr|12|fly|flew|flown|volar
+irr|12|forget|forgot|forgotten|olvidar
+irr|12|grow|grew|grown|crecer
+irr|12|keep|kept|kept|guardar
+irr|12|leave|left|left|marcharse
+irr|12|lose|lost|lost|perder
+irr|12|teach|taught|taught|enseñar
+irr|12|wear|wore|worn|llevar puesto
+irr|12|win|won|won|ganar
+irr|13|catch|caught|caught|atrapar
+irr|13|draw|drew|drawn|dibujar
+irr|13|fight|fought|fought|luchar
+irr|13|hide|hid|hidden|esconder
+irr|13|lead|led|led|guiar
+irr|13|ride|rode|ridden|montar
+irr|13|shake|shook|shaken|agitar
+irr|13|steal|stole|stolen|robar
+irr|13|throw|threw|thrown|lanzar
+irr|13|understand|understood|understood|entender
+irr|13|wake|woke|woken|despertar
+# gra|edad|frase|bien;mal;mal|por qué|why
+gra|8|She ___ my friend.|is;are;am|Con he, she, it: is.|With he, she, it: is.
+gra|8|They ___ happy.|are;is;am|Con you, we, they: are.|With you, we, they: are.
+gra|8|I ___ ten years old.|am;is;are;have|En inglés los años «se son»: I am ten.|Age uses be: I am ten.
+gra|8|This is ___ apple.|an;a;two|Delante de sonido de vocal, an.|Before a vowel sound, an.
+gra|8|I have got ___ dog.|a;an;two|Delante de sonido de consonante, a.|Before a consonant sound, a.
+gra|8|___ you like pizza?|Do;Does;Are|Las preguntas con you, I, we, they empiezan por Do.|Questions with you, I, we, they begin with Do.
+gra|8|There are two ___ in the box.|cats;cat;a cat|Hay dos: plural, con s.|There are two: plural, with s.
+gra|8|Look at ___! He is running.|him;he;his|Después del verbo o de una preposición: him.|After a verb or a preposition: him.
+gra|8|The book is ___ the table.|on;in;at|Encima de algo: on.|On top of something: on.
+gra|9|She ___ milk every day.|drinks;drink;drinking|Con he, she, it se añade s.|With he, she, it add s.
+gra|9|___ she play tennis?|Does;Do;Is|Con he, she, it se pregunta con Does.|With he, she, it ask with Does.
+gra|9|He ___ like fish.|doesn't;don't;isn't|Con he, she, it se niega con doesn't.|With he, she, it the negative is doesn't.
+gra|9|There are three ___ in the park.|children;childs;child|El plural de child es children.|The plural of child is children.
+gra|9|We go to school ___ Monday.|on;in;at|Con los días de la semana: on.|With days of the week: on.
+gra|9|My birthday is ___ July.|in;on;at|Con los meses: in.|With months: in.
+gra|9|I get up ___ seven o'clock.|at;on;in|Con las horas: at.|With clock times: at.
+gra|9|That is ___ bike. It belongs to Ann.|her;his;she|De ella: her.|Belonging to a girl: her.
+gra|10|Look! The baby ___.|is sleeping;sleeps;sleep|Está pasando ahora: be + verbo con ing.|It is happening now: be + verb with ing.
+gra|10|Yesterday I ___ football.|played;play;playing|Ayer: pasado, con ed.|Yesterday: past, with ed.
+gra|10|My house is ___ than yours.|bigger;big;biggest|Comparar dos cosas: adjetivo corto + er... than.|Comparing two things: short adjective + er... than.
+gra|10|It is the ___ mountain in Spain.|highest;higher;high|El más de todos: the + adjetivo corto + est.|The most of all: the + short adjective + est.
+gra|10|How ___ water do you want?|much;many;lot|Lo que no se cuenta: much.|Things you cannot count: much.
+gra|10|How ___ books have you got?|many;much;any|Lo que se cuenta: many.|Things you can count: many.
+gra|10|There isn't ___ milk.|any;some;a|En frases negativas: any.|In negative sentences: any.
+gra|10|You ___ swim here. It is dangerous!|mustn't;must;can|Está prohibido: mustn't.|It is forbidden: mustn't.
+gra|11|I ___ going to visit my aunt.|am;is;will|Planes: be going to; con I, am.|Plans: be going to; with I, am.
+gra|11|Did you ___ the film?|see;saw;seen|Después de did, el verbo sin cambiar.|After did, the verb does not change.
+gra|11|This exercise is ___ difficult than that one.|more;most;much|Con adjetivos largos: more... than.|With long adjectives: more... than.
+gra|11|She sings ___.|beautifully;beautiful;beauty|Dice cómo canta: adverbio, con ly.|It tells how she sings: an adverb, with ly.
+gra|11|We ___ at home last night.|were;was;are|Pasado de be con we: were.|Past of be with we: were.
+gra|11|The cat is ___ the chair and the wall.|between;behind;under|Entre dos cosas: between.|In the middle of two things: between.
+gra|12|I have ___ been to London.|never;ever;yet|Nunca: never, con el verbo en afirmativo.|Never goes with an affirmative verb.
+gra|12|She has lived here ___ 2015.|since;for;from|Desde un momento: since.|From a point in time: since.
+gra|12|They have been friends ___ ten years.|for;since;during|Durante un tiempo: for.|A length of time: for.
+gra|12|If it rains, we ___ at home.|will stay;stay yesterday;stayed|If + presente, y después will.|If + present, then will.
+gra|12|You ___ eat more fruit. It's good for you.|should;mustn't;can't|Un consejo: should.|Advice: should.
+gra|12|I was reading when the phone ___.|rang;was ringing;rings|Lo que interrumpe va en pasado simple.|The interruption goes in the past simple.
+gra|12|The boy ___ lives next door is my cousin.|who;which;where|Para personas: who.|For people: who.
+gra|13|This bridge ___ in 1890.|was built;built;is building|Pasiva en pasado: was + participio.|Past passive: was + participle.
+gra|13|If I ___ rich, I would travel the world.|were;am;will be|Algo que no es verdad ahora: if + pasado, y would.|Something untrue now: if + past, then would.
+gra|13|She told me that she ___ tired.|was;is;has|Al contar lo que alguien dijo, el verbo pasa al pasado.|When reporting speech, the verb moves to the past.
+gra|13|He enjoys ___ chess.|playing;to play;play|Después de enjoy, verbo con ing.|After enjoy, a verb with ing.
+gra|13|I want ___ a doctor.|to be;being;be|Después de want, to + verbo.|After want, to + verb.
+gra|13|You live here, ___ you?|don't;aren't;doesn't|Coletilla: frase afirmativa, coletilla negativa.|Question tag: positive sentence, negative tag.
+gra|14|If I had known, I ___ you.|would have called;will call;called|Lo que ya no puede ser: if + had, would have.|An impossible past: if + had, would have.
+gra|14|I look forward to ___ you.|seeing;see;saw|Aquí to es preposición: va con ing.|Here to is a preposition: it takes ing.
+gra|14|Despite ___ tired, she finished the race.|being;be;was|Después de despite, nombre o verbo con ing.|After despite, a noun or a verb with ing.
+gra|14|She asked me where ___.|I lived;did I live;do I live|En las preguntas indirectas no se cambia el orden.|Indirect questions keep the normal order.
+# fra|edad|inglés|español
+fra|8|I have got a red ball|Tengo una pelota roja
+fra|8|My name is Lucy|Me llamo Lucy
+fra|8|The dog is in the garden|El perro está en el jardín
+fra|8|She has got blue eyes|Ella tiene los ojos azules
+fra|8|We like ice cream|Nos gusta el helado
+fra|8|Can you help me|¿Me puedes ayudar?
+fra|9|What time do you get up|¿A qué hora te levantas?
+fra|9|He doesn't like cold milk|A él no le gusta la leche fría
+fra|9|There are five books on the table|Hay cinco libros en la mesa
+fra|9|My sister plays the piano|Mi hermana toca el piano
+fra|10|They are watching a film at home|Están viendo una película en casa
+fra|10|Where did you go yesterday|¿Adónde fuiste ayer?
+fra|10|My brother is taller than me|Mi hermano es más alto que yo
+fra|10|We always have lunch at school|Siempre comemos en la escuela
+fra|11|I am going to visit my grandparents|Voy a visitar a mis abuelos
+fra|11|She didn't come to the party|Ella no vino a la fiesta
+fra|11|You must finish your homework first|Primero debes terminar los deberes
+fra|12|Have you ever been to Scotland|¿Has estado alguna vez en Escocia?
+fra|12|If it rains we will stay at home|Si llueve nos quedaremos en casa
+fra|12|I have lived here for ten years|Vivo aquí desde hace diez años
+fra|13|The letter was written by my aunt|La carta fue escrita por mi tía
+fra|13|I would buy a boat if I were rich|Si fuera rico compraría un barco
+fra|14|He asked me what my name was|Me preguntó cómo me llamaba
+fra|14|You should have told me the truth|Deberías haberme dicho la verdad
+# fal|edad|inglés|significa;no significa;otra|meaning
+fal|11|library|biblioteca;librería;libreta|a place where you borrow books
+fal|11|carpet|alfombra;carpeta;tienda de campaña|a thick cover for the floor
+fal|11|parents|padres;parientes;vecinos|mother and father
+fal|11|large|grande;largo;ancho|big
+fal|11|rope|cuerda;ropa;rueda|a thick string
+fal|11|exit|salida;éxito;entrada|the way out
+fal|11|soap|jabón;sopa;espuma|you wash your hands with it
+fal|12|actually|en realidad;actualmente;activamente|in fact
+fal|12|success|éxito;suceso;fracaso|doing well what you wanted to do
+fal|12|embarrassed|avergonzado;embarazada;enfadado|feeling ashamed
+fal|12|to assist|ayudar;asistir a un sitio;asustar|to help
+fal|12|to attend|asistir a un sitio;atender a alguien;entender|to go to an event or a class
+fal|12|sensible|sensato;sensible;invisible|having good judgement
+fal|13|to realize|darse cuenta;realizar;relajarse|to become aware of something
+fal|13|eventually|al final;eventualmente;a veces|in the end
+fal|13|to pretend|fingir;pretender;prestar|to act as if something were true
+fal|13|constipated|estreñido;resfriado;cansado|unable to go to the toilet
+fal|13|fabric|tela;fábrica;ladrillo|cloth
+fal|13|argument|discusión;argumento de una película;documento|a quarrel, or a reason
+fal|14|to introduce|presentar;meter dentro;introvertido|to make two people know each other
+fal|14|advertisement|anuncio;advertencia;aventura|it tries to sell you something
+# lec|clave|edad|texto
+lec|tom|8|Tom is nine years old. He lives in a small house near the sea with his mother and his two sisters. He has got a black dog called Rocky. Every Saturday, Tom and Rocky run on the beach.
+lec|mia|9|Mia gets up at seven o'clock. She has toast and orange juice for breakfast and walks to school with her friend Ben. Her favourite subject is Science. After school she goes swimming, but not on Fridays: on Fridays she visits her grandfather.
+lec|zoo|10|Last Sunday we went to the zoo by train. It was cold, so we wore coats and scarves. I liked the penguins best because they were funny. My little brother was afraid of the snakes. We had sandwiches for lunch and came home at six.
+lec|kite|12|People have flown kites for more than two thousand years. The first ones were made in China, from silk and bamboo. Soldiers used them to send messages and to measure distances. Today most people fly kites for fun, but some scientists still use them to study the weather.
+lec|bees|13|A honeybee visits hundreds of flowers every day. When it finds a good place, it returns to the hive and dances. The direction of the dance shows the other bees where the flowers are, and its length tells them how far they must fly. Without bees, many of the fruits that we eat would disappear.
+# q|clave|pregunta|bien;mal;mal
+q|tom|How old is Tom?|Nine;Eight;Two
+q|tom|Where is Tom's house?|Near the sea;In a big city;In the mountains
+q|tom|Who is Rocky?|Tom's dog;Tom's brother;Tom's cat
+q|tom|When do they run on the beach?|On Saturdays;On Sundays;Every morning
+q|tom|How many sisters has Tom got?|Two;One;Three
+q|mia|How does Mia go to school?|On foot;By bus;By car
+q|mia|What does she drink for breakfast?|Orange juice;Milk;Tea
+q|mia|What does she do on Fridays?|She visits her grandfather;She goes swimming;She plays with Ben
+q|mia|What is her favourite subject?|Science;Maths;Music
+q|zoo|How did they go to the zoo?|By train;By car;On foot
+q|zoo|What was the weather like?|Cold;Hot;Rainy
+q|zoo|Who was afraid of the snakes?|The little brother;The writer;The penguins
+q|zoo|Why did the writer like the penguins?|They were funny;They were big;They were cold
+q|kite|Where were the first kites made?|In China;In Japan;In Spain
+q|kite|What were they made from?|Silk and bamboo;Paper and wood;Plastic and metal
+q|kite|What did soldiers use them for?|To send messages;To fly;To cook
+q|kite|Who still uses kites for work?|Some scientists;Most people;Soldiers in China
+q|bees|How do bees tell others where the flowers are?|By dancing;By singing;By leaving a smell
+q|bees|What does the length of the dance show?|How far the flowers are;How big the flowers are;How many bees must go
+q|bees|What would happen without bees?|Many fruits would disappear;There would be more flowers;Honey would be cheaper

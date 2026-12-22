@@ -1,14 +1,19 @@
-/* Terminal con interprete de comandos */
+/* Terminal. Esta la ventana y la linea que se escribe; la linea de ordenes (tuberias, comodines) esta en term/shell.c, las ordenes en term/ordenes.c y el
+   logo en term/logo.h */
 #include "z.h"
+#include "zcrypto.h"
+#include "version.h"
 int z_http_get(const char *, char **, long *, char *, int, int *);
 #define COLS 200
 #define TS ((int)TH.text_sc)
 #define CW_ (8 * TS)
 #define CH_ (16 * TS)
 #define ROWS 1500
-static zwin *W; static u16 *scr; static u8 *attr; static int cx, top, cols = 88, vis = 26, view; static u32 col = 0; static char cwd[256] = "/rd"; static char line[512]; static int ll, lc; static char hist[32][512]; static int nh, hi; static int cy;
+static zwin *W; static u16 *scr; static u8 *attr; static int cx, top, cols = 88, vis = 26, view; static u32 col = 0; static char cwd[256] = "/rd", cwd_antes[256] = "/"; static char line[512]; static int ll, lc; static char hist[32][512]; static int nh, hi; static int cy;
 static int ps_len, ps_y, cr, ed;   /* donde empieza la orden que se escribe, la fila del cursor, y si se esta escribiendo */
-static const u32 pal[] = {0xD1D5DB, 0x5EEAD4, 0xFCA5A5, 0xFDE68A, 0x93C5FD};
+static sb_t *SAL;
+/* 0 texto, 1 verde agua, 2 rojo, 3 amarillo, 4 azul (carpetas), 5 y 6 cobre (las alas), 7 y 8 agua (el cuerpo), 9 gris, 10 verde, 11 violeta */
+static const u32 pal[] = {0xD1D5DB, 0x5EEAD4, 0xFCA5A5, 0xFDE68A, 0x93C5FD, 0xFDBA74, 0xF97316, 0x67E8F9, 0x22A3B8, 0x94A3B8, 0x86EFAC, 0xD8B4FE};
 #define L(y) (scr + ((y) % ROWS) * COLS)
 #define A(y) (attr + ((y) % ROWS) * COLS)
 /* Imprimir: todo el texto de la terminal (lo que hay desde el principio del historial) */
@@ -34,24 +39,24 @@ static void draw(void) {
     if (!view) g_rect(W, 4 + cx * CW_, 3 + ((ed ? cr : cy) - first) * CH_ + CH_ - 3, CW_, 2, 0x5EEAD4);
     zw_present(W);
 }
-static void putc2(int c) { if (c == '\n') { newline(); return; } if (c == '\r') return; if (c == '\t') { do putc2(' '); while (cx % 8); return; } if (cx >= cols) newline(); L(cy)[cx] = c; A(cy)[cx] = col; cx++; }
-static void puts2(const char *s) { int c; while ((c = utf8_next(&s))) putc2(c); }
+static void putc2(int c) { if (SAL) { char u[4]; int k = utf8_put(c, u); sb_add(SAL, u, k); return; } if (c == '\n') { newline(); return; } if (c == '\r') return; if (c == '\t') { do putc2(' '); while (cx % 8); return; } if (cx >= cols) newline(); L(cy)[cx] = c; A(cy)[cx] = col; cx++; }
+static void puts2(const char *s) { if (SAL) { sb_s(SAL, s); return; } int c; while ((c = utf8_next(&s))) putc2(c); }
 static void say(const char *f, ...) { char b[1024]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, tr(f), a); va_end(a); puts2(b); }
-static void flush2(void) { draw(); }
+static void flush2(void) { if (!SAL) draw(); }
 static void path_of(const char *a, char *o) {
     char t[512]; if (a[0] == '/') strncpy0(t, a, 512); else snprintf(t, 512, "%s/%s", cwd, a);
     char *p = t; int n = 0; o[0] = 0; char st[32][128]; int d = 0; (void)n;
     while (*p) { while (*p == '/') p++; if (!*p) break; char *e = p; while (*e && *e != '/') e++; int l = MIN(e - p, 127); char c[128]; memcpy(c, p, l); c[l] = 0; p = e; if (!strcmp(c, ".")) continue; if (!strcmp(c, "..")) { if (d) d--; continue; } if (d < 32) strcpy(st[d++], c); }
     int k = 0; for (int i = 0; i < d; i++) k += snprintf(o + k, 256 - k, "/%s", st[i]); if (!d) strcpy(o, "/");
 }
-static int argv_split(char *s, char **v) { int n = 0; while (*s && n < 64) { while (isspace(*s)) *s++ = 0; if (!*s) break; if (*s == '"') { v[n++] = ++s; while (*s && *s != '"') s++; if (*s) *s++ = 0; } else { v[n++] = s; while (*s && !isspace(*s)) s++; } } return n; }
-static void err(const char *w, int e) { col = 2; say("%s: %s\n", w, z_errstr(e)); col = 0; }
+/* las quejas van siempre a la pantalla, aunque lo demas vaya a un archivo o a otra orden */
+static void queja(const char *f, ...) { char b[1024]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, tr(f), a); va_end(a); sb_t *s = SAL; SAL = 0; if (cx && !ed) putc2('\n'); col = 2; puts2(b); col = 0; SAL = s; }
+static void err(const char *w, int e) { queja("%s: %s\n", w, z_errstr(e)); }
 static void human(u64 n, char *o) { if (n >= 1ULL << 30) snprintf(o, 16, "%lu.%lu GB", n >> 30, ((n >> 20) & 1023) * 10 / 1024); else if (n >= 1 << 20) snprintf(o, 16, "%lu MB", n >> 20); else if (n >= 1024) snprintf(o, 16, "%lu KB", n >> 10); else snprintf(o, 16, "%lu B", n); }
 static int copy(const char *a, const char *b) {
     int f = z_open(a, O_READ); if (f < 0) return f; int g = z_open(b, O_WRITE | O_CREATE | O_TRUNC); if (g < 0) { z_close(f); return g; }
     char *buf = malloc(65536); long r; int e = 0; while ((r = z_read(f, buf, 65536)) > 0) { long w = z_write(g, buf, r); if (w != r) { e = w < 0 ? (int)w : -28; break; } } if (r < 0) e = r; free(buf); z_close(f); z_close(g); return e;
 }
-static void cmd_ls(const char *p) { zdirent d; int n = 0, i = 0; while (!z_readdir(p, i++, &d)) { char s[16]; human(d.size, s); if (d.is_dir) { col = 4; say(_("%-30s  <carpeta>\n"), d.name); col = 0; } else say("%-30s  %s\n", d.name, s); n++; } if (!n) { zdirent q; int e = z_stat(p, &q); if (e) err(p, e); } }
 /* prueba completa de un volumen: escribe, relee, nombres largos, renombra, borra */
 static int t_ok, t_bad; static void chk(const char *n, int ok) { char m[128]; snprintf(m, 128, "[prueba] %s: %s", n, ok ? "OK" : "FALLO"); z_log(m); col = ok ? 1 : 2; say("%s\n", m); col = 0; flush2(); if (ok) t_ok++; else t_bad++; }
 static void test_fs(const char *root) {
@@ -67,59 +72,18 @@ static void test_fs(const char *root) {
 }
 static void test_ro(const char *p) { long n; char *d = z_readfile(p, &n); char m[320]; snprintf(m, 320, "[prueba] lectura %s: %s (%ld bytes) [%.20s]", p, d ? "OK" : "FALLO", d ? n : 0, d ? d : ""); z_log(m); say("%s\n", m); free(d); }
 static void tone(int hz, int ms) { int n = 48 * ms; short *b = malloc(n * 4); double ph = 0, st = 6.283185307 * hz / 48000; for (int i = 0; i < n; i++) { short v = z_sin(ph) * 9000; b[i * 2] = v; b[i * 2 + 1] = v; ph += st; if (ph > 6.283185307) ph -= 6.283185307; } z_audio(b, n * 4); free(b); }
-static void ping(const char *h) { u32 ip; int e = z_dns(h, &ip); if (e) { err(h, e); return; } char s[16]; z_fmt_ip(ip, s); say("PING %s (%s)\n", h, s); int ok = 0; for (int i = 1; i <= 4; i++) { int r = z_ping(ip, 1500, i); if (r >= 0) { say(_("respuesta %d: %d ms\n"), i, r); ok++; } else say(_("respuesta %d: %s\n"), i, z_errstr(r)); flush2(); z_sleep(200); } char m[80]; snprintf(m, 80, "[prueba] ping %s: %d/4", h, ok); z_log(m); }
-static void run(char *ln) {
-    /* se perdonan las mayusculas en la orden y el espacio olvidado antes de las opciones (polen--prueba) */
-    char ar[600]; { const char *r = ln; int k = 0, w = 0; while (isspace(*r)) r++; while (*r && k < 597) { if (isspace(*r)) w = 1; if (!w && k && r[0] == '-' && r[1] == '-') { w = 1; ar[k++] = ' '; } ar[k++] = w ? *r : tolower(*r); r++; } ar[k] = 0; ln = ar; }
-    /* resto de la linea tras la orden: un programa con varios argumentos los recibe todos (nectar RUTA.exe args) */
-    char rest[1024] = ""; { const char *r = ln; while (isspace(*r)) r++; while (*r && !isspace(*r)) r++; while (isspace(*r)) r++; strncpy0(rest, r, sizeof rest); }
-    char *v[64]; int n = argv_split(ln, v); if (!n) return; char p[256], q[256]; const char *c = v[0]; { static const char *al[][2] = {{"disks", "discos"}, {"date", "fecha"}, {"serial", "serie"}, {"keyboard", "teclado"}, {"open", "abrir"}, {"net", "red"}, {"server", "servidor"}, {"unlock", "desbloquear"}, {"tone", "tono"}, {"sound", "sonido"}, {"poweroff", "apagar"}, {"shutdown", "apagar"}, {"reboot", "reiniciar"}, {"restart", "reiniciar"}, {"brightness", "brillo"}, {"quit", "salir"}}; for (int i = 0; i < 15; i++) if (!strcmp(c, al[i][0])) c = al[i][1]; } char *a1 = n > 1 ? v[1] : 0, *a2 = n > 2 ? v[2] : 0; int e;
-    if (!strcmp(c, "ayuda") || !strcmp(c, "help")) { col = 1; say(_("Archivos: ls cd pwd cat cp mv rm mkdir touch df discos\nSistema:  ps kill mem info lspci dmesg fecha teclado es|us abrir APP\n          serie [PUERTO [BAUDIOS]] (lo que llega por un puerto serie USB)\nRed:      red ping HOST dns HOST wget URL [ARCHIVO] servidor PUERTO\nDiscos:   desbloquear VOLUMEN (permite escribir en un volumen protegido)\nOtros:    echo TXT [> ARCHIVO] tono [HZ] limpiar sonido salir apagar reiniciar\nPruebas:  prueba-fs CARPETA  prueba-lee ARCHIVO\n")); col = 0; }
-    else if (!strcmp(c, "ls") || !strcmp(c, "dir")) { path_of(a1 ? a1 : ".", p); cmd_ls(p); }
-    else if (!strcmp(c, "cd")) { path_of(a1 ? a1 : "/", p); zdirent d; e = z_stat(p, &d); if (e) err(p, e); else if (!d.is_dir) err(p, -20); else strcpy(cwd, p); }
-    else if (!strcmp(c, "pwd")) say("%s\n", cwd);
-    else if (!strcmp(c, "limpiar") || !strcmp(c, "clear")) { top = cy = 0; cx = 0; memset(scr, 0, COLS * ROWS * 2); }
-    else if (!strcmp(c, "cat") && a1) { path_of(a1, p); long l; char *d = z_readfile(p, &l); if (!d) err(p, -2); else { puts2(d); if (l && d[l - 1] != '\n') say("\n"); free(d); } }
-    else if (!strcmp(c, "cp") && a2) { path_of(a1, p); path_of(a2, q); zdirent d; if (!z_stat(q, &d) && d.is_dir) { char *b = strrchr(p, '/'); strcat(q, b); } e = copy(p, q); if (e) err(q, e); z_sync(); }
-    else if (!strcmp(c, "mv") && a2) { path_of(a1, p); path_of(a2, q); e = z_rename(p, q); if (e == -22) { e = copy(p, q); if (!e) e = z_unlink(p); } if (e) err(p, e); }
-    else if (!strcmp(c, "rm") && a1) { path_of(a1, p); e = z_unlink(p); if (e) err(p, e); }
-    else if (!strcmp(c, "mkdir") && a1) { path_of(a1, p); e = z_mkdir(p); if (e) err(p, e); }
-    else if (!strcmp(c, "touch") && a1) { path_of(a1, p); int f = z_open(p, O_WRITE | O_CREATE); if (f < 0) err(p, f); else z_close(f); }
-    else if (!strcmp(c, "echo")) { int to = -1; for (int i = 1; i < n; i++) if (!strcmp(v[i], ">")) to = i; char b[512] = ""; for (int i = 1; i < (to > 0 ? to : n); i++) { strcat(b, v[i]); if (i + 1 < (to > 0 ? to : n)) strcat(b, " "); } strcat(b, "\n"); if (to > 0 && to + 1 < n) { path_of(v[to + 1], p); e = z_writefile(p, b, strlen(b)); if (e) err(p, e); } else puts2(b); }
-    else if (!strcmp(c, "df")) { zmount m[24]; int k = z_mounts(m, 24); say("%-10s %-8s %-12s %10s %10s\n", _("volumen"), _("tipo"), _("etiqueta"), "total", _("libre")); for (int i = 0; i < k; i++) { char a[16], b[16]; human(m[i].total, a); human(m[i].free_b, b); say("/%-9s %-8s %-12s %10s %10s\n", m[i].name, m[i].fstype, m[i].label, a, b); } }
-    else if (!strcmp(c, "discos")) { zdisk d[16]; int k = z_disks(d, 16); for (int i = 0; i < k; i++) { char a[16]; human(d[i].sectors * d[i].ssize, a); say("%-8s %-10s %s%s\n", d[i].name, a, d[i].model, d[i].removable ? _(" (extraible)") : ""); } }
-    else if (!strcmp(c, "ps")) { zproc t[64]; int k = z_procs(t, 64); say("%5s %-20s %5s %9s %8s\n", "PID", _("nombre"), _("hilos"), _("memoria"), "cpu(ms)"); for (int i = 0; i < k; i++) say("%5d %-20s %5d %6lu KB %8lu\n", t[i].pid, t[i].name, t[i].threads, t[i].mem_kb, t[i].cpu); }
-    else if (!strcmp(c, "kill") && a1) { e = z_kill(atoi(a1)); if (e) err(a1, e); }
-    else if (!strcmp(c, "mem") || !strcmp(c, "info")) { zsys s; z_sysinfo(&s); say(_("CPU: %s\nMemoria: %lu MB libres de %lu MB\nPantalla: %ux%u\nArranque: %s\nFuncionando: %lu s\n"), s.cpu, s.mem_free >> 20, s.mem_total >> 20, s.scr_w, s.scr_h, s.boot_mode == 2 ? "UEFI" : "BIOS", s.uptime_ms / 1000); char m[80]; snprintf(m, 80, "[prueba] mem libre %lu KB de %lu MB", s.mem_free >> 10, s.mem_total >> 20); z_log(m); }
-    else if (!strcmp(c, "lspci")) { zpci d[64]; int k = z_pci(d, 64); for (int i = 0; i < k; i++) say("%02x:%02x.%d  %04x:%04x  clase %02x.%02x.%02x\n", d[i].bus, d[i].dev, d[i].fn, d[i].vendor, d[i].device, d[i].cls, d[i].sub, d[i].pif); }
-    else if (!strcmp(c, "dmesg")) { char *b = malloc(65536); int k = z_dmesg(b, 65535); b[k] = 0; puts2(b); free(b); }
-    else if (!strcmp(c, "fecha")) { u32 t[6]; z_time(t); say("%02u/%02u/%u %02u:%02u:%02u\n", t[3], t[4], t[5], t[2], t[1], t[0]); }
-    else if (!strcmp(c, "teclado") && a1) z_setlayout(!strcmp(a1, "es"));
-    else if (!strcmp(c, "abrir") && a1) { snprintf(p, 256, "/rd/bin/%s", a1); e = z_spawn(p, a2 ? a2 : ""); if (e < 0) err(a1, e); }
-    else if (!strcmp(c, "red")) { znet i; if (z_netinfo(&i)) say(_("no hay tarjeta de red compatible\n")); else { char a[16], m[16], g[16], d[16]; z_fmt_ip(i.ip, a); z_fmt_ip(i.mask, m); z_fmt_ip(i.gw, g); z_fmt_ip(i.dns, d); say(_("%s (%s) %02x:%02x:%02x:%02x:%02x:%02x enlace=%s\nIP %s  mascara %s\npuerta %s  dns %s\nrecibidos %lu paq.  enviados %lu paq.\n"), i.name, i.kind, i.mac[0], i.mac[1], i.mac[2], i.mac[3], i.mac[4], i.mac[5], i.up ? _("si") : _("no"), a, m, g, d, i.rxp, i.txp); char l[96]; snprintf(l, 96, "[prueba] red: %s ip=%s", i.kind, a); z_log(l); } }
-    else if (!strcmp(c, "ping") && a1) ping(a1);
-    else if (!strcmp(c, "dns") && a1) { u32 ip; e = z_dns(a1, &ip); if (e) err(a1, e); else { z_fmt_ip(ip, p); say("%s\n", p); } }
-    else if (!strcmp(c, "wget") && a1) { char *b; long l; int st = 0; e = z_http_get(a1, &b, &l, 0, 0, &st); if (e) say("%s: %s\n", a1, z_http_err(e)); else { say("HTTP %d, %ld bytes\n", st, l); long s = 0; for (long i = 0; i < l; i++) s = (s * 31 + (u8)b[i]) & 0xFFFFFFF; char m[120]; snprintf(m, 120, "[prueba] http %d %ld bytes suma=%ld", st, l, s); z_log(m); if (a2) { path_of(a2, p); e = z_writefile(p, b, l); if (e) err(p, e); } free(b); } }
-    else if (!strcmp(c, "servidor") && a1) { int s = z_socket(1); z_bind(s, atoi(a1)); say(_("escuchando en el puerto %s (20 s)\n"), a1); flush2(); z_log("[prueba] servidor listo"); int k = z_accept(s, 20000); if (k >= 0) { char b[512]; long r = z_recv(k, b, 511, 3000); static const char re[] = "HTTP/1.0 200 OK\r\nContent-Type: text/plain\r\n\r\nHola desde Ru Flux\n"; z_send(k, re, sizeof re - 1); z_sleep(200); z_close(k); say(_("cliente atendido (%ld bytes)\n"), r); z_log("[prueba] servidor atendio"); } z_close(s); }
-    else if (!strcmp(c, "tono")) { char m[64]; z_audio_info(m, 64); say(_("sonido: %s\n"), m); tone(a1 ? atoi(a1) : 440, 1500); z_log("[prueba] tono enviado"); }
-    else if (!strcmp(c, "sonido")) { char m[64]; z_audio_info(m, 64); say("%s\n", m); }
-    else if (!strcmp(c, "prueba-fs") && a1) { path_of(a1, p); test_fs(p); }
-    else if (!strcmp(c, "prueba-mando")) { say("mando simulado en 7 s\n"); draw(); z_sleep(7000); z_joy_inject(0, 0, 1); z_sleep(200); z_joy_inject(0, 0, 0); for (int b = 0; b < 8; b++) { z_sleep(200); z_joy_inject(1u << b, 0, 0); z_sleep(200); z_joy_inject(0, 0, 0); } }
-    else if (!strcmp(c, "prueba-lee") && a1) { path_of(a1, p); test_ro(p); }
-    else if (!strcmp(c, "brillo")) { if (a1) z_bright_set(atoi(a1)); int b = z_bright_get(); say(_("brillo %d%% (%s)\n"), b & 255, b & 256 ? "hardware" : "software"); char m[64]; snprintf(m, 64, "[prueba] brillo %d", b & 255); z_log(m); }
-    else if (!strcmp(c, "desbloquear") && a1) { e = z_set_ro(a1[0] == '/' ? a1 + 1 : a1, 0); if (e) err(a1, e); else say(_("%s admite escritura\n"), a1); }
-    else if (!strcmp(c, "fallo")) { z_log("[prueba] provocando fallo"); *(volatile int *)8 = 1; }
-    else if (!strcmp(c, "tarea")) { for (int i = 0; i < 4; i++) { z_spawn("/rd/bin/sysmon", ""); } say(_("abiertos\n")); }
-    else if (!strcmp(c, "serie")) {   /* puertos serie por USB: la lista, o lo que va llegando por uno hasta pulsar una tecla */
-        zserie s[16]; int k = z_serie(0, 0, s, 16); if (!a1) { if (k <= 0) say(_("No hay ningún puerto serie enchufado.\n")); for (int i = 0; i < k; i++) say("%s  %04x:%04x  %s  %s%s\n", s[i].nombre, s[i].fabricante, s[i].modelo, s[i].chip, s[i].producto, s[i].abierto ? _("  (en uso)") : ""); { char m[60]; snprintf(m, 60, "[prueba] puertos serie: %d", MAX(k, 0)); z_log(m); } return; }
-        char no[16] = ""; strncpy0(no, a1, 16); long h = z_serie(1, 0, no, a2 ? atoi(a2) : 9600); if (h <= 0) { err(a1, h); return; } say(_("Lo que llega por %s. Pulsa una tecla para parar.\n"), no); draw(); zevent x; long tot = 0, r;
-        for (;;) { char b[513]; r = z_serie(2, h, b, 512); if (r < 0) { say(_("\nSe ha desenchufado.\n")); break; } if (r) { b[r] = 0; tot += r; for (int i = 0; i < r; i++) if ((u8)b[i] >= 127 || ((u8)b[i] < 32 && b[i] != '\n')) b[i] = b[i] == '\r' ? ' ' : '.'; say("%s", b); draw(); } if (z_event(&x, 50)) { if (x.type == EV_REDRAW) draw(); else if (x.type == EV_CLOSE) z_exit(0); else if (x.type == EV_KEY) break; } }
-        z_serie(4, h, 0, 0); if (cx) say("\n"); char m[60]; snprintf(m, 60, "[prueba] serie: %ld bytes", tot); z_log(m); }
-    else if (!strcmp(c, "salir") || !strcmp(c, "exit")) z_exit(0);
-    else if (!strcmp(c, "apagar")) { z_firefox_fin(); z_diag(); z_poweroff(); }
-    else if (!strcmp(c, "reiniciar")) { z_firefox_fin(); z_diag(); z_reboot(); }
-    else { snprintf(p, 256, "/rd/bin/%s", c); zdirent d; if (!z_stat(p, &d)) { e = z_spawn(p, n > 2 ? rest : a1 ? a1 : ""); if (e < 0) err(c, e); } else { col = 2; say(_("%s: orden desconocida (prueba con ayuda)\n"), c); col = 0; } }
-}
+static void cambia_tam(zevent *e) { zw_resized(W, e->x, e->y); cols = MIN((W->w - 8) / CW_, COLS); vis = (W->h - 6) / CH_; char m[50]; snprintf(m, 50, "[prueba] term %dx%d", W->w, W->h); z_log(m); }
+static const char *casa(void) { static char c[64]; z_docdir(c); return c; }   /* lo que quiere decir ~ */
+static const char *memchr_(const char *s, int c, long n) { for (long i = 0; i < n; i++) if (s[i] == (char)c) return s + i; return 0; }
+typedef struct { const char *n, *en, *uso, *que; int g; int (*f)(int, char **); } ord_t;
+static const ord_t *orden(const char *c); static const char *parecida(const char *c);
+#include "term/logo.h"
+#include "term/shell.c"
+/* la fila f de los datos del equipo: el titulo, la raya, "Dato: valor" y al final los colores */
+static void dato_linea(char D[][2][120], int k, int f, int pinta) {
+    if (f < k) { col = f == 1 ? 9 : 6; puts2(D[f][0]); if (f > 1) puts2(":"); col = 0; if (f > 1) { puts2(" "); int sitio = SAL ? 200 : cols - cx - 1; const char *p = D[f][1]; while (*p && sitio-- > 0) putc2(utf8_next(&p)); } return; }
+    if (f == k || !pinta || f > k + 2) return; static const u8 C[2][6] = {{2, 5, 3, 10, 1, 7}, {6, 11, 4, 8, 9, 0}}; for (int i = 0; i < 6; i++) { col = C[f - k - 1][i]; for (int j = 0; j < 3; j++) putc2(0x2588); } col = 0; }
+#include "term/ordenes.c"
 static void prompt(void) { col = 1; say("%s", cwd); col = 3; say(" $ "); col = 0; ps_len = cx; ps_y = cr = cy; ed = 1; }
 /* la orden que se escribe ocupa las filas que le hagan falta: cy es la ultima, y el cursor esta en cr, cx */
 static void redraw_line(void) {
@@ -127,15 +91,27 @@ static void redraw_line(void) {
     cy = ps_y; int x = ps_len, px = -1, py = 0, c; const char *s = line;
     for (;;) { if (x >= cols) { newline(); x = 0; } if (px < 0 && s - line >= lc) { px = x; py = cy; } if (!(c = utf8_next(&s))) break; L(cy)[x++] = c; }
     cx = px < 0 ? x : px; cr = px < 0 ? cy : py; ed = 1; }
+/* ---------- Tabulador ---------- */
+static char **op_; static int nop; static void cabe(const char *n, const char *pre, int dir) { if (strncasecmp(n, pre, strlen(pre)) || nop >= 400) return; for (int i = 0; i < nop; i++) if (!strncasecmp(op_[i], n, strlen(n)) && strlen(op_[i]) - dir == strlen(n)) return; char *s = malloc(strlen(n) + 2); strcpy(s, n); if (dir) strcat(s, "/"); op_[nop++] = s; }
+static void completa(void) {
+    int a = lc, com = 0; while (a > 0 && !(isspace(line[a - 1]) && !(a > 1 && line[a - 2] == '\\')) && !strchr("|;><&", line[a - 1])) a--; int q = 0; for (int i = 0; i < a; i++) if (line[i] == '"') q ^= 1; if (q) { a = lc; while (a > 0 && line[a - 1] != '"') a--; com = 1; } else if (line[a] == '"') { a++; com = 1; }
+    char w[512]; int k = 0; for (int i = a; i < lc; i++) if (com || line[i] != '\\') w[k++] = line[i]; w[k] = 0; int b = a - com; while (b > 0 && isspace(line[b - 1])) b--; int prim = !b || line[b - 1] == '|' || line[b - 1] == ';' || line[b - 1] == '&'; op_ = malloc(400 * sizeof *op_); nop = 0; const char *hoja = strrchr(w, '/'); hoja = hoja ? hoja + 1 : w; zdirent d;
+    if (prim && hoja == w) { for (int i = 0; i < NORD; i++) if (ORD[i].g != 9) cabe(ORD[i].n, w, 0); for (int i = 0; i < nal; i++) cabe(AL[i][0], w, 0); if (k) for (int i = 0; !z_readdir("/rd/bin", i, &d); i++) if (!d.is_dir) cabe(d.name, w, 0); }
+    else { char dir[512], p[256]; memcpy(dir, w, hoja - w); dir[hoja - w] = 0; if (dir[0] == '~') { char t[512]; snprintf(t, 512, "%s%s", casa(), dir + 1); strcpy(dir, t); } path_of(dir[0] ? dir : ".", p); for (int i = 0; !z_readdir(p, i, &d); i++) if (d.name[0] != '.' || hoja[0] == '.') cabe(d.name, hoja, d.is_dir); }
+    if (nop) { int c = strlen(op_[0]); for (int i = 1; i < nop; i++) { int j = 0; while (j < c && tolower(op_[0][j]) == tolower(op_[i][j])) j++; c = j; } while (c > 0 && (op_[0][c] & 0xC0) == 0x80) c--; int hl = strlen(hoja);
+        if (nop == 1 || c > hl) { char n[1100]; int j = 0; memcpy(n, w, hoja - w); j = hoja - w; memcpy(n + j, op_[0], c); j += c; n[j] = 0; char o[1200]; int m = 0; int comillas = !com && strchr(n, ' ') != 0; if (comillas) o[m++] = '"'; memcpy(o + m, n, j); m += j; if (nop == 1 && n[j - 1] != '/') { if (com || comillas) o[m++] = '"'; o[m++] = ' '; } o[m] = 0; if (a + m + (ll - lc) < 500) { memmove(line + a + m, line + lc, ll - lc + 1); memcpy(line + a, o, m); lc = a + m; ll = strlen(line); } redraw_line(); }
+        else { qsort(op_, nop, sizeof *op_, por_nombre); int g = lc; lc = ll; redraw_line(); newline(); int an = 0; for (int i = 0; i < nop; i++) an = MAX(an, ancho_de(op_[i]) + 2); int cs = MAX(1, cols / an); for (int i = 0; i < nop && i < 120; i++) { col = op_[i][strlen(op_[i]) - 1] == '/' ? 4 : 0; if ((i + 1) % cs && i + 1 < nop) ancho(op_[i], an); else { puts2(op_[i]); newline(); } } col = 0; if (cx) newline(); prompt(); lc = g; redraw_line(); } }
+    for (int i = 0; i < nop; i++) free(op_[i]); free(op_); }
 int main(const char *a) {
     zsys sy; z_sysinfo(&sy); cols = MIN(cols, ((int)sy.scr_w - 60) / CW_); vis = MIN(vis, ((int)sy.scr_h - 110) / CH_); W = zw_new("Terminal", -1, 0, cols * CW_ + 8, vis * CH_ + 6, WF_DECOR | WF_RESIZE); scr = calloc(COLS * ROWS, 2); attr = calloc(COLS, ROWS);
-    ui_pega_llano = 1; col = 1; say(_("Ru Flux - terminal. Escribe ayuda para ver las ordenes.\n")); col = 0; prompt(); draw(); zevent e;
+    ui_pega_llano = 1; alias_lee(); if (z_cfg_get("terminal_logo", 1)) { char *v[] = {"sistema"}; o_sistema(1, v); }
+    col = 1; say(_("Ru Flux - terminal. Escribe ayuda para ver las ordenes.\n")); col = 0; prompt(); draw(); zevent e;
     for (;;) {
-        if (!z_event(&e, -1)) continue;
+        if (!evento(&e, -1)) continue;
         if (e.type == EV_REDRAW) { draw(); continue; }
         if (e.type == EV_DOWN && (e.btn & 2)) { static const char *it[] = {"Pegar", "Copiar la línea", "Imprimir", "Copiar"}; int sx, sy; zw_screen(W, e.x, e.y, &sx, &sy); int r = ui_menu(sx, sy, it, tsel_has() ? 4 : 3); if (r == 1) { copia_linea(e.y); continue; } if (r == 2) { print_(); draw(); continue; } if (r == 3) { tsel_copy(); continue; } if (r != 0) continue; e.type = EV_KEY; e.ch = 22; e.key = 0x19; e.mods = M_CTRL; }
         if (e.type == EV_CLOSE) z_exit(0);
-        if (e.type == EV_RESIZE) { zw_resized(W, e.x, e.y); cols = MIN((W->w - 8) / CW_, COLS); vis = (W->h - 6) / CH_; { char m[50]; snprintf(m, 50, "[prueba] term %dx%d", W->w, W->h); z_log(m); } if (ps_len < cols) redraw_line(); draw(); }
+        if (e.type == EV_RESIZE) { cambia_tam(&e); if (ps_len < cols) redraw_line(); draw(); }
         if (e.type == EV_WHEEL) { view = MAX(0, MIN(view + (int)e.key * 3, MAX(0, cy - top - vis + 1))); draw(); }
         if (e.type == EV_DOWN && (e.btn & 4)) { if (tsel_has()) tsel_copy(); e.type = EV_KEY; e.ch = 22; e.key = 0x19; e.mods = M_CTRL; }   /* boton central: pega, como en Linux */
         if (e.type == EV_DOWN && !(e.btn & 2)) { cell_at(e.x, e.y, &tsa_y, &tsa_x); tsb_y = tsa_y; tsb_x = tsa_x; tdrag = 1; draw(); continue; }
@@ -144,8 +120,11 @@ int main(const char *a) {
         if (e.type != EV_KEY) continue;
         if (e.ch == 3 && tsel_has() && !ll) { tsel_copy(); tsa_y = -1; draw(); continue; }
         if (e.ch == 16) { print_(); draw(); continue; }
+        if (e.ch == 3 && !ui_input_hassel(line, lc)) { view = 0; lc = ll; redraw_line(); ed = 0; col = 9; puts2("^C"); col = 0; newline(); line[0] = 0; ll = lc = 0; hi = nh; prompt(); draw(); continue; }   /* Ctrl+C sin nada elegido: se deja la orden a medias */
+        if (e.ch == 12) { o_limpiar(0, 0); prompt(); redraw_line(); draw(); continue; }
+        if (e.ch == '\t') { completa(); draw(); continue; }
         view = 0;
-        if (e.ch == '\n') { lc = ll; redraw_line(); ed = 0; if (cx || cy == ps_y) putc2('\n'); if (ll) { strcpy(hist[nh % 32], line); nh++; } hi = nh; char c[512]; strcpy(c, line); line[0] = 0; ll = lc = 0; draw(); run(c); if (cx) putc2('\n'); prompt(); }
+        if (e.ch == '\n') { lc = ll; redraw_line(); ed = 0; if (cx || cy == ps_y) putc2('\n'); if (ll && !(nh && !strcmp(hist[(nh - 1) % 32], line))) { strcpy(hist[nh % 32], line); nh++; } hi = nh; char c[512]; strcpy(c, line); line[0] = 0; ll = lc = 0; draw(); parado = 0; linea(c, 0); parado = 0; col = 0; if (cx) putc2('\n'); prompt(); }
         else if (e.key == K_UP) { if (hi > 0 && hi > nh - 32) { hi--; strcpy(line, hist[hi % 32]); ll = lc = strlen(line); redraw_line(); } }
         else if (e.key == K_DOWN) { if (hi < nh) { hi++; if (hi == nh) line[0] = 0; else strcpy(line, hist[hi % 32]); ll = lc = strlen(line); redraw_line(); } }
         else if (e.key == K_PGUP) { view = MIN(vis, MAX(0, cy - top - vis + 1)); }

@@ -7,7 +7,7 @@ use core::arch::asm;
 use core::ffi::c_void;
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use ru_memoria::{clase, medida, Paginas, CLASES};
+use ru_memoria::{clase, medida, palabras, Paginas, CLASES};
 
 const IO: u64 = 0xFFFF_C000_0000_0000;
 const NUCLEO: u64 = 0xFFFF_FFFF_8000_0000;
@@ -94,7 +94,7 @@ extern "C" fn mm_init() {
         let ram = tramos.iter().filter(|t| t.tipo == 1).map(Tramo::fin).max().unwrap_or(0);
         let tope = tramos.iter().filter(|t| t.legible()).map(Tramo::fin).max().unwrap_or(0).clamp(4 * GB, 512 * GB);
         let paginas = ram.min(tope) / PAGINA;
-        let mapa_n = (paginas / 8 + PAGINA) / PAGINA;
+        let mapa_n = (palabras(paginas as usize) as u64 * 8).div_ceil(PAGINA);
         let hace_falta = (mapa_n + tope / GB + 64 + 16) * PAGINA;
 
         // hueco libre por debajo de 4 GB: ahí lo ven las tablas del cargador
@@ -133,12 +133,17 @@ extern "C" fn mm_init() {
         let mapa = core::slice::from_raw_parts_mut(vista::<u64>(base), (mapa_n * PAGINA / 8) as usize);
         let mut p = Paginas::nuevas(mapa, paginas as usize);
         for t in tramos.iter().filter(|t| t.tipo == 1) {
-            let mut a = redondea(t.base);
-            while a + PAGINA <= t.fin() && a / PAGINA < paginas {
-                if choca(a, a + PAGINA).is_none() && !(base..base + hace_falta).contains(&a) {
-                    p.suelta((a / PAGINA) as usize);
+            let (mut a, fin) = (redondea(t.base), (t.fin() / PAGINA).min(paginas) * PAGINA);
+            while a < fin {
+                // hasta donde empieza lo siguiente que hay que guardar
+                let propias = (base, base + hace_falta);
+                let z = guardadas.iter().chain([&propias]).filter(|g| g.1 > a && g.0 < g.1).map(|g| g.0).min().unwrap_or(fin).min(fin);
+                if z > a {
+                    p.suelta_tramo((a / PAGINA) as usize, (z / PAGINA) as usize);
+                    a = z;
+                } else {
+                    a = guardadas.iter().chain([&propias]).filter(|g| g.0 <= a && g.1 > a).map(|g| g.1).max().unwrap_or(fin);
                 }
-                a += PAGINA;
             }
         }
         registro!("memoria: {} MB en total, {} MB libres (en Rust)", total / MB, p.libres() / 256);
@@ -180,7 +185,7 @@ pub extern "C" fn pmm_alloc_contig(n: u64, limite: u64) -> u64 { pmm_alloc_conti
 #[unsafe(no_mangle)]
 /// SEGURIDAD: nadie más usa ya esas páginas.
 pub unsafe extern "C" fn pmm_free_contig(a: u64, n: u64) {
-    let mal = con_paginas(|p| (a / PAGINA..a / PAGINA + n).filter(|i| !p.suelta(*i as usize)).count()).unwrap_or(0);
+    let mal = con_paginas(|p| n as usize - p.suelta_tramo((a / PAGINA) as usize, (a / PAGINA + n) as usize)).unwrap_or(0);
     // no se toca nada, pero es un fallo de quien llama y conviene que quede escrito
     if mal != 0 && a < pmm_max_pfn.load(Relaxed) * PAGINA {
         registro!("memoria: {mal} paginas de {a:#x} ya estaban libres");

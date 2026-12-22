@@ -1,6 +1,8 @@
-//! Lo que se habla con el programa de la tarjeta Intel (serie 6000, como la 6205 del X220): las órdenes que se le mandan, ya
+//! Lo que se habla con el programa de la tarjeta Intel (series 1000 y 6000, como la 6205 del X220): las órdenes que se le mandan, ya
 //! en bytes, y los avisos que deja en la memoria del equipo. Los números y la forma de cada orden se han sacado leyendo el
 //! controlador `iwn` de OpenBSD (licencia ISC); el código es propio.
+
+use crate::modelos::Serie;
 
 /// Códigos de las órdenes.
 pub mod codigo {
@@ -199,10 +201,13 @@ pub fn sin_ahorro(pci: bool) -> [u8; 36] {
     b[0] = if pci { 1 << 3 } else { 0 };
     b
 }
-/// La sensibilidad de recepción inicial de la serie 6000.
-pub fn sensibilidad(mejorada: bool) -> ([u8; 48], usize) {
+/// La sensibilidad de recepción inicial de la serie 6000 y de la 1000.
+pub fn sensibilidad(serie: Serie, mejorada: bool) -> ([u8; 48], usize) {
     let mut b = [0u8; 48];
-    let v: [u16; 12] = [1, 97, 100, 105, 192, 160, 80, 128, 190, 390, 125, 62];
+    let v: [u16; 12] = match serie {
+        Serie::S1000 => [1, 95, 95, 120, 240, 170, 90, 170, 190, 390, 125, 62],
+        Serie::S6000 | Serie::S6005 => [1, 97, 100, 105, 192, 160, 80, 128, 190, 390, 125, 62],
+    };
     for (i, x) in v.iter().enumerate() {
         pon16(&mut b, i * 2, *x);
     }
@@ -327,7 +332,11 @@ pub fn busca(o: &mut [u8], canales: &[Canal], antenas_rx: u8, antena_tx: u8, red
         o[c + 7] = 0x6e;
         let a = (if cinco { 20 } else { 30 }) + (if cinco { 2 } else { 3 }) * (activa as u16 + 1);
         pon16(o, c + 8, a);
-        pon16(o, c + 10, (100 + if cinco { 10 } else { 20 }).max(a + 1));
+        // estando en una red hay que volver a ella en cada faro: más tiempo que eso escuchando un canal, y la tarjeta deja la
+        // búsqueda a medias
+        let escucha = 100 + if cinco { 10 } else { 20 };
+        let escucha = match asociada { Some(i) if i > 0 => (i as u32 * 85 / 100).min(100) as u16, _ => escucha };
+        pon16(o, c + 10, escucha.max(a + 1));
         c += 12;
         n += 1;
     }
@@ -398,8 +407,10 @@ mod pruebas {
         assert_eq!(velocidad(2, ANT_A), [10, 2 | 1 << 6, 0, 0]);
         let e = Envio { largo: 30, banderas: ENVIO_ACUSE, velocidad: 2, antena: 1, nodo: 15, cifrada: None, gestion: true, asociar: true, cuenta: 0x1234 }.bytes();
         assert_eq!((e[0], e[16], e[17], e[49], e[50], e[52]), (30, 15, 0, 60, 15, 3));
-        let (s, n) = sensibilidad(true);
+        let (s, n) = sensibilidad(Serie::S6005, true);
         assert_eq!((n, u16::from_le_bytes([s[6], s[7]])), (48, 105));
+        let (s, n) = sensibilidad(Serie::S1000, false);
+        assert_eq!((n, s[2], s[4], s[6], s[8]), (24, 95, 95, 120, 240));
     }
     #[test]
     fn busqueda() {
@@ -413,7 +424,12 @@ mod pruebas {
         let c = 28 + 56 + 680 + 40;
         assert_eq!((o[c], o[c + 4], o[c + 6], o[c + 7]), (1, 1, 0x28, 0x6e));
         assert_eq!(u16::from_le_bytes([o[c + 8], o[c + 9]]), 33);
+        assert_eq!(u16::from_le_bytes([o[c + 10], o[c + 11]]), 120);
         assert_eq!(o[c + 12 * 12], 0); // el 13 solo se escucha
+        for (faro, escucha) in [(100, 85), (200, 100), (20, 34), (0, 120)] {
+            busca(&mut o, &canales, 3, 1, None, &pregunta, 11, Some(faro)); // conectada: lo que deja su faro
+            assert_eq!(u16::from_le_bytes([o[c + 10], o[c + 11]]), escucha);
+        }
     }
     #[test]
     fn avisos() {

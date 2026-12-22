@@ -7,10 +7,11 @@
 #define CH 1200
 #define OV 200
 
-static int fold(u32 c) {   /* minusculas y sin tildes, para comparar palabras */
+void z_llano(const char *s, char *o, int cap) { int k = 0; while (*s && k < cap - 1) { int c = z_letra(utf8_next(&s)); o[k++] = c ? c : '?'; } o[k] = 0; }   /* un texto asi; vale que o sea s */
+int z_letra(u32 c) {   /* minusculas y sin tildes, para comparar palabras */
     if (c >= 'A' && c <= 'Z') return c + 32;
     static const u16 m[][2] = {{0xE1,'a'},{0xE0,'a'},{0xE2,'a'},{0xE4,'a'},{0xC1,'a'},{0xC0,'a'},{0xE9,'e'},{0xE8,'e'},{0xEA,'e'},{0xEB,'e'},{0xC9,'e'},{0xED,'i'},{0xEC,'i'},{0xEF,'i'},{0xCD,'i'},
-        {0xF3,'o'},{0xF2,'o'},{0xF4,'o'},{0xF6,'o'},{0xD3,'o'},{0xFA,'u'},{0xF9,'u'},{0xFC,'u'},{0xDA,'u'},{0xDC,'u'},{0xF1,'n'},{0xD1,'n'},{0xE7,'c'},{0xC7,'c'}};
+        {0xF3,'o'},{0xF2,'o'},{0xF4,'o'},{0xF6,'o'},{0xD3,'o'},{0xFA,'u'},{0xF9,'u'},{0xFC,'u'},{0xDA,'u'},{0xDC,'u'},{0xF1,'n'},{0xD1,'n'},{0xE7,'c'},{0xC7,'c'},{0xE3,'a'},{0xC3,'a'},{0xF5,'o'},{0xD5,'o'},{0xE5,'a'},{0xC5,'a'},{0xF8,'o'},{0xD8,'o'},{0xCA,'e'},{0xC8,'e'}};
     for (unsigned i = 0; i < sizeof m / sizeof *m; i++) if (m[i][0] == c) return m[i][1];
     return c < 128 ? (int)c : 0; }
 static const char *STOP[] = {"que","los","las","del","con","una","por","para","como","mas","pero","sus","este","esta","esto","son","fue","ser","han","hay","muy","sin","sobre","entre","cuando","todo","tambien",
@@ -18,7 +19,7 @@ static const char *STOP[] = {"que","los","las","del","con","una","por","para","c
 static int stopw(const char *w) { for (unsigned i = 0; i < sizeof STOP / sizeof *STOP; i++) if (!strcmp(w, STOP[i])) return 1; return 0; }
 /* palabras de un texto: devuelve cuantas, en o[][24] (sin repetir si uniq) */
 static int words(const char *s, long n, char (*o)[24], int max, int uniq) { int k = 0; char w[24]; int l = 0; const char *p = s, *e = s + n;
-    while (p <= e && k < max) { u32 c = p < e ? (u32)utf8_next(&p) : 0; if (p > e) c = 0; int f = c ? fold(c) : 0; int al = (f >= 'a' && f <= 'z') || (f >= '0' && f <= '9');
+    while (p <= e && k < max) { u32 c = p < e ? (u32)utf8_next(&p) : 0; if (p > e) c = 0; int f = c ? z_letra(c) : 0; int al = (f >= 'a' && f <= 'z') || (f >= '0' && f <= '9');
         if (al && l < 23) { w[l++] = f; continue; } if (al) continue;
         if (l >= 3 || (l >= 2 && w[0] >= '0' && w[0] <= '9')) { w[l] = 0; if (!stopw(w)) { int dup = 0; if (uniq) for (int i = 0; i < k; i++) if (!strcmp(o[i], w)) { dup = 1; break; } if (!dup) strcpy(o[k++], w); } }
         l = 0; if (!c) break; }

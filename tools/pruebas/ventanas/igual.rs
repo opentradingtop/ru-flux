@@ -151,10 +151,13 @@ fn prueba(semilla: u64, an: i32, al: i32) {
 
 #[test]
 fn igual_que_en_c() {
-    for s in 1..=60 {
+    // `RU_PARTE=k/n`: solo una de cada n (prueba.sh lanza las n partes a la vez; el gestor en C tiene un solo estado por proceso)
+    let parte = std::env::var("RU_PARTE").unwrap_or("0/1".into());
+    let (k, n) = parte.split_once('/').map(|(k, n)| (k.parse::<u64>().unwrap(), n.parse::<u64>().unwrap())).unwrap();
+    for s in (1..=60).filter(|s| *s as u64 % n == k) {
         prueba(s, 1366, 768);
     }
-    for s in 1..=20 {
+    for s in (1..=20).filter(|s| *s as u64 % n == k) {
         prueba(s, 1024, 600); // netbook: ventanas reducidas
     }
 }

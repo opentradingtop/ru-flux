@@ -1,0 +1,109 @@
+Europe/Madrid	Madrid	España	ES
+Atlantic/Canary	Canarias	España	
+Europe/Berlin	Berlín	Alemania	DE
+Europe/Paris	París	Francia	FR
+Europe/London	Londres	Reino Unido	GB
+Europe/Lisbon	Lisboa	Portugal	PT
+Atlantic/Madeira	Madeira	Portugal	
+Atlantic/Azores	Azores	Portugal	
+Europe/Rome	Roma	Italia	IT
+Europe/Zurich	Zúrich	Suiza	CH LI
+Europe/Vienna	Viena	Austria	AT
+Europe/Amsterdam	Ámsterdam	Países Bajos	NL
+Europe/Brussels	Bruselas	Bélgica	BE
+Europe/Luxembourg	Luxemburgo	Luxemburgo	LU
+Europe/Dublin	Dublín	Irlanda	IE
+Europe/Andorra	Andorra	Andorra	AD
+Europe/Monaco	Mónaco	Mónaco	MC
+Europe/Copenhagen	Copenhague	Dinamarca	DK
+Europe/Oslo	Oslo	Noruega	NO
+Europe/Stockholm	Estocolmo	Suecia	SE
+Europe/Helsinki	Helsinki	Finlandia	FI
+Europe/Tallinn	Tallin	Estonia	EE
+Europe/Riga	Riga	Letonia	LV
+Europe/Vilnius	Vilna	Lituania	LT
+Europe/Warsaw	Varsovia	Polonia	PL
+Europe/Prague	Praga	Chequia	CZ
+Europe/Bratislava	Bratislava	Eslovaquia	SK
+Europe/Budapest	Budapest	Hungría	HU
+Europe/Ljubljana	Liubliana	Eslovenia	SI
+Europe/Zagreb	Zagreb	Croacia	HR
+Europe/Sarajevo	Sarajevo	Bosnia y Herzegovina	BA
+Europe/Belgrade	Belgrado	Serbia	RS ME MK
+Europe/Tirane	Tirana	Albania	AL
+Europe/Athens	Atenas	Grecia	GR
+Asia/Nicosia	Nicosia	Chipre	CY
+Europe/Malta	La Valeta	Malta	MT
+Europe/Sofia	Sofía	Bulgaria	BG
+Europe/Bucharest	Bucarest	Rumanía	RO
+Europe/Chisinau	Chisináu	Moldavia	MD
+Europe/Kyiv	Kiev	Ucrania	UA
+Europe/Istanbul	Estambul	Turquía	TR
+Europe/Moscow	Moscú	Rusia	RU
+Atlantic/Reykjavik	Reikiavik	Islandia	IS
+America/Mexico_City	Ciudad de México	México	MX
+America/Cancun	Cancún	México	
+America/Tijuana	Tijuana	México	
+America/Guatemala	Guatemala	Guatemala	GT
+America/El_Salvador	San Salvador	El Salvador	SV
+America/Tegucigalpa	Tegucigalpa	Honduras	HN
+America/Managua	Managua	Nicaragua	NI
+America/Costa_Rica	San José	Costa Rica	CR
+America/Panama	Panamá	Panamá	PA
+America/Havana	La Habana	Cuba	CU
+America/Santo_Domingo	Santo Domingo	República Dominicana	DO
+America/Puerto_Rico	San Juan	Puerto Rico	PR
+America/Bogota	Bogotá	Colombia	CO
+America/Caracas	Caracas	Venezuela	VE
+America/Guayaquil	Quito y Guayaquil	Ecuador	EC
+America/Lima	Lima	Perú	PE
+America/La_Paz	La Paz	Bolivia	BO
+America/Asuncion	Asunción	Paraguay	PY
+America/Santiago	Santiago	Chile	CL
+America/Argentina/Buenos_Aires	Buenos Aires	Argentina	AR
+America/Montevideo	Montevideo	Uruguay	UY
+America/Sao_Paulo	São Paulo	Brasil	BR
+America/New_York	Nueva York	Estados Unidos	US
+America/Chicago	Chicago	Estados Unidos	
+America/Denver	Denver	Estados Unidos	
+America/Phoenix	Phoenix	Estados Unidos	
+America/Los_Angeles	Los Ángeles	Estados Unidos	
+America/Anchorage	Anchorage	Estados Unidos	
+Pacific/Honolulu	Honolulu	Estados Unidos	
+America/Halifax	Halifax	Canadá	
+America/Toronto	Toronto	Canadá	CA
+America/Winnipeg	Winnipeg	Canadá	
+America/Vancouver	Vancouver	Canadá	
+Africa/Casablanca	Casablanca	Marruecos	MA
+Africa/Algiers	Argel	Argelia	DZ
+Africa/Tunis	Túnez	Túnez	TN
+Africa/Cairo	El Cairo	Egipto	EG
+Africa/Dakar	Dakar	Senegal	SN
+Africa/Malabo	Malabo	Guinea Ecuatorial	GQ
+Africa/Lagos	Lagos	Nigeria	NG
+Africa/Nairobi	Nairobi	Kenia	KE
+Africa/Johannesburg	Johannesburgo	Sudáfrica	ZA
+Asia/Jerusalem	Jerusalén	Israel	IL
+Asia/Beirut	Beirut	Líbano	LB
+Asia/Riyadh	Riad	Arabia Saudí	SA
+Asia/Dubai	Dubái	Emiratos Árabes Unidos	AE
+Asia/Tehran	Teherán	Irán	IR
+Asia/Karachi	Karachi	Pakistán	PK
+Asia/Kolkata	Nueva Delhi	India	IN
+Asia/Kathmandu	Katmandú	Nepal	NP
+Asia/Dhaka	Daca	Bangladés	BD
+Asia/Bangkok	Bangkok	Tailandia	TH
+Asia/Ho_Chi_Minh	Ho Chi Minh	Vietnam	VN
+Asia/Jakarta	Yakarta	Indonesia	ID
+Asia/Singapore	Singapur	Singapur	SG MY
+Asia/Manila	Manila	Filipinas	PH
+Asia/Shanghai	Pekín y Shanghái	China	CN
+Asia/Hong_Kong	Hong Kong	China	HK
+Asia/Taipei	Taipéi	Taiwán	TW
+Asia/Seoul	Seúl	Corea del Sur	KR
+Asia/Tokyo	Tokio	Japón	JP
+Australia/Perth	Perth	Australia	
+Australia/Brisbane	Brisbane	Australia	
+Australia/Sydney	Sídney	Australia	AU
+Pacific/Auckland	Auckland	Nueva Zelanda	NZ
+UTC	Hora universal	UTC	

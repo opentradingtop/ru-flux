@@ -45,6 +45,26 @@ En **Ajustes → Proveedor** se elige con quién habla LUMEN. Cada proveedor gua
   los mensajes ni los usa para entrenar. Se paga por uso. Clave en <https://dashboard.lyceum.technology> (`lk_...`).
   Modelo por defecto `lyceum/router`, que elige el modelo y acepta imágenes.
 - **Otro servidor**: cualquier servidor compatible con OpenAI, por ejemplo Ollama o LM Studio en la red local.
+- **Modelo local**: el modelo se ejecuta en este mismo equipo, sin red, sin clave y sin que nada salga de él (solo en Ru Flux, 64 bits).
+
+## Modelo local
+
+**Modelo ▼ → Guardados** enseña los modelos que hay en los discos; **Buscar en Hugging Face** los busca y los descarga a
+`/sys/MODELOS`. También vale copiar ahí un archivo `.gguf` desde otro equipo, o abrirlo con **Elegir archivo...**
+
+Antes de descargar, cada archivo dice si es para este equipo, según su memoria, su procesador y el sitio en el disco: cabe bien, irá
+lento, no cabe en la memoria o no cabe en el disco. Es una estimación. Si es demasiado grande para la
+memoria se puede descargar, confirmándolo, pero no se intenta ejecutar aquí.
+
+- **Se usa el procesador, no la tarjeta gráfica.** Ru Flux no sabe calcular con ella, y la de un X220 o un Edge tampoco ayudaría.
+- **Qué modelos:** GGUF de las familias Llama, Qwen 2 / 2.5 y Qwen 3 (también DeepSeek R1 y otros hechos sobre ellas), en Q4_0,
+  Q4_K, Q5_K, Q6_K, Q8_0, F16 y F32. Si es de otra familia, la descarga se para al principio y se dice.
+- **Tamaño:** en un portátil de 2011 lo razonable son modelos de 0,5 a 1,5 mil millones de parámetros (de 0,3 a 1 GB). Contestan
+  peor que los de Internet y se equivocan más.
+- En un disco FAT32 un archivo no puede pasar de 4 GB.
+- Si la descarga se corta, sigue por donde iba.
+
+El motor (`rust/modelo`) es propio. Lo que un modelo dice queda en el chat como con cualquier otro proveedor.
 
 ## Imágenes
 
@@ -119,6 +139,8 @@ mensaje, reducidas a 1280 px como mucho y en JPEG. Hace falta un modelo que acep
 ---
 
 ## Pruebas
+
+`tools/local_test.py` prueba el modelo local con dos modelos diminutos hechos a propósito y un Hugging Face simulado (`tools/fake_hf.py`).
 
 `tools/fake_openrouter.py` imita la API de OpenRouter (modelos, clave, respuestas en vivo y de una vez,
 error 429) y `tools/lumen_test.py` maneja LUMEN en QEMU de principio a fin; está incluida en

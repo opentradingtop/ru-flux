@@ -57,6 +57,14 @@ int snd_ok(void) { return ring != 0; }
 int snd_info(char *o, int n) { strncpy0(o, nm[0] ? nm : "sin tarjeta de sonido", n); return ring != 0; }
 int snd_volume(int v) { if (v >= 0) vol = MIN(v, 100); return vol; }
 int snd_space(void) { return ring ? RINGSZ - rl : 0; }
+/* Callar ya (pausa, o saltar a otro sitio de la cancion): lo que espera en el anillo y lo que la tarjeta ya tiene copiado (mas de medio
+   segundo). El siguiente trozo se apaga poco a poco, para que no se oiga un chasquido */
+int snd_corta(void) {
+    if (!ring) return E_NOSYS; mutex_lock(&sl); u64 f = irq_save(); rh = rl = 0; memset(ring, 0, RINGSZ); int p = (cur_period() + 1) % NP, u = last_fill; last_fill = (p + 1) % NP;
+    i16 *s = (i16 *)(dma + last_fill * PERIOD); for (int i = 0, n = PERIOD / 2; i < n; i++) s[i] = s[i] * (n - i) / n; dma_sync(dma + last_fill * PERIOD, PERIOD);
+    for (int k = (last_fill + 1) % NP; k != (u + 1) % NP; k = (k + 1) % NP) { memset(dma + k * PERIOD, 0, PERIOD); dma_sync(dma + k * PERIOD, PERIOD); }
+    irq_restore(f); mutex_unlock(&sl); return 0;
+}
 int rec_hay(void) { return rec_ok; }
 int rec_hw(int on) { if (!rec_ok) return E_NOSYS; if (!!on == rec_on) return 0; if (on) { rrun(1); rlast = rcur(); rec_on = 1; } else { rec_on = 0; rrun(0); } return 0; }
 #ifndef __x86_64__

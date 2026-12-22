@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import imgfs
 out = os.path.abspath(sys.argv[1]); os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); os.makedirs(out, exist_ok=True)
 MANDOS = {'xhci': '-device qemu-xhci,id=x', 'nec': '-device nec-usb-xhci,id=x', 'ehci': '-device usb-ehci,id=x', 'uhci': '-device piix3-usb-uhci,id=x -device piix3-usb-uhci,id=y'}
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2; F, I, N = 5, 2, 8; Y0 = max(42, min(42 + F * 28, MH - 6 - N * 28)); AY = MY + Y0 + 28 * I + 14; FY = MY + 42 + 28 * F + 14
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; F, I, N = 6, 2, 9; Y0 = max(42, min(42 + F * 28, MH - 6 - N * 28)); AY = MY + Y0 + 28 * I + 14; FY = MY + 42 + 28 * F + 14
 TERMINAL = ['click:50,782', 'sleep:0.6', f'move:100,{FY}', 'sleep:0.5', f'move:350,{AY}', 'sleep:0.3', f'click:350,{AY}', 'sleep:1.5']
 GRANDE = 'ZUNZUN/INITRD.BIN'; mal = 0
 def mira(que, ok):
@@ -32,7 +32,7 @@ for nombre in sys.argv[2:] or MANDOS:
          'hmp:device_del p1', 'wait:disco retirado: usb1', 'sleep:2', f'hmp:device_add usb-storage,id=p2,bus=x.0,drive=pe', 'wait:disco usb2', 'sleep:1',
          'type:desbloquear /usb2\\n', f'type:cp /sys/{GRANDE} /usb2/B.IMG\\n', f'sleep:{0.3 if pausa == 8 else 4}', 'hmp:device_del p2', 'wait:disco retirado: usb2', 'sleep:3', 'shot:quitada',
          f'hmp:device_add usb-storage,id=p3,bus=x.0,drive=pe', 'wait:disco usb3', 'sleep:1', 'type:desbloquear /usb3\\n', f'type:cp /sys/{GRANDE} /usb3/C.IMG\\n', f'sleep:{pausa}', 'type:ls /usb3\\n', 'sleep:1.5', 'shot:final']
-    subprocess.call(['python3', '-I', 'tools/vm.py', '--mode', 'bios', '--abs', '--no-disk', '--out', o, '--timeout', '60', '--port', '4711', '--qemu', q] + s, stdout=open(os.path.join(o, 'pasos.txt'), 'w'))
+    subprocess.call(['python3', '-I', 'tools/vm.py', '--mode', 'bios', '--abs', '--no-disk', '--out', o, '--timeout', '60', '--port', os.environ.get('PUERTO', '4711'), '--qemu', q] + s, stdout=open(os.path.join(o, 'pasos.txt'), 'w'))
     t = open(os.path.join(o, 'serial-bios.log'), errors='replace').read(); pasos = open(os.path.join(o, 'pasos.txt')).read()
     mira(f'{nombre}: arranca desde USB, con teclado y raton USB', 'FALLO' not in pasos and 'PANICO' not in t and 'Rust: panic' not in t)
     for n, que in (('A.IMG', 'copia en reposo'), ('C.IMG', 'copia despues de desenchufar a medias')):

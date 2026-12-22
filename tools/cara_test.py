@@ -21,9 +21,9 @@ def vm(nombre, *pasos):
     if 'FALLO' in r.stdout: print(r.stdout[-700:])
     for x in re.findall(r'(?:\[zz\] cara|sesion): .*', t): print('   ', x)
     return t
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2; F = 5; y0 = min(42 + F * 28, MH - 6 - 8 * 28); fy = MY + 42 + 28 * F + 14; ay = MY + y0 + 28 * 2 + 14
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; F = 6; y0 = min(42 + F * 28, MH - 6 - 9 * 28); fy = MY + 42 + 28 * F + 14; ay = MY + y0 + 28 * 2 + 14
 TERM = ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:2', 'click:400,300', 'sleep:0.3']
-BLOQUEA = ['click:50,782', 'sleep:0.6', 'click:170,474', 'sleep:0.8', 'click:215,504']
+BLOQUEA = ['click:50,782', 'sleep:0.6', 'click:170,446', 'sleep:0.8', 'click:215,476']
 BOOT = ['wait:pantalla de inicio', 'wait:vfs: /sys', 'wait:camara video0', 'sleep:1']; CONFIG = ['type:config cara\\n', 'sleep:2']
 def bloqueo(n, quien, *pasos): return [ve(quien), *BLOQUEA, f'waitcount:sesion: bloqueada|{n}', 'sleep:4', 'move:500,600', 'move:300,300', *pasos]
 shutil.copy(os.path.join(out, 'ana.yuy2'), cam)

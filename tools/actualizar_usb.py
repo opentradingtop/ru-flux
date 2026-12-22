@@ -2,7 +2,8 @@
 """Pone esta version en una memoria que ya lleva Ru Flux, SIN borrar nada: cambia el sistema (KERNEL.BIN, INITRD.BIN y el arranque) y
 deja los archivos, los ajustes y los programas instalados como estaban (macOS).
   tools/actualizar-usb.sh /dev/diskN              con lo compilado en build/
-  DE=carpeta tools/actualizar-usb.sh /dev/diskN   KERNEL.BIN e INITRD.BIN de otra carpeta
+  DE=carpeta tools/actualizar-usb.sh /dev/diskN   KERNEL.BIN e INITRD.BIN de otra carpeta; si dentro hay una carpeta FIRMWARE, sus
+                                                  archivos (los programas de las tarjetas WiFi) van a ZUNZUN/FIRMWARE
 IMAGEN=1 es para ensayar: el disco es una imagen conectada con hdiutil, que no necesita permisos.
 
 El arranque BIOS no busca el sistema por su nombre: lleva apuntado en el sector 1 donde empieza cada archivo y cuanto ocupa, y lo lee
@@ -129,6 +130,15 @@ for vez in range(5):
     Z = os.path.join(monta(), 'ZUNZUN'); [os.rename(os.path.join(Z, n + '.NEW'), os.path.join(Z, f'{n[:3]}{vez}.OLD')) for n in nuevos]
 else: mal('no hay manera de que quede seguido. La memoria sigue con su sistema de antes')
 di('Cambiando el sistema...'); V = monta(); Z = os.path.join(V, 'ZUNZUN'); borra(*(os.path.join(Z, f'{n[:3]}{k}.OLD') for n in nuevos for k in range(vez)))
+# antes de cambiar nada: si esto falla, la memoria sigue como estaba
+for n in sorted(os.listdir(os.path.join(DE, 'FIRMWARE'))) if os.path.isdir(os.path.join(DE, 'FIRMWARE')) else []:
+    if n.startswith('.'): continue
+    b = open(os.path.join(DE, 'FIRMWARE', n), 'rb').read(); d = os.path.join(Z, 'FIRMWARE'); p = os.path.join(d, n); os.makedirs(d, exist_ok=True)
+    if os.path.exists(p) and open(p, 'rb').read() == b: continue
+    escribe(p + '.NEW', b); orden('chflags', 'nouchg', p); os.replace(p + '.NEW', p); borra(p + '.NEW')
+    for x in (os.path.join(d, '._' + n), os.path.join(Z, '._FIRMWARE')): os.path.exists(x) and os.unlink(x)   # lo que apunta macOS aparte
+    if open(p, 'rb').read() != b: mal(f'{n} no ha quedado bien. La memoria sigue con su sistema de antes')
+    di(f'FIRMWARE/{n}: copiado')
 def cambia(nuevo, viejo): orden('chflags', 'nouchg', viejo); os.replace(nuevo, viejo); orden('chflags', 'uchg', viejo); borra(nuevo); a = os.path.join(os.path.dirname(viejo), '._' + os.path.basename(viejo)); os.path.exists(a) and os.unlink(a)
 for n in nuevos: cambia(os.path.join(Z, n + '.NEW'), os.path.join(Z, n + '.BIN'))
 e = os.path.join(V, 'EFI/BOOT/BOOTX64.EFI')

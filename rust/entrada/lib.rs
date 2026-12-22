@@ -3,6 +3,8 @@
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
+pub mod panel;
+
 pub const M_MAYUS: u32 = 1;
 pub const M_CTRL: u32 = 2;
 pub const M_ALTGR: u32 = 8;
@@ -125,10 +127,16 @@ const JUEGO1: [u8; 0x59] = [
 pub const SILENCIO: u8 = 0x7F;
 pub const SUBE_VOL: u8 = 0x80;
 pub const BAJA_VOL: u8 = 0x81;
+/// Las de la música (en los ThinkPad, Fn con las flechas): tocar o pausa, parar, anterior y siguiente.
+pub const TOCA: u8 = 0xB0;
+pub const PARA: u8 = 0xB1;
+pub const ANTERIOR: u8 = 0xB2;
+pub const SIGUIENTE: u8 = 0xB3;
 /// Las que llegan precedidas de 0xE0.
 fn extendida(s: u8) -> u8 {
     match s {
         0x20 => SILENCIO, 0x2E => BAJA_VOL, 0x30 => SUBE_VOL,
+        0x22 => TOCA, 0x24 => PARA, 0x10 => ANTERIOR, 0x19 => SIGUIENTE,
         0x1C => 0x58, 0x1D => 0xE4, 0x35 => 0x54, 0x37 => 0x46, 0x38 => 0xE6,
         0x47 => 0x4A, 0x48 => 0x52, 0x49 => 0x4B, 0x4B => 0x50, 0x4D => 0x4F, 0x4F => 0x4D,
         0x50 => 0x51, 0x51 => 0x4E, 0x52 => 0x49, 0x53 => 0x4C,
@@ -145,6 +153,12 @@ pub enum Suceso {
     /// panel: de 1472 a 5472 y de 1408 a 4448 en casi todos), la presión (0 sin dedo, unos 30 a 100 con él), el ancho
     /// del dedo (`w`) y los botones del panel.
     Dedo { x: i32, y: i32, z: i32, w: i32, botones: i32 },
+    /// Panel Synaptics con los gestos puestos: el paquete tal cual, para `panel::Panel`.
+    Paquete([u8; 6]),
+    /// Dos dedos deslizan: micras que avanza la página (positivo, hacia abajo y a la derecha). Con `fin`, se han levantado.
+    Desliza { dx: i32, dy: i32, fin: bool },
+    /// Tres dedos se separan (1) o se juntan (-1).
+    Zoom(i32),
 }
 
 /// Junta los bytes que va mandando el controlador PS/2.
@@ -152,6 +166,10 @@ pub struct Ps2 {
     pub con_rueda: bool,
     /// El panel está en "modo dedo": paquetes de 6 bytes con la posición absoluta.
     pub dedo: bool,
+    /// Lo mismo, pero para los gestos: los paquetes salen enteros.
+    pub gestos: bool,
+    /// Bytes seguidos que no encajan en ningún paquete: el panel ha vuelto por su cuenta a ser un ratón.
+    pub perdidos: u32,
     paquete: [u8; 6],
     n: usize,
     e0: bool,
@@ -163,13 +181,14 @@ pub struct Ps2 {
 /// La tecla Pausa (código USB).
 pub const PAUSA: u8 = 0x48;
 impl Ps2 {
-    pub const fn nuevo() -> Self { Ps2 { con_rueda: false, dedo: false, paquete: [0; 6], n: 0, e0: false, e1: 0, rara: 0 } }
+    pub const fn nuevo() -> Self { Ps2 { con_rueda: false, dedo: false, gestos: false, perdidos: 0, paquete: [0; 6], n: 0, e0: false, e1: 0, rara: 0 } }
     /// Empieza un paquete nuevo (al cambiar de modo).
     pub fn de_cero(&mut self) { self.n = 0; }
     /// Paquete de 6 bytes del modo absoluto de Synaptics (el formato de su guía, el mismo que lee Linux).
     fn synaptics(&mut self, d: u8) -> Option<Suceso> {
         // el primer byte lleva 10xx0xxx y el cuarto 11xx0xxx: si no, se ha perdido alguno y se espera al siguiente
         if (self.n == 0 && d & 0xC8 != 0x80) || (self.n == 3 && d & 0xC8 != 0xC0) {
+            self.perdidos += 1 + self.n as u32;
             self.n = 0;
             return None;
         }
@@ -178,7 +197,10 @@ impl Ps2 {
         if self.n < 6 {
             return None;
         }
-        self.n = 0;
+        (self.n, self.perdidos) = (0, 0);
+        if !self.dedo {
+            return Some(Suceso::Paquete(self.paquete));
+        }
         let p = self.paquete.map(|x| x as i32);
         if p[0] & 0xFC == 0x84 && p[3] & 0xCC == 0xC4 {
             // lo que manda el TrackPoint a través del panel: un paquete de ratón normal dentro
@@ -186,12 +208,15 @@ impl Ps2 {
             return Some(Suceso::Raton { dx: desplaza(p[4], 0x10), dy: -desplaza(p[5], 0x20), botones: p[1] & 7, rueda: 0 });
         }
         let w = (p[0] & 0x30) >> 2 | (p[0] & 0x04) >> 1 | (p[3] & 0x04) >> 2;
+        if w == 2 && self.gestos {
+            return None; // lo que cuenta del segundo dedo: para firmar solo importa uno
+        }
         let x = (p[3] & 0x10) << 8 | (p[1] & 0x0F) << 8 | p[4];
         let y = (p[3] & 0x20) << 7 | (p[1] & 0xF0) << 4 | p[5];
         Some(Suceso::Dedo { x, y, z: p[2], w, botones: p[0] & 3 })
     }
     pub fn byte(&mut self, es_raton: bool, d: u8) -> Option<Suceso> {
-        if es_raton && self.dedo {
+        if es_raton && (self.dedo || self.gestos) {
             return self.synaptics(d);
         }
         if es_raton {

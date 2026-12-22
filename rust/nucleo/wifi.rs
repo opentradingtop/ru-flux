@@ -1,4 +1,5 @@
-//! WiFi de Intel de la serie 6000: la Centrino Advanced-N 6205 del ThinkPad X220 (8086:0082 y 8086:0085). La tarjeta lleva
+//! WiFi de Intel de las series 6000 y 1000: la Centrino Advanced-N 6205 del ThinkPad X220 (8086:0085), la Wireless-N 1000 del
+//! ThinkPad Edge (8086:0084) y las 6200 y 6300. Lo que cambia de una a otra está en `rust/wifi/modelos.rs`. La tarjeta lleva
 //! dentro un procesador que necesita un programa de Intel; ese programa no va en Ru Flux (su licencia no deja cambiarlo y no es
 //! código nuestro): se lee de la memoria USB, de `ZUNZUN/FIRMWARE/`, al arrancar. Sin él, el WiFi no se enciende y lo dice.
 //!
@@ -20,12 +21,11 @@ use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::*};
 use ru_wifi::cifra::{cabecera_datos, clave_de_red};
 use ru_wifi::estado::{Estacion, Estado, Radio};
 use ru_wifi::firmware::{self, Firmware};
+use ru_wifi::modelos::{self, Modelo};
 use ru_wifi::ordenes::{self as o, aviso, codigo, Canal, Envio, Rxon};
 use ru_wifi::simulada::{self, Aire};
 use ru_wifi::tramas::{self, Red};
 
-const ARCHIVO: &CStr = c"/sys/ZUNZUN/FIRMWARE/iwlwifi-6000g2a-6.ucode";
-const IDS: [u16; 2] = [0x0082, 0x0085];
 
 // Registros de la tarjeta.
 const HW_IF_CONFIG: usize = 0x000;
@@ -45,6 +45,7 @@ const UCODE_GP1_CLR: usize = 0x05c;
 const LED: usize = 0x094;
 const SHADOW_REG_CTRL: usize = 0x0a8;
 const GIO_CHICKEN: usize = 0x100;
+const ANA_PLL: usize = 0x20c;
 const DBG_HPET_MEM: usize = 0x240;
 const DBG_LINK_PWR_MGMT: usize = 0x250;
 const MEM_RADDR: usize = 0x40c;
@@ -85,6 +86,7 @@ const APMG_CLK_EN: u32 = 0x3004;
 const APMG_CLK_DIS: u32 = 0x3008;
 const APMG_PS: u32 = 0x300c;
 const APMG_PCI_STT: u32 = 0x3010;
+const APMG_DIGITAL_SVR: u32 = 0x3058;
 // Bits.
 const NIC_READY: u32 = 1 << 22;
 const PREPARE: u32 = 1 << 27;
@@ -125,6 +127,7 @@ fn nombre_paso(p: u32) -> &'static str {
         PASO_CRISTAL => "calibrar el cristal",
         4 => "calibración LO",
         5 => "calibración TX IQ",
+        6 => "calibración TX IQ periódica",
         7 => "calibración de banda base",
         3..=7 => "un resultado de la calibración",
         PASO_SENSOR => "sensor de temperatura",
@@ -193,8 +196,11 @@ const TX_TRAMA: usize = 56;
 struct Tarjeta {
     r: Registros,
     p: &'static Pci,
+    m: &'static Modelo,
     pcie: i32,
     otp: bool,
+    /// Lo que se suma a cada dirección de su memoria (en la 1000, dónde está el bloque bueno).
+    prom_base: u32,
     mac: [u8; 6],
     rfcfg: u16,
     ant_tx: u8,
@@ -328,6 +334,9 @@ impl Tarjeta {
         self.sube(DBG_HPET_MEM, 0xffff_0000);
         self.sube(HW_IF_CONFIG, 1 << 23);
         if self.ahorro_pcie().1 { self.sube(GIO, 1 << 1) } else { self.baja(GIO, 1 << 1) }
+        if self.m.pon_oscilador() {
+            self.sube(ANA_PLL, 0x0088_0300);
+        }
         self.reloj()?;
         self.cierra()?;
         self.pon_prph(APMG_CLK_EN, DMA_CLK);
@@ -349,7 +358,7 @@ impl Tarjeta {
     // ---------- su memoria (EEPROM u OTP) ----------
     fn prom(&self, dir: u32, o: &mut [u8]) -> Result<(), &'static str> {
         for (k, trozo) in o.chunks_mut(2).enumerate() {
-            self.pon(EEPROM, (dir + k as u32) << 2);
+            self.pon(EEPROM, (self.prom_base + dir + k as u32) << 2);
             let mut v = 0;
             let mut bien = false;
             for _ in 0..10 {
@@ -408,14 +417,27 @@ impl Tarjeta {
             udelay(5);
             self.baja_prph(APMG_PS, 1 << 26);
             self.abre();
-            self.sube(DBG_LINK_PWR_MGMT, 1 << 31);
+            if !self.m.otp_en_cadena() {
+                self.sube(DBG_LINK_PWR_MGMT, 1 << 31);
+            }
             self.baja(EEPROM_GP, 0x180);
             self.sube(OTP_GP, 1 << 20 | 1 << 21);
         }
-        let r = self.lee_datos();
+        let r = self.busca_bloque().and_then(|()| self.lee_datos());
         self.apaga();
         self.baja(HW_IF_CONFIG, EEPROM_LOCKED);
         r
+    }
+    /// En la 1000, busca el bloque bueno de su memoria (las demás lo ponen solas al principio).
+    fn busca_bloque(&mut self) -> Result<(), &'static str> {
+        self.prom_base = 0;
+        if self.otp && self.m.otp_en_cadena() {
+            self.baja(OTP_GP, 1 << 17); // direcciones desde el principio de todo
+            let base = modelos::base_otp(|d| self.palabra(d))?.ok_or("no se encuentra el bloque bueno de la memoria de la tarjeta")?;
+            registro!("wifi: la memoria de la tarjeta empieza en {base:#x}");
+            self.prom_base = base;
+        }
+        Ok(())
     }
     fn lee_datos(&mut self) -> Result<(), &'static str> {
         self.rfcfg = self.palabra(0x048)?;
@@ -426,6 +448,9 @@ impl Tarjeta {
         }
         if self.ant_rx == 0 {
             self.ant_rx = o::ANT_A | o::ANT_B;
+        }
+        if let Some((tx, rx)) = self.m.antenas {
+            (self.ant_tx, self.ant_rx) = (tx, rx);
         }
         let mut mac = [0; 6];
         self.prom(0x015, &mut mac)?;
@@ -458,11 +483,16 @@ impl Tarjeta {
         self.sube(HW_IF_CONFIG, 1 << 9 | 1 << 8);
         self.cierra()?;
         self.sube_prph(APMG_PS, 1 << 22);
-        self.abre();
-        if self.calib_ver >= 6 {
-            self.sube(GP_DRIVER, 1 << 2);
+        if self.m.fija_tension() {
+            self.pon_prph(APMG_DIGITAL_SVR, (self.prph(APMG_DIGITAL_SVR) & !(0xf << 5)) | 3 << 5); // 1,32 V
         }
-        self.sube(GP_DRIVER, 1 << 3);
+        self.abre();
+        if self.m.amplificador {
+            self.pon(GP_DRIVER, 2);
+        }
+        if self.m.ajustes_6005() {
+            self.sube(GP_DRIVER, if self.calib_ver >= 6 { 1 << 2 | 1 << 3 } else { 1 << 3 });
+        }
         Ok(())
     }
     fn vacia_colas(&mut self) {
@@ -521,7 +551,9 @@ impl Tarjeta {
         self.pon(INT_MASK, INT_MASCARA);
         self.pon(UCODE_GP1_CLR, 1 << 1);
         self.pon(UCODE_GP1_CLR, 1 << 1);
-        self.sube(SHADOW_REG_CTRL, 0x800f_ffff);
+        if self.m.registros_en_sombra() {
+            self.sube(SHADOW_REG_CTRL, 0x800f_ffff);
+        }
         // el programa
         let p = if inicio { self.ind.inicio } else { self.ind.normal };
         let t = ahora();
@@ -971,8 +1003,7 @@ impl Tarjeta {
                 }
             }
             aviso::CALIBRACION => {
-                let k = match a.datos.first() { Some(9) => 1, Some(11) => 2, Some(16) => 4, _ => 9 };
-                if k < 5 && a.datos.len() >= 4 {
+                if let Some(k) = a.datos.first().and_then(|&c| self.m.sitio_calibracion(c)) && a.datos.len() >= 4 {
                     // lo que mide de verdad: el largo del aviso menos la cabecera; entero, como lo guarda OpenBSD
                     let n = (((u32::from_le_bytes([b[0], b[1], b[2], b[3]]) & 0x3fff) as usize).saturating_sub(4)).min(a.datos.len()).min(CALIB - 4);
                     self.calib.mete(k * CALIB, &a.datos[..n]);
@@ -1044,8 +1075,10 @@ impl Tarjeta {
     }
     /// Lo que se manda al programa normal en cuanto arranca.
     fn ajusta(&mut self) -> Result<(), &'static str> {
-        self.opcional(PASO_SENSOR, codigo::CALIBRA, &o::temperatura_sensor())?;
-        self.opcional(PASO_CALIBRA_DC, codigo::CALIBRA_CFG, &o::calibra_cfg(true))?;
+        if self.m.ajustes_6005() {
+            self.opcional(PASO_SENSOR, codigo::CALIBRA, &o::temperatura_sensor())?;
+            self.opcional(PASO_CALIBRA_DC, codigo::CALIBRA_CFG, &o::calibra_cfg(true))?;
+        }
         self.orden(codigo::ANTENAS, &o::antenas(self.ant_tx))?;
         self.opcional(PASO_BLUETOOTH, codigo::BLUETOOTH, &o::bluetooth())?;
         self.rxon = Rxon::nueva(self.mac, 1, self.ant_rx);
@@ -1139,7 +1172,7 @@ impl Tarjeta {
                 _ => &[22, 11, 4, 2],
             };
             t.orden(codigo::VELOCIDADES, &o::velocidades(o::NODO_AP, lista, primera(t.ant_tx), true))?;
-            let (s, n) = o::sensibilidad(t.ind.sensibilidad);
+            let (s, n) = o::sensibilidad(t.m.serie, t.ind.sensibilidad);
             t.orden(codigo::SENSIBILIDAD, &s[..n])?;
             if let Some(g) = t.ind.ganancia {
                 t.orden(codigo::CALIBRA, &o::ganancias(g))?;
@@ -1577,6 +1610,9 @@ impl Dentro {
         o[104..108].copy_from_slice(&self.e.cuenta_aviso.to_le_bytes());
         o[108..112].copy_from_slice(&self.t.enviadas().to_le_bytes());
         o[112] = self.t.interruptor() as u8;
+        let (pais, votos, total) = self.e.lista.pais();
+        o[113..115].copy_from_slice(&pais);
+        (o[115], o[116]) = (votos, total);
     }
     /// La lista de redes: 48 bytes cada una (nombre 32, largo, señal, canal, seguridad, sirve, conectada, y por qué no sirve).
     fn lista(&self, o: &mut [u8; 32 * 48]) -> usize {
@@ -1610,17 +1646,22 @@ static WIFI: Turno<Option<&'static Wifi>> = Turno::nuevo(None);
 /// Busca la tarjeta y, si está, echa a andar su tarea.
 #[unsafe(no_mangle)]
 extern "C" fn wifi_init() {
-    let Some(p) = pci::todos().iter().find(|p| p.id().0 == 0x8086 && IDS.contains(&p.id().1)) else {
+    // qué tarjetas hay, con quién las montó: así un diagnóstico dice cuál es aunque no se sepa llevar
+    for p in pci::todos().iter().filter(|p| p.clase() == (0x02, 0x80)) {
+        let ((f, a), s) = (p.id(), p.lee(0x2C));
+        registro!("wifi: tarjeta {f:04x}:{a:04x} de {:04x}:{:04x}: {}", s & 0xffff, s >> 16, modelos::de(f, a).map_or("todavía no se sabe llevar", |m| m.nombre));
+    }
+    let Some((p, m)) = pci::todos().iter().find_map(|p| Some((p, modelos::de(p.id().0, p.id().1)?))) else {
         // sin tarjeta: las memorias de prueba (QEMU) pueden pedir el aire de mentira
         lanza(c"wifi", (), |()| simulada());
         return;
     };
-    registro!("wifi: Intel Centrino Advanced-N 6205 ({:04x}), en marcha aparte", p.id().1);
+    registro!("wifi: Intel {} ({:04x}), en marcha aparte", m.nombre, p.id().1);
     hay(Hay::Arrancando);
-    lanza(c"wifi", p, |p| {
+    lanza(c"wifi", (p, m), |(p, m)| {
         pinta_pila();
         // primero se arranca la tarjeta y, ya terminado eso (y libre su sitio en la pila), se atiende
-        if let Err(e) = empieza(p).and_then(|(placa, mac, azar)| corre(placa, mac, azar)) {
+        if let Err(e) = empieza(p, m).and_then(|(placa, mac, azar)| corre(placa, mac, azar)) {
             registro!("wifi: {e}");
             if HAY.load(Relaxed) != Hay::SinFirmware as u32 {
                 hay(Hay::Fallo);
@@ -1640,13 +1681,18 @@ fn simulada() {
             continue;
         }
         // SEGURIDAD: `vfs_slurp` da `n` bytes suyos.
-        let pide_fw = unsafe { core::slice::from_raw_parts(p, n as usize) }.starts_with(b"firmware");
+        let texto = unsafe { core::slice::from_raw_parts(p, n as usize) };
+        // «firmware», o «firmware 0084» para buscar el de otra tarjeta
+        let pide_fw = texto.starts_with(b"firmware").then(|| {
+            let id = texto.get(9..13).and_then(|t| core::str::from_utf8(t).ok()).and_then(|t| u16::from_str_radix(t, 16).ok());
+            modelos::de(0x8086, id.unwrap_or(0x0085)).unwrap_or(&modelos::MODELOS[0])
+        });
         // SEGURIDAD: lo dio `vfs_slurp` y ya no se usa.
         unsafe { crate::memoria::kfree(p.cast()) };
         registro!("wifi: simulada para las pruebas (no hay tarjeta)");
-        if pide_fw {
+        if let Some(m) = pide_fw {
             // la prueba de buscar el archivo de Intel (tools/wifi_test.py, si el Mac tiene el archivo): se busca como en el X220
-            let fw = firmware();
+            let fw = firmware(m);
             let ok = firmware::lee(fw).is_ok();
             registro!("wifi: prueba del archivo de Intel: {} ({} bytes)", if ok { "bien" } else { "MAL" }, fw.len());
         }
@@ -1659,14 +1705,10 @@ fn simulada() {
         return;
     }
 }
-/// La huella (SHA-256) del archivo de Intel 18.168.6.1. La tarjeta lee y escribe en toda la memoria del equipo, así que solo
-/// se le carga este archivo exacto: uno cambiado (por ejemplo, en una memoria USB ajena) no se usa.
-const HUELLA: [u8; 32] = [
-    0x9c, 0x43, 0x5c, 0x7f, 0x41, 0x3f, 0xf2, 0xff, 0x13, 0x20, 0x60, 0x4c, 0x68, 0xbe, 0xb6, 0xe8, 0x23, 0x9b, 0xb9, 0x35, 0x22, 0xdc, 0x4b,
-    0x7c, 0x02, 0xc8, 0xcc, 0x94, 0xa3, 0x93, 0xd8, 0x8a,
-];
-/// Lee el archivo de Intel de `camino` si está y es el bueno. Si no es el bueno, se libera y se avisa una vez.
-fn lee_firmware(camino: &CStr, avisado: &mut bool) -> Option<&'static [u8]> {
+/// Lee el archivo de Intel de `camino` si está y es el bueno. Si no es el bueno, se libera y se avisa una vez. La tarjeta lee y
+/// escribe en toda la memoria del equipo, así que solo se le carga el archivo exacto de su modelo (por su huella SHA-256): uno
+/// cambiado (por ejemplo, en una memoria USB ajena) no se usa.
+fn lee_firmware(m: &Modelo, camino: &CStr, avisado: &mut bool) -> Option<&'static [u8]> {
     let mut n = 0u64;
     // SEGURIDAD: camino terminado en cero; `n` es nuestro.
     let p = unsafe { c::vfs_slurp(camino.as_ptr(), &mut n) };
@@ -1678,10 +1720,10 @@ fn lee_firmware(camino: &CStr, avisado: &mut bool) -> Option<&'static [u8]> {
     let mut h = [0u8; 32];
     // SEGURIDAD: `b` mide `n` bytes y `h` 32.
     unsafe { c::sha256(b.as_ptr(), n as i64, h.as_mut_ptr()) };
-    if h != HUELLA {
+    if h != m.huella {
         if !*avisado {
             *avisado = true;
-            registro!("wifi: {} no es el archivo de Intel 18.168.6.1 (huella {:02x}{:02x}{:02x}{:02x}...): no se usa", camino.to_str().unwrap_or("?"), h[0], h[1], h[2], h[3]);
+            registro!("wifi: {} no es el archivo de Intel {} (huella {:02x}{:02x}{:02x}{:02x}...): no se usa", camino.to_str().unwrap_or("?"), m.version, h[0], h[1], h[2], h[3]);
         }
         // SEGURIDAD: lo dio `vfs_slurp` con `kmalloc` y ya no se usa.
         unsafe { crate::memoria::kfree(p.cast()) };
@@ -1692,10 +1734,20 @@ fn lee_firmware(camino: &CStr, avisado: &mut bool) -> Option<&'static [u8]> {
 }
 /// Busca el archivo de Intel: primero en el disco del sistema y, si no está, en cualquier otro disco (por ejemplo, la memoria
 /// USB cuando el sistema arranca del disco de dentro). Espera hasta que aparezca.
-fn firmware() -> &'static [u8] {
+fn firmware(modelo: &Modelo) -> &'static [u8] {
+    // «/disco/ZUNZUN/FIRMWARE/archivo», terminado en cero
+    fn camino<'a>(o: &'a mut [u8; 96], disco: &[u8], archivo: &str) -> Option<&'a CStr> {
+        let mut n = 0;
+        for t in [b"/", disco, b"/ZUNZUN/FIRMWARE/", archivo.as_bytes(), b"\0"] {
+            o.get_mut(n..n + t.len())?.copy_from_slice(t);
+            n += t.len();
+        }
+        CStr::from_bytes_until_nul(o).ok()
+    }
     let mut avisado = false;
     for k in 0u32.. {
-        if let Some(b) = lee_firmware(ARCHIVO, &mut avisado) {
+        let mut o = [0u8; 96];
+        if let Some(b) = camino(&mut o, b"sys", modelo.archivo).and_then(|c| lee_firmware(modelo, c, &mut avisado)) {
             return b;
         }
         let mut m = [c::Montado { nombre: [0; 16], tipo: [0; 8], etiqueta: [0; 16], total: 0, libre: 0, aparato: [0; 16], solo_lectura: 0, relleno: 0 }; 16];
@@ -1706,13 +1758,8 @@ fn firmware() -> &'static [u8] {
             if nombre.is_empty() || nombre == b"sys" || !d.tipo.starts_with(b"fat") {
                 continue;
             }
-            let mut camino = [0u8; 96];
-            let resto = b"/ZUNZUN/FIRMWARE/iwlwifi-6000g2a-6.ucode\0";
-            camino[0] = b'/';
-            camino[1..1 + nombre.len()].copy_from_slice(nombre);
-            camino[1 + nombre.len()..1 + nombre.len() + resto.len()].copy_from_slice(resto);
-            let Ok(cam) = CStr::from_bytes_until_nul(&camino) else { continue };
-            if let Some(b) = lee_firmware(cam, &mut avisado) {
+            let mut o = [0u8; 96];
+            if let Some(b) = camino(&mut o, nombre, modelo.archivo).and_then(|c| lee_firmware(modelo, c, &mut avisado)) {
                 registro!("wifi: el programa de la tarjeta está en /{}", core::str::from_utf8(nombre).unwrap_or("?"));
                 return b;
             }
@@ -1722,7 +1769,7 @@ fn firmware() -> &'static [u8] {
         }
         if k == 60 {
             hay(Hay::SinFirmware);
-            registro!("wifi: falta ZUNZUN/FIRMWARE/iwlwifi-6000g2a-6.ucode (en el disco del sistema o en una memoria USB); se sigue mirando");
+            registro!("wifi: falta ZUNZUN/FIRMWARE/{} (en el disco del sistema o en una memoria USB); se sigue mirando", modelo.archivo);
         }
         msleep(if k < 60 { 1000 } else { 5000 });
     }
@@ -1731,7 +1778,7 @@ fn firmware() -> &'static [u8] {
 /// Enciende la tarjeta y la deja lista. Devuelve la placa para `corre`, que se llama después (no desde aquí: así las dos no
 /// ocupan la pila a la vez).
 #[inline(never)]
-fn empieza(p: &'static Pci) -> Result<(Placa, [u8; 6], [u8; 32]), &'static str> {
+fn empieza(p: &'static Pci, m: &'static Modelo) -> Result<(Placa, [u8; 6], [u8; 32]), &'static str> {
     // la tarjeta, por memoria y sin interrupciones (se sondea)
     p.pon(0x40, p.lee(0x40) & !0xff00);
     p.enciende(true, false);
@@ -1753,7 +1800,7 @@ fn empieza(p: &'static Pci) -> Result<(Placa, [u8; 6], [u8; 32]), &'static str> 
         }
         c = ((v >> 8) & 0xfc) as i32;
     }
-    let fw = firmware();
+    let fw = firmware(m);
     let ind = firmware::lee(fw).map_err(|_| "el archivo del programa de la tarjeta no es el que toca")?;
     let v = firmware::version(ind.version);
     registro!("wifi: programa de Intel {}.{}.{}.{} ({} bytes)", v[0], v[1], v[2], v[3], fw.len());
@@ -1763,7 +1810,7 @@ fn empieza(p: &'static Pci) -> Result<(Placa, [u8; 6], [u8; 32]), &'static str> 
     }
     let rx = rx.map(|d| d.unwrap_or_else(|| Dma::nueva(4096)));
     let mut t = Caja::nueva(Tarjeta {
-        r: Registros::nuevos(bar, 0x2000), p, pcie, otp: false, mac: [0; 6], rfcfg: 0, ant_tx: 0, ant_rx: 0, calib_ver: 0, cristal: 0,
+        r: Registros::nuevos(bar, 0x2000), p, m, pcie, otp: false, prom_base: 0, mac: [0; 6], rfcfg: 0, ant_tx: 0, ant_rx: 0, calib_ver: 0, cristal: 0,
         canales: [0; 15], fw, ind, rx_desc: dma(256)?, rx_est: dma(16)?, rx, rx_cur: 0, kw: dma(4096)?, sched: dma(20 * 320 * 2)?,
         carga: Dma::si_hay(256 * 1024).or_else(|| Dma::si_hay(65536)).ok_or("no hay memoria para la tarjeta")?, vacio: dma(256 * 128)?, grande: dma(4096)?,
         ordenes: Cola { q: 4, anillo: dma(256 * 128)?, ranuras: dma(256 * RANURA_ORDEN)?, cur: 0 },
@@ -1780,6 +1827,9 @@ fn empieza(p: &'static Pci) -> Result<(Placa, [u8; 6], [u8; 32]), &'static str> 
     t.prepara()?;
     let rev = t.lee(HW_REV);
     registro!("wifi: revisión {:08x} (tipo {})", rev, (rev >> 4) & 0x1f);
+    if (rev >> 4) & 0x1f != m.serie as u32 {
+        registro!("wifi: se esperaba el tipo {}", m.serie as u32);
+    }
     t.lee_memoria()?;
     registro!(
         "wifi: {} leída: antenas {:x}/{:x}, calibración v{}, fabricante {:02x}:{:02x}:{:02x}",
@@ -1853,7 +1903,7 @@ fn empieza(p: &'static Pci) -> Result<(Placa, [u8; 6], [u8; 32]), &'static str> 
 /// no se quede ocupando su pila.
 #[inline(never)]
 fn monta(t: Placa, mac: [u8; 6], azar: [u8; 32]) -> Result<&'static Wifi, &'static str> {
-    let tipo = if matches!(t, Placa::Intel(_)) { c"WiFi Intel 6205" } else { c"WiFi simulada" };
+    let tipo = if let Placa::Intel(t) = &t { t.m.tipo } else { c"WiFi simulada" };
     let sale = Salidas { mem: dma(40 * 1514)?, n: [0; 40], ini: 0, cuantas: 0, perdidas: 0 };
     let recuerdo = Recuerdo::lee();
     if recuerdo.n > 0 {

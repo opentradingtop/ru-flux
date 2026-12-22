@@ -29,6 +29,7 @@ void zc_aes_key(zgcm *g, const u8 *key, int klen); void zc_aes_enc(const zgcm *g
 void x25519(u8 *out, const u8 *scalar, const u8 *point); void x25519_base(u8 *out, const u8 *scalar);
 /* firmas */
 int rsa_verify_pkcs1(const u8 *n, int nl, const u8 *e, int el, const u8 *sig, int sl, int alg, const u8 *hash);
+int rsa_verify_sha1(const u8 *n, int nl, const u8 *e, int el, const u8 *sig, int sl, const u8 *hash);   /* solo para los indices de Alpine */
 int rsa_verify_pss(const u8 *n, int nl, const u8 *e, int el, const u8 *sig, int sl, int alg, const u8 *hash);
 int ecdsa_verify(int curve, const u8 *pub, int pl, const u8 *hash, int hl, const u8 *r, int rl, const u8 *s, int sl); /* curve 256/384, pub = 04|X|Y */
 int ecdh_pub(int curve, u8 *pub, const u8 *priv); int ecdh(int curve, u8 *shared, const u8 *priv, const u8 *peer_pub); int ecdh_p256(u8 *shared, const u8 *priv, const u8 *peer_pub); int ecdh_p256_pub(u8 *pub, const u8 *priv);

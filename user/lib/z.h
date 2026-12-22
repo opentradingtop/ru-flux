@@ -57,7 +57,7 @@ static inline u64 z_cycles(void) { return __builtin_ia32_rdtsc(); }
 typedef struct { u32 acc, inact, border, ttxt, ttxt2, close, d1, d2, panel1, panel2, ui_acc, ui_acc2, ui_bg, ui_panel, ui_line, ui_text, ui_muted, ui_white; u32 title_sc, text_sc, panel_top, menu_grid, icon_sc, show_icons, motif, lang, gen; } ztheme;
 extern ztheme TH;
 typedef struct { u32 type, win; i32 x, y; u32 key, ch, mods, btn; } zevent;
-enum { EV_NONE, EV_KEY, EV_KEYUP, EV_MOVE, EV_DOWN, EV_UP, EV_WHEEL, EV_CLOSE, EV_RESIZE, EV_FOCUS, EV_BLUR, EV_WINLIST, EV_ENTER, EV_LEAVE, EV_THEME, EV_JOY, EV_REDRAW, EV_DEDO };   /* EV_DEDO: panel en modo dedo (z_dedo): x,y del panel (y hacia arriba), key = presion | ancho << 8, button = botones */
+enum { EV_NONE, EV_KEY, EV_KEYUP, EV_MOVE, EV_DOWN, EV_UP, EV_WHEEL, EV_CLOSE, EV_RESIZE, EV_FOCUS, EV_BLUR, EV_WINLIST, EV_ENTER, EV_LEAVE, EV_THEME, EV_JOY, EV_REDRAW, EV_DEDO, EV_DESLIZA };   /* EV_DEDO: panel en modo dedo (z_dedo): x,y del panel (y hacia arriba), key = presion | ancho << 8, button = botones */
 enum { K_ENTER = 0x28, K_ESC = 0x29, K_BS = 0x2A, K_TAB = 0x2B, K_F1 = 0x3A, K_F5 = 0x3E, K_INS = 0x49, K_HOME = 0x4A, K_PGUP = 0x4B, K_DEL = 0x4C, K_END = 0x4D, K_PGDN = 0x4E, K_RIGHT = 0x4F, K_LEFT = 0x50, K_DOWN = 0x51, K_UP = 0x52 };
 #define M_SHIFT 1
 #define M_CTRL 2
@@ -156,6 +156,8 @@ int z_shortcut_target(const char *path, char *out, int cap); int z_make_shortcut
 static inline int z_pci(zpci *o, int n) { return SC2(91, o, n); }
 static inline int z_acpi_guarda(const char *ruta) { return SC1(127, ruta); }   /* tablas ACPI del equipo (DSDT, SSDT, ECDT) */
 static inline int z_dedo(int si) { return SC1(128, si); }   /* panel tactil en "modo dedo" (posicion y presion del dedo, para firmar): 1 si queda puesto, 0 si el equipo no lo admite */
+static inline long z_panel(int op, u64 v) { return SC2(128, op + 2, v); }   /* panel tactil Synaptics: 0 que hay (1 panel, 2 gestos puestos, 4 manda el segundo dedo, 8 los cuenta, 16 todo el es un boton),
+   1 gustos (1 con gestos, 2 la pagina sigue a los dedos; solo el escritorio), 2 paquete de mentira (pruebas en maquina virtual). EV_DESLIZA (solo tras zw_op(id, 13, 1)): key y ch, micras que baja y va a la derecha la pagina; btn 1, fin */
 static inline int z_disks(zdisk *o, int n) { return SC2(92, o, n); }
 static inline int z_bright_set(int p) { return SC1(93, p); }
 static inline int z_bright_get(void) { return SC0(94); }
@@ -235,7 +237,11 @@ int z_parse_ip(const char *s, u32 *ip); void z_fmt_ip(u32 ip, char *o);
 static inline long z_audio(const void *b, long n) { return SC2(80, b, n); }
 static inline int z_audio_info(char *b, int n) { return SC2(81, b, n); }
 static inline int z_audio_vol(int v) { return SC1(82, v); }
-static inline int z_audio_space(void) { return SC0(83); }
+static inline int z_audio_space(void) { return SC1(83, 0); }
+/* mezclado con lo que suenen los demas, en vez de a la cola: *pos es la posicion del flujo (empieza en 0) y lim cuanto se puede adelantar; dice cuanto ha cabido */
+static inline long z_audio_mezcla(u64 *pos, const void *b, long n, u32 lim) { return SC4(80, b, n, pos, lim); }
+static inline long z_audio_falta(u64 pos) { return SC2(83, 2, pos); }   /* bytes que faltan por oirse */
+static inline int z_audio_corta(void) { return SC1(83, 1); }   /* callar ya, sin esperar a que acabe lo que la tarjeta tiene pendiente */
 static inline int z_rec_start(void) { return SC0(84); }
 static inline long z_rec_read(void *b, long n) { return SC2(85, b, n); }
 static inline void z_rec_stop(void) { SC0(86); }
@@ -270,7 +276,7 @@ void g_clear(zwin *, u32); void g_rect(zwin *, int, int, int, int, u32); void g_
 void g_pixel(zwin *, int, int, u32); void g_line(zwin *, int, int, int, int, u32); void g_circle(zwin *, int, int, int, u32, int fill);
 void g_grad(zwin *, int, int, int, int, u32, u32); void g_round(zwin *, int, int, int, int, int, u32); void g_icono(zwin *, int x, int y, int lado, const char *bin, u32 fondo);
 int g_text(zwin *, int x, int y, const char *, u32); int g_textb(zwin *, int x, int y, const char *, u32); int g_text2(zwin *, int x, int y, const char *, u32, int scale);
-int g_textw(const char *); void g_image(zwin *, int, int, int, int, const u32 *);
+int g_textw(const char *); int g_parrafo(zwin *, int x, int y, int ancho, const char *, u32); void g_image(zwin *, int, int, int, int, const u32 *);
 void g_glyph(zwin *, int x, int y, int cp, u32 c);
 
 /* controles */
@@ -294,8 +300,13 @@ int z_png_decode(const u8 *d, long n, u32 **out, int *w, int *h);
 int z_bmp_decode(const u8 *d, long n, u32 **out, int *w, int *h);
 int z_img_load(const char *p, u32 **out, int *w, int *h);
 /* idioma */
+/* fecha y hora (zhora.c): zonas de zonas_tab.h por su numero (dato 0 nombre IANA, 1 ciudad, 2 pais, 3 letras del pais); t, minutos desde 1970 en hora universal */
+int z_zona_n(void); int z_zona_num(const char *id); const char *z_zona_dato(int i, int que); void z_zona_nombre(int i, char *o, int cap); int z_zona_min_de(int i, long t, int verano); int z_zona_min(const char *zona, long t); long z_zona_cambio(int i, long t, int *antes, int *desp);
+void z_zona(char *out, int cap); void z_zona_pon(int i); int z_zona_wifi(int *seguro); int z_zona_auto(void); int z_verano(void); long z_fecha_seg(const u32 *t); void z_seg_fecha(long s, u32 *t); long z_utc_seg(void);
+int z_reloj_utc(int pon); int z_reloj_base(int *supuesta); void z_reloj(void); void z_hora_a_mano(const u32 *t); long z_hora_pon(long seg); int z_hora_red(char *serv, int cap, long *iba);
 /* ajustes guardados en /sys/ZUNZUN/AJUSTES.TXT */
-extern const char *const z_zonas[]; int z_zona_min(const char *zona, long utc); int z_reloj_utc(int pon); void z_reloj(void); void z_zona(char *out, int cap); int z_cfg_get(const char *key, int def); void z_cfg_gets(const char *key, char *out, int cap); void z_cfg_set(const char *key, int v); void z_cfg_sets(const char *key, const char *v);
+int z_cfg_get(const char *key, int def); void z_cfg_gets(const char *key, char *out, int cap); void z_cfg_set(const char *key, int v); void z_cfg_sets(const char *key, const char *v);
+int z_rotulo(zwin *w, int x, int y, const char *s, int cuerpo, u32 c, int fam);   /* zrotulo.c: texto suave; fam 0 normal, 1 negrita, 2 fija; w = 0, solo mide */
 typedef struct { const char *name, *bin; u32 col; const char *sym; int fam; } zapp; extern const char *const z_fams[]; extern const u32 z_famcol[]; extern const int z_nfams; const char *z_app_for(const char *path); int z_open_path(const char *path); extern const zapp z_apps[]; extern const int z_napps; int z_firefox(void); int z_ff(void); int z_abrir_def(const char *path, char *bin, int cap); int z_abrir_lista(const char *path, const char **bin, int max); int z_abrir_prog(const char *bin, const char *path); int z_abrir_con(const char *path, int sx, int sy); void z_firefox_fin(void); void z_diag(void); int z_hidden(const char *bin); void z_set_hidden(const char *bin, int hide); void z_notify(void); void z_flag(zwin *w, int x, int y, int lang);
 /* papelera, menus y fechas */
 int z_admite_nueva(const char *bin); int z_ventana_nueva(const char *bin, const char *arg); int ui_edit_menu(zwin *w, zevent *e); int z_trash(const char *path); int ui_menu(int sx, int sy, const char **items, int n); void zw_screen(zwin *w, int x, int y, int *sx, int *sy);
@@ -304,10 +315,15 @@ int z_jpeg_decode(const u8 *d, long n, u32 **out, int *w, int *h); int z_gif_dec
 /* ofimatica */
 typedef struct { char *p; long n, cap; } sb_t;
 void sb_add(sb_t *, const void *, long); void sb_s(sb_t *, const char *); void sb_f(sb_t *, const char *, ...); void sb_esc(sb_t *, const char *, long);
+/* zninos.c: el modo ninos. web: 0 sin Internet, 1 solo la lista, 2 filtro familiar */
+#define NINOS_PROG "escaque,snake,mines,blocks,enjambre,paint,calc,escritor,diapos,editor,viewer,player,pdf,files,papelera,browser,polen"
+typedef struct { int activo, edad, web, ns, nq; char prog[600], sitio[48][64], sin[80][64]; } znino; typedef struct { const char *dominio, *materia, *nombre, *es, *en, *entrada, *otros; int edad; } zninoweb;
+int z_ninos(void); int z_ninos_webs(const zninoweb **w); int z_ninos_lee(znino *a); int z_ninos_guarda(const znino *a); int z_ninos_quitada(const znino *a, const char *dom); int z_ninos_prog(const znino *a, const char *bin); void z_ninos_inicio(sb_t *b); void z_ninos_no(sb_t *b, const char *sitio, const char *inicio);
 long z_inflate(const u8 *in, long n, u8 *out, long cap); u32 z_crc32(const u8 *, long); u32 z_crc_add(u32, const u8 *, long);
 u8 *zip_get(const u8 *z, long n, const char *name, long *out); int zip_save(const char *path, int cnt, const char **names, const char **data, const long *lens);
 char *doc_import(const char *path, long *len);
 /* busqueda en documentos para la IA (zrag.c) */
+int z_letra(u32 c); void z_llano(const char *s, char *o, int cap);   /* minuscula y sin tilde, para buscar */
 typedef struct { char name[64], path[200]; char *txt; long n; int nch; long *co; int *cl; } zrdoc;
 char *zr_read(const char *path, long *len, char *err, int ecap, int (*pump)(void *), void *ctx); int zr_chunk(zrdoc *d); int zr_search(zrdoc *D, int nd, const char *q, long budget, sb_t *out, int *docs); void zr_free(zrdoc *d); int z_theme_save(const ztheme *); int z_theme_load(ztheme *); void z_docdir(char *o); int z_ends(const char *s, const char *e);
 typedef struct { char *t; long len, cap, cur, sel; long *ln; int nl, lcap, cols, top, changed; void *undo; } te_t;
@@ -346,7 +362,7 @@ long zp_render_pdf(zpdoc *d, const zpset *s, u8 **out); long zp_render_ps(zpdoc 
 struct zpdf; void zp_pdfpage(zpdoc *d, struct zpdf *p, int pg); int zp_print_pdf(const char *title, struct zpdf *p, int pg);   /* zppdf.c */
 extern int zp_default_land, zp_default_page, zp_con_ajuste; int zp_dialog(const char *title, void (*build)(zpdoc *d, const zpset *s, void *ctx), void *ctx);
 /* HTTP y HTTPS (zhttp.c) */
-typedef struct { int status, tls, cert; char ctype[96]; char final[1100]; char err[96]; int icy; } zhttp_info;   /* icy: cada cuantos bytes van los metadatos de una radio (icy-metaint); final: en z_http_ex, a donde redirige un 3xx */
+typedef struct { int status, tls, cert; char ctype[96]; char final[1100]; char err[96]; int icy; char donde[4096]; } zhttp_info;   /* icy: cada cuantos bytes van los metadatos de una radio (icy-metaint); final: en z_http_ex, a donde redirige un 3xx; donde: lo mismo, entero aunque sea muy largo */
 int z_http(const char *method, const char *url, const char *body, long bl, const char *ctype, char **out, long *len, zhttp_info *inf);
 int z_cookies_count(void); int z_cookies_clear(void); /* cookies del navegador */
 /* gestor de cookies: politica 0 todas, 1 solo del sitio visitado, 2 ninguna; regla por sitio 0 ninguna, 1 permitir, 2 bloquear (-1 = consultar) */
@@ -354,6 +370,10 @@ int z_cookies_policy(int set); int z_cookies_rule(const char *dom, int set); voi
 /* peticiones para APIs: cabeceras propias (lineas con \r\n), lectura progresiva (cb) y ventana viva (pump) */
 typedef struct { const char *hdrs; int (*cb)(const char *d, long n, void *ctx); int (*pump)(void *ctx); void *ctx; int timeout_ms; } zhttp_opt;
 int z_http_ex(const char *method, const char *url, const char *body, long bl, const char *ctype, const zhttp_opt *o, char **out, long *len, zhttp_info *inf);
+/* descargar un archivo de tamano conocido (zbaja.c). Se rellena la primera linea; sigue() se llama a menudo y para si no devuelve 0 */
+typedef struct zbaja { const char *url, *ruta; u64 total; int (*sigue)(struct zbaja *); void *ctx;
+    u64 pos, desde, t0; int f, mal, paro, ya; long n; char *b; zhttp_info inf; } zbaja;
+int z_baja(zbaja *x); u64 z_baja_ritmo(const zbaja *x);
 extern int z_https_allow_bad; void z_https_allow(const char *host); const char *z_http_err(int e);
 /* JSON (zjson.c): sobre el texto, sin copiarlo; v/obj/arr apuntan al inicio de un valor y e al final del texto */
 const char *zj_skip(const char *p, const char *e); const char *zj_get(const char *obj, const char *e, const char *key); const char *zj_item(const char *arr, const char *e, int i);

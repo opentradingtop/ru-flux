@@ -1,0 +1,235 @@
+# Escrito para Ru Flux.
+# pais|edad|país|en inglés|capital|en inglés|continente|longitud y latitud de la capital
+pais|8|España|Spain|Madrid|Madrid|europa|-3.7|40.4
+pais|8|Francia|France|París|Paris|europa|2.35|48.85
+pais|8|Portugal|Portugal|Lisboa|Lisbon|europa|-9.1|38.7
+pais|8|Italia|Italy|Roma|Rome|europa|12.5|41.9
+pais|8|Alemania|Germany|Berlín|Berlin|europa|13.4|52.5
+pais|8|Reino Unido|United Kingdom|Londres|London|europa|-0.1|51.5
+pais|8|China|China|Pekín|Beijing|asia|116.4|39.9
+pais|8|Japón|Japan|Tokio|Tokyo|asia|139.7|35.7
+pais|8|Estados Unidos|United States|Washington|Washington|norte|-77.0|38.9
+pais|8|México|Mexico|Ciudad de México|Mexico City|norte|-99.1|19.4
+pais|8|Argentina|Argentina|Buenos Aires|Buenos Aires|sur|-58.4|-34.6
+pais|8|Egipto|Egypt|El Cairo|Cairo|africa|31.2|30.0
+pais|8|Marruecos|Morocco|Rabat|Rabat|africa|-6.8|34.0
+pais|9|Grecia|Greece|Atenas|Athens|europa|23.7|38.0
+pais|9|Rusia|Russia|Moscú|Moscow|europa|37.6|55.75
+pais|9|Brasil|Brazil|Brasilia|Brasília|sur|-47.9|-15.8
+pais|9|India|India|Nueva Delhi|New Delhi|asia|77.2|28.6
+pais|9|Australia|Australia|Canberra|Canberra|oceania|149.1|-35.3
+pais|9|Canadá|Canada|Ottawa|Ottawa|norte|-75.7|45.4
+pais|9|Irlanda|Ireland|Dublín|Dublin|europa|-6.3|53.35
+pais|9|Bélgica|Belgium|Bruselas|Brussels|europa|4.35|50.85
+pais|9|Países Bajos|Netherlands|Ámsterdam|Amsterdam|europa|4.9|52.4
+pais|9|Cuba|Cuba|La Habana|Havana|norte|-82.4|23.1
+pais|9|Perú|Peru|Lima|Lima|sur|-77.0|-12.0
+pais|9|Colombia|Colombia|Bogotá|Bogotá|sur|-74.1|4.7
+pais|10|Suecia|Sweden|Estocolmo|Stockholm|europa|18.1|59.3
+pais|10|Noruega|Norway|Oslo|Oslo|europa|10.75|59.9
+pais|10|Austria|Austria|Viena|Vienna|europa|16.4|48.2
+pais|10|Polonia|Poland|Varsovia|Warsaw|europa|21.0|52.2
+pais|10|Turquía|Türkiye|Ankara|Ankara|asia|32.85|39.9
+pais|10|Chile|Chile|Santiago|Santiago|sur|-70.65|-33.45
+pais|10|Venezuela|Venezuela|Caracas|Caracas|sur|-66.9|10.5
+pais|10|Uruguay|Uruguay|Montevideo|Montevideo|sur|-56.2|-34.9
+pais|10|Kenia|Kenya|Nairobi|Nairobi|africa|36.8|-1.3
+pais|10|Senegal|Senegal|Dakar|Dakar|africa|-17.4|14.7
+pais|10|Tailandia|Thailand|Bangkok|Bangkok|asia|100.5|13.75
+pais|11|Finlandia|Finland|Helsinki|Helsinki|europa|24.9|60.2
+pais|11|Dinamarca|Denmark|Copenhague|Copenhagen|europa|12.6|55.7
+pais|11|Hungría|Hungary|Budapest|Budapest|europa|19.05|47.5
+pais|11|Rumanía|Romania|Bucarest|Bucharest|europa|26.1|44.4
+pais|11|Ucrania|Ukraine|Kiev|Kyiv|europa|30.5|50.45
+pais|11|Islandia|Iceland|Reikiavik|Reykjavik|europa|-21.9|64.15
+pais|11|Ecuador|Ecuador|Quito|Quito|sur|-78.5|-0.2
+pais|11|Costa Rica|Costa Rica|San José|San José|norte|-84.1|9.9
+pais|11|Guatemala|Guatemala|Ciudad de Guatemala|Guatemala City|norte|-90.5|14.6
+pais|11|Nueva Zelanda|New Zealand|Wellington|Wellington|oceania|174.8|-41.3
+pais|11|Corea del Sur|South Korea|Seúl|Seoul|asia|127.0|37.55
+pais|11|Vietnam|Vietnam|Hanói|Hanoi|asia|105.85|21.0
+pais|11|Argelia|Algeria|Argel|Algiers|africa|3.05|36.75
+pais|11|Etiopía|Ethiopia|Adís Abeba|Addis Ababa|africa|38.75|9.0
+pais|12|Croacia|Croatia|Zagreb|Zagreb|europa|16.0|45.8
+pais|12|Bulgaria|Bulgaria|Sofía|Sofia|europa|23.3|42.7
+pais|12|República Checa|Czechia|Praga|Prague|europa|14.4|50.1
+pais|12|Paraguay|Paraguay|Asunción|Asunción|sur|-57.6|-25.3
+pais|12|Panamá|Panama|Ciudad de Panamá|Panama City|norte|-79.5|9.0
+pais|12|Irán|Iran|Teherán|Tehran|asia|51.4|35.7
+pais|12|Irak|Iraq|Bagdad|Baghdad|asia|44.4|33.3
+pais|12|Arabia Saudí|Saudi Arabia|Riad|Riyadh|asia|46.7|24.7
+pais|12|Indonesia|Indonesia|Yakarta|Jakarta|asia|106.8|-6.2
+pais|12|Filipinas|Philippines|Manila|Manila|asia|121.0|14.6
+pais|12|Nigeria|Nigeria|Abuya|Abuja|africa|7.5|9.1
+pais|12|Túnez|Tunisia|Túnez|Tunis|africa|10.2|36.8
+pais|13|Pakistán|Pakistan|Islamabad|Islamabad|asia|73.05|33.7
+pais|13|Afganistán|Afghanistan|Kabul|Kabul|asia|69.2|34.5
+pais|13|Mongolia|Mongolia|Ulán Bator|Ulaanbaatar|asia|106.9|47.9
+pais|13|Ghana|Ghana|Acra|Accra|africa|-0.2|5.6
+pais|13|Angola|Angola|Luanda|Luanda|africa|13.25|-8.85
+pais|13|Madagascar|Madagascar|Antananarivo|Antananarivo|africa|47.5|-18.9
+pais|13|Letonia|Latvia|Riga|Riga|europa|24.1|56.95
+pais|13|Eslovenia|Slovenia|Liubliana|Ljubljana|europa|14.5|46.05
+pais|13|Honduras|Honduras|Tegucigalpa|Tegucigalpa|norte|-87.2|14.1
+pais|13|Nicaragua|Nicaragua|Managua|Managua|norte|-86.25|12.1
+pais|14|Kazajistán|Kazakhstan|Astaná|Astana|asia|71.4|51.2
+pais|14|Uzbekistán|Uzbekistan|Taskent|Tashkent|asia|69.25|41.3
+pais|14|Mozambique|Mozambique|Maputo|Maputo|africa|32.6|-25.95
+pais|14|Camerún|Cameroon|Yaundé|Yaoundé|africa|11.5|3.9
+pais|14|Nepal|Nepal|Katmandú|Kathmandu|asia|85.3|27.7
+# com|comunidad|en inglés|capital|longitud|latitud
+com|Andalucía|Andalusia|Sevilla|-5.99|37.39
+com|Aragón|Aragon|Zaragoza|-0.88|41.65
+com|Asturias|Asturias|Oviedo|-5.85|43.36
+com|Islas Baleares|Balearic Islands|Palma|2.65|39.57
+com|Cantabria|Cantabria|Santander|-3.8|43.46
+com|Castilla-La Mancha|Castilla-La Mancha|Toledo|-4.02|39.86
+com|Cataluña|Catalonia|Barcelona|2.17|41.39
+com|Extremadura|Extremadura|Mérida|-6.34|38.92
+com|Galicia|Galicia|Santiago de Compostela|-8.54|42.88
+com|La Rioja|La Rioja|Logroño|-2.45|42.47
+com|Comunidad de Madrid|Community of Madrid|Madrid|-3.7|40.42
+com|Región de Murcia|Region of Murcia|Murcia|-1.13|37.98
+com|Navarra|Navarre|Pamplona|-1.64|42.81
+com|País Vasco|Basque Country|Vitoria|-2.67|42.85
+com|Comunidad Valenciana|Valencian Community|Valencia|-0.38|39.47
+# prov|provincia|comunidad
+prov|Almería|Andalucía
+prov|Cádiz|Andalucía
+prov|Córdoba|Andalucía
+prov|Granada|Andalucía
+prov|Huelva|Andalucía
+prov|Jaén|Andalucía
+prov|Málaga|Andalucía
+prov|Huesca|Aragón
+prov|Teruel|Aragón
+prov|Albacete|Castilla-La Mancha
+prov|Ciudad Real|Castilla-La Mancha
+prov|Cuenca|Castilla-La Mancha
+prov|Guadalajara|Castilla-La Mancha
+prov|Ávila|Castilla y León
+prov|Burgos|Castilla y León
+prov|León|Castilla y León
+prov|Palencia|Castilla y León
+prov|Salamanca|Castilla y León
+prov|Segovia|Castilla y León
+prov|Soria|Castilla y León
+prov|Valladolid|Castilla y León
+prov|Zamora|Castilla y León
+prov|Girona|Cataluña
+prov|Lleida|Cataluña
+prov|Tarragona|Cataluña
+prov|Badajoz|Extremadura
+prov|Cáceres|Extremadura
+prov|A Coruña|Galicia
+prov|Lugo|Galicia
+prov|Ourense|Galicia
+prov|Pontevedra|Galicia
+prov|Álava|País Vasco
+prov|Bizkaia|País Vasco
+prov|Gipuzkoa|País Vasco
+prov|Alicante|Comunidad Valenciana
+prov|Castellón|Comunidad Valenciana
+prov|Las Palmas|Canarias
+prov|Santa Cruz de Tenerife|Canarias
+# ciu|edad|ciudad o sitio de España para tocar en el mapa|longitud|latitud
+ciu|8|Madrid|-3.7|40.42
+ciu|8|Barcelona|2.17|41.39
+ciu|8|Sevilla|-5.99|37.39
+ciu|8|Valencia|-0.38|39.47
+ciu|8|Bilbao|-2.93|43.26
+ciu|8|Málaga|-4.42|36.72
+ciu|8|Zaragoza|-0.88|41.65
+ciu|8|Palma|2.65|39.57
+ciu|9|A Coruña|-8.4|43.37
+ciu|9|Santa Cruz de Tenerife|-16.25|28.47
+ciu|9|Murcia|-1.13|37.98
+ciu|9|Granada|-3.6|37.18
+ciu|9|Cádiz|-6.29|36.53
+ciu|9|Toledo|-4.02|39.86
+ciu|9|Santander|-3.8|43.46
+ciu|10|Valladolid|-4.72|41.65
+ciu|10|Salamanca|-5.66|40.97
+ciu|10|Badajoz|-6.97|38.88
+ciu|10|Pamplona|-1.64|42.81
+ciu|10|Oviedo|-5.85|43.36
+ciu|10|Burgos|-3.7|42.34
+ciu|10|Córdoba|-4.78|37.88
+ciu|11|Alicante|-0.48|38.35
+ciu|11|León|-5.57|42.6
+ciu|11|Vigo|-8.72|42.24
+ciu|11|Cáceres|-6.37|39.48
+ciu|11|Las Palmas de Gran Canaria|-15.43|28.12
+ciu|11|Almería|-2.46|36.84
+ciu|12|Teruel|-1.11|40.34
+ciu|12|Soria|-2.46|41.76
+ciu|12|Cuenca|-2.13|40.07
+ciu|12|Lleida|0.62|41.62
+ciu|12|Girona|2.82|41.98
+ciu|12|Huelva|-6.95|37.26
+ciu|12|Ceuta|-5.32|35.89
+ciu|12|Melilla|-2.94|35.29
+ciu|13|Jaén|-3.79|37.77
+ciu|13|Zamora|-5.75|41.5
+ciu|13|Ourense|-7.86|42.34
+# ban|edad|país|en inglés|bandera: h o v (franjas), n (cruz nórdica: fondo, cruz y filo), o (círculo: fondo, círculo); color:grueso
+ban|8|España|Spain|h AA151B:1 F1BF00:2 AA151B:1
+ban|8|Francia|France|v 002654:1 FFFFFF:1 CE1126:1
+ban|8|Italia|Italy|v 008C45:1 F4F5F0:1 CD212A:1
+ban|8|Alemania|Germany|h 000000:1 DD0000:1 FFCC00:1
+ban|8|Japón|Japan|o FFFFFF BC002D
+ban|8|Suecia|Sweden|n 006AA7 FECC02
+ban|8|Irlanda|Ireland|v 169B62:1 FFFFFF:1 FF883E:1
+ban|8|Bélgica|Belgium|v 000000:1 FAE042:1 ED2939:1
+ban|8|Ucrania|Ukraine|h 0057B7:1 FFD700:1
+ban|8|Polonia|Poland|h FFFFFF:1 DC143C:1
+ban|9|Países Bajos|Netherlands|h AE1C28:1 FFFFFF:1 21468B:1
+ban|9|Rusia|Russia|h FFFFFF:1 0039A6:1 D52B1E:1
+ban|9|Dinamarca|Denmark|n C8102E FFFFFF
+ban|9|Finlandia|Finland|n FFFFFF 002F6C
+ban|9|Noruega|Norway|n BA0C2F 00205B FFFFFF
+ban|9|Austria|Austria|h ED2939:1 FFFFFF:1 ED2939:1
+ban|9|Colombia|Colombia|h FCD116:2 003893:1 CE1126:1
+ban|10|Perú|Peru|v D91023:1 FFFFFF:1 D91023:1
+ban|10|Rumanía|Romania|v 002B7F:1 FCD116:1 CE1126:1
+ban|10|Hungría|Hungary|h CD2A3E:1 FFFFFF:1 436F4D:1
+ban|10|Islandia|Iceland|n 02529C DC1E35 FFFFFF
+ban|11|Bulgaria|Bulgaria|h FFFFFF:1 00966E:1 D62612:1
+ban|11|Nigeria|Nigeria|v 008751:1 FFFFFF:1 008751:1
+ban|11|Bangladés|Bangladesh|o 006A4E F42A41
+ban|11|Tailandia|Thailand|h A51931:1 F4F5F8:1 2D2A4A:2 F4F5F8:1 A51931:1
+ban|12|Estonia|Estonia|h 0072CE:1 000000:1 FFFFFF:1
+ban|12|Lituania|Lithuania|h FDB913:1 006A44:1 C1272D:1
+ban|12|Letonia|Latvia|h 9E3039:2 FFFFFF:1 9E3039:2
+ban|12|Costa Rica|Costa Rica|h 002B7F:1 FFFFFF:1 CE1126:2 FFFFFF:1 002B7F:1
+ban|13|Armenia|Armenia|h D90012:1 0033A0:1 F2A800:1
+ban|13|Gabón|Gabon|h 009E60:1 FCD116:1 3A75C4:1
+ban|13|Costa de Marfil|Ivory Coast|v FF8200:1 FFFFFF:1 009A44:1
+ban|13|Malí|Mali|v 14B53A:1 FCD116:1 CE1126:1
+# mun: relieve, océanos, clima y la Tierra
+mun|8|¿Cuántos océanos hay?|5;3;7|Pacífico, Atlántico, Índico, Ártico y Antártico.|How many oceans are there?|5;3;7|Pacific, Atlantic, Indian, Arctic and Southern.
+mun|8|¿Cuál es el océano más grande?|El Pacífico;El Atlántico;El Índico|Ocupa más que todas las tierras juntas.|Which is the largest ocean?|The Pacific;The Atlantic;The Indian|It is larger than all the land put together.
+mun|8|¿Por dónde sale el sol?|Por el este;Por el oeste;Por el norte|Y se pone por el oeste.|Where does the sun rise?|In the east;In the west;In the north|And it sets in the west.
+mun|8|¿Qué es una isla?|Tierra rodeada de agua;Agua rodeada de tierra;Una montaña muy alta|El agua rodeada de tierra es un lago.|What is an island?|Land surrounded by water;Water surrounded by land;A very high mountain|Water surrounded by land is a lake.
+mun|8|¿Qué señala la aguja de una brújula?|El norte;El sur;La hora|Con el norte ya se sabe dónde están los demás.|What does a compass needle point to?|North;South;The time|Once you know north, you know the rest.
+mun|8|¿Qué es la desembocadura de un río?|Donde llega al mar;Donde nace;Donde hay un puente|Allí el río deja la arena y el barro que trae.|What is the mouth of a river?|Where it reaches the sea;Where it begins;Where there is a bridge|There the river drops the sand and mud it carries.
+mun|8|¿En qué continente está España?|Europa;Asia;América|Aunque las Canarias, Ceuta y Melilla están junto a África.|Which continent is Spain in?|Europe;Asia;America|Although the Canaries, Ceuta and Melilla are next to Africa.
+mun|8|¿Cuánto tarda la Tierra en dar una vuelta al Sol?|Un año;Un día;Un mes|Y un día en dar una vuelta sobre sí misma.|How long does the Earth take to go around the Sun?|A year;A day;A month|And a day to spin around once.
+mun|9|¿Cuál es la montaña más alta del mundo?|El Everest;El Teide;El Mont Blanc|Mide unos 8.849 metros y está en el Himalaya.|Which is the highest mountain in the world?|Everest;Teide;Mont Blanc|It is about 8,849 metres high, in the Himalayas.
+mun|9|¿Cuál es la montaña más alta de España?|El Teide;El Mulhacén;El Aneto|Es un volcán de Tenerife de 3.715 metros. En la península, el Mulhacén.|Which is the highest mountain in Spain?|Teide;Mulhacén;Aneto|It is a 3,715 metre volcano in Tenerife. On the mainland, Mulhacén.
+mun|9|¿Cuál es el río más largo que pasa por España?|El Tajo;El Ebro;El Miño|El Ebro es el más largo de los que van enteros por España.|Which is the longest river that crosses Spain?|The Tagus;The Ebro;The Miño|The Ebro is the longest one that runs only through Spain.
+mun|9|¿Qué cordillera separa España de Francia?|Los Pirineos;Los Alpes;Los Andes|Su pico más alto es el Aneto.|Which mountains separate Spain and France?|The Pyrenees;The Alps;The Andes|Their highest peak is Aneto.
+mun|9|¿Qué es el ecuador?|Una línea que parte la Tierra en dos mitades;Un desierto;Un mar|Es el paralelo 0 y allí hace calor todo el año.|What is the equator?|A line that splits the Earth into two halves;A desert;A sea|It is parallel 0 and it is hot there all year.
+mun|9|¿Cuál es el desierto cálido más grande?|El Sáhara;El Gobi;Tabernas|Está en el norte de África.|Which is the largest hot desert?|The Sahara;The Gobi;Tabernas|It is in the north of Africa.
+mun|10|¿Qué mar está entre Europa y África?|El Mediterráneo;El Báltico;El Caribe|Se une al Atlántico por el estrecho de Gibraltar.|Which sea lies between Europe and Africa?|The Mediterranean;The Baltic;The Caribbean|It joins the Atlantic at the Strait of Gibraltar.
+mun|10|¿Qué cordillera recorre América del Sur?|Los Andes;El Himalaya;Los Urales|Es la más larga de las que están en tierra.|Which mountains run along South America?|The Andes;The Himalayas;The Urals|It is the longest range on land.
+mun|10|Si en España es verano, ¿qué estación es en Argentina?|Invierno;Verano;Otoño|Está en el otro hemisferio.|When it is summer in Spain, what season is it in Argentina?|Winter;Summer;Autumn|It is in the other hemisphere.
+mun|10|¿Qué clima tiene la costa de Valencia?|Mediterráneo;Oceánico;Polar|Veranos secos y calurosos, inviernos suaves.|What climate does the coast of Valencia have?|Mediterranean;Oceanic;Polar|Dry hot summers and mild winters.
+mun|11|¿Qué miden los meridianos?|La longitud: este y oeste;La altura;La temperatura|El meridiano 0 pasa por Greenwich y también por Castellón.|What do meridians measure?|Longitude: east and west;Height;Temperature|Meridian 0 goes through Greenwich and also Castellón.
+mun|11|¿Por qué hay estaciones?|Porque el eje de la Tierra está inclinado;Porque el Sol se apaga;Porque la Luna da vueltas|Medio año el sol da más de lleno en el norte, y medio en el sur.|Why are there seasons?|Because the Earth's axis is tilted;Because the Sun goes out;Because the Moon goes round|For half the year the sun shines more directly on the north, then on the south.
+mun|11|En un mapa a escala 1:100.000, ¿cuánto es 1 cm?|1 kilómetro;100 metros;10 kilómetros|100.000 centímetros son 1.000 metros.|On a 1:100,000 map, how much is 1 cm?|1 kilometre;100 metres;10 kilometres|100,000 centimetres are 1,000 metres.
+mun|12|¿Qué causa casi todos los terremotos?|El movimiento de las placas;El viento;Las mareas|La corteza está partida en placas que chocan, se separan o se rozan.|What causes most earthquakes?|The movement of plates;The wind;The tides|The crust is split into plates that collide, drift apart or rub.
+mun|12|¿Qué es la densidad de población?|Los habitantes por kilómetro cuadrado;El peso de la gente;El número de ciudades|Se divide la población entre la superficie.|What is population density?|People per square kilometre;The weight of people;The number of cities|Divide the population by the area.
+mun|13|¿Qué gas es el que más hace subir la temperatura del planeta por nuestra actividad?|El dióxido de carbono;El oxígeno;El nitrógeno|Sale al quemar carbón, petróleo y gas.|Which gas from our activity warms the planet the most?|Carbon dioxide;Oxygen;Nitrogen|It comes from burning coal, oil and gas.
+mun|13|¿A qué sector pertenece el turismo?|Al terciario;Al primario;Al secundario|El terciario son los servicios.|Which sector does tourism belong to?|Tertiary;Primary;Secondary|The tertiary sector is services.
+mun|14|¿Qué son los husos horarios?|Las 24 franjas en que se reparte la hora del mundo;Los relojes antiguos;Las horas de sol|Cada 15 grados de longitud cambia una hora.|What are time zones?|The 24 strips that share out the world's time;Old clocks;Hours of sunshine|Every 15 degrees of longitude is one hour.

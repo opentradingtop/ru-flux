@@ -4,7 +4,7 @@
 O ?= build/linux
 CC ?= gcc
 ZCF := -O2 -std=gnu11 -DZ_LINUX -Iuser/lib -w -fno-strict-aliasing -fno-builtin -ffunction-sections -fdata-sections
-LIBS := gfx libz i18n zmisc extra zvideo zcrypto zmp3 zmp3d zsel zpick office
+LIBS := gfx libz i18n zmisc zhora extra zvideo zcrypto zmp3 zmp3d zsel zpick office
 OBJ := $(patsubst %,$(O)/obj/%.o,$(LIBS)) $(O)/obj/remoto.o $(O)/obj/zlinux.o
 $(O)/zzremoto: $(OBJ)
 	$(CC) -o $@ $(OBJ) -Wl,--gc-sections -lX11 -lXext -lXtst -lXfixes -lpulse-simple -lpulse -lpthread -lm

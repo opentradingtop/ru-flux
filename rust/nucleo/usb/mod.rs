@@ -498,8 +498,26 @@ impl Hilo {
             }
         }
     }
+    /// Quita la corriente medio segundo a la toma de la cámara de un X220 y se la vuelve a dar: es la 6 del concentrador de
+    /// Intel de seis tomas (según coreboot). Solo si no hay nada en ella.
+    fn toma_de_la_camara(&mut self) {
+        for i in 0..PUESTOS {
+            let Some(ap) = self.p[i].as_ref().filter(|p| p.ap.id == (0x8087, 0x0024) && p.hub.as_ref().is_some_and(|h| h.tomas == 6)).map(|p| p.ap.clone()) else { continue };
+            if self.vivo(Some(i as u8), 6).is_some() {
+                continue;
+            }
+            let _ = ap.manda(Orden::nueva(0x23, 1, 8, 6), &[]);
+            msleep(100);
+            estados(&ap, 6, "sin corriente en la 6");
+            msleep(400);
+            let _ = ap.manda(Orden::nueva(0x23, 3, 8, 6), &[]);
+            msleep(200);
+            estados(&ap, 6, "con corriente en la 6");
+            if let Some(f) = self.p[i].as_mut().and_then(|p| p.hub.as_mut()).map(|h| &mut h.fallos[6]) { *f = 0 }
+        }
+    }
     fn anda(&mut self) -> ! {
-        let (mut tomas, mut hubs, mut visto) = (0, 0, false);
+        let (mut tomas, mut hubs, mut visto, mut pedida) = (0, 0, false, TOMA_CAMARA.load(Acquire));
         loop {
             if let Mando::X(m) = self.m {
                 m.recoge();
@@ -519,6 +537,11 @@ impl Hilo {
                 for p in self.p.iter().flatten() {
                     if let Some(h) = &p.hub { estados(&p.ap, h.tomas, "a los 20 s") }
                 }
+            }
+            let p = TOMA_CAMARA.load(Acquire);
+            if p != pedida {
+                pedida = p;
+                self.toma_de_la_camara();
             }
             if t >= hubs {
                 hubs = t + 300;
@@ -607,6 +630,10 @@ fn raton(ap: &Aparato, h: ru_usb::descriptores::Hid, canal: Canal) -> Raton {
     r.arma();
     r
 }
+/// Sube cada vez que se pide quitar y dar corriente a la toma de la cámara de un X220; cada controlador mira si es suya.
+static TOMA_CAMARA: AtomicU32 = AtomicU32::new(0);
+#[unsafe(no_mangle)]
+extern "C" fn usb_toma_camara() { TOMA_CAMARA.fetch_add(1, AcqRel); }
 fn hub(ap: &Aparato) -> Resultado<Hub> {
     let super_ = ap.vel == Velocidad::Super;
     if super_ {

@@ -7,8 +7,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fake_gps
 out = os.path.abspath(sys.argv[1]); os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); os.makedirs(out, exist_ok=True); mal = 0; P = 8731
 def mira(que, ok):
     global mal; print(('bien: ' if ok else 'FALLO: ') + que, flush=True); mal += not ok
-MH = 42 + 9 * 28 + 14; MY = 800 - 36 - MH - 2
-def M(i, f=5, n=8): y0 = max(42, min(42 + f * 28, MH - 6 - n * 28)); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14; return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:1']
+MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
+def M(i, f=6, n=9): y0 = max(42, min(42 + f * 28, MH - 6 - n * 28)); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14; return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:1']
 g = subprocess.Popen([sys.executable, '-I', 'tools/fake_gps.py', str(P), '25'])
 for mando in ('qemu-xhci', 'usb-ehci', 'piix3-usb-uhci'):
     if mando == 'usb-ehci': continue   # el puerto serie de QEMU es de velocidad plena: en el USB 2 solo va detras de un USB 1
@@ -39,7 +39,7 @@ if os.path.exists('build/polen/FIREFOX.ZPK'):
     o = os.path.join(out, 'ff'); img = disco('gps'); imgfs.put(img, {'DOCS/gps.html': PAGINA}); g = subprocess.Popen([sys.executable, '-I', 'tools/fake_gps.py', str(P)])
     q = f'-device qemu-xhci,id=x -device usb-tablet,bus=x.0 -chardev socket,id=g,host=127.0.0.1,port={P},reconnect-ms=500'
     B, L = 'click:105,155', 'click:282,155'   # los dos botones; Permitir sale un poco mas abajo, segun cuantos iconos haya delante
-    s = ['wait:escritorio listo', 'wait:HID puntero', 'sleep:1', *M(2), 'sleep:1', 'type:polen /sys/DOCS/gps.html\\n', 'wait:js: abierta GPS', 'sleep:8', 'click:590,470', 'sleep:3', L, 'sleep:5', 'click:618,230', 'wait:no hay GPS', 'sleep:6', 'shot:nada',
+    s = ['wait:escritorio listo', 'wait:HID puntero', 'sleep:1', *M(2, 6, 10), 'sleep:1', 'type:polen /sys/DOCS/gps.html\\n', 'wait:js: abierta GPS', 'sleep:8', 'click:590,470', 'sleep:3', L, 'sleep:5', 'click:618,230', 'wait:no hay GPS', 'sleep:6', 'shot:nada',
          'hmp:device_add usb-serial,id=s1,chardev=g,bus=x.0', 'wait:el GPS da la posicion', 'sleep:4', 'shot:lugar', B, 'sleep:5', 'shot:pregunta', 'click:655,238', 'sleep:6', 'shot:serie', 'hmp:device_del s1', 'sleep:4', 'shot:quitado', 'hmp:device_add usb-serial,id=s2,chardev=g,bus=x.0', 'sleep:7', 'shot:otra', 'sleep:1']
     r = subprocess.call([sys.executable, '-I', 'tools/vm.py', '--mode', 'bios', '--abs', '--img', img, '--mem', '3072', '--out', o, '--timeout', '200', '--port', '4713', '--qemu', q] + s, stdout=open(o + '.txt', 'w')); g.kill()
     t = open(os.path.join(o, 'serial-bios.log'), errors='replace').read(); mira('Firefox: pasos', r == 0 and 'PANICO' not in t)
