@@ -65,11 +65,19 @@ Everything is also tested in QEMU, with an automated regression suite that drive
 
 ## Screenshots
 
-English UI, Ru Flux 0.8.4 in QEMU:
+English UI, Ru Flux 0.8.9 in QEMU:
 
 | About | System monitor (4 cores) |
 |---|---|
 | ![About Ru Flux](docs/screenshots/qemu-about.png) | ![System monitor](docs/screenshots/qemu-system-monitor.png) |
+
+| ESCAQUE, chess with a coach | School: geography |
+|---|---|
+| ![ESCAQUE](docs/screenshots/qemu-escaque.png) | ![School](docs/screenshots/qemu-school.png) |
+
+| Terminal |
+|---|
+| ![Terminal](docs/screenshots/qemu-terminal.png) |
 
 Real ThinkPad X220, earlier 0.x builds, Spanish UI:
 
