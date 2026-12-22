@@ -43,7 +43,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:v
 <h1><span>Ru</span> Flux</h1>
 <p class="lead">A 64-bit operating system with its own kernel, written from scratch and moving from C to Rust piece by piece. It is not based on Linux, BSD or any other existing kernel.</p>
 <div class="go">
-<a class="main" href="https://github.com/opentradingtop/ru-flux/releases/tag/v0.8.4" target="_blank" rel="noopener">Download 0.8.4 for USB (11 MB)</a>
+<a class="main" href="https://github.com/opentradingtop/ru-flux/releases/tag/v0.8.9" target="_blank" rel="noopener">Download 0.8.9 for USB (14 MB)</a>
 <a href="https://github.com/opentradingtop/ru-flux" target="_blank" rel="noopener">Source code on GitHub</a>
 </div>
 <p class="note">Experimental, pre-1.0 software for 64-bit x86 PCs. Writing the image erases the USB stick.</p>
@@ -51,23 +51,25 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:v
 
 <h2>What is in it</h2>
 <ul>
-<li><strong>Kernel:</strong> preemptive multitasking on several cores, isolated processes, and its own drivers for USB, storage, sound, Ethernet and one Intel WiFi card.</li>
-<li><strong>Desktop:</strong> its own window manager with four virtual desktops, in Spanish and English.</li>
+<li><strong>Kernel:</strong> preemptive multitasking on several cores, isolated processes, and its own drivers for USB, storage, sound, Ethernet and several Intel WiFi cards.</li>
+<li><strong>Desktop:</strong> its own window manager with four virtual desktops and touchpad gestures, in Spanish and English.</li>
 <li><strong>Office:</strong> a word processor that opens and saves DOCX and ODT, a spreadsheet, presentations, and a PDF reader that fills in forms and signs with a finger on the touchpad.</li>
 <li><strong>Network:</strong> its own TCP/IP stack and TLS 1.3, plus a guard that asks before a program goes online.</li>
-<li><strong>Other programs:</strong> a Linux compatibility layer that runs Firefox (installed separately) and another for simple Windows programs.</li>
+<li><strong>Other programs:</strong> a Linux compatibility layer that runs Firefox (installed separately) and another for simple Windows programs. Firefox can be updated from inside the system, and if a new version does not open, Ru Flux goes back to the last one that worked.</li>
+<li><strong>Family:</strong> a children's mode limited to the programs and websites an adult chooses, and a School with maths, English, Spanish, geography and computing for ages 8 to 14.</li>
+<li><strong>Also new:</strong> ESCAQUE, a chess program with a trainer and lessons, a password keychain, contacts, a music library and a terminal with about 75 commands.</li>
 <li><strong>Rescue:</strong> file recovery, disk imaging and disk cloning.</li>
 </ul>
 
 <h2>AI in Ru Flux</h2>
 <ul>
 <li><strong>Development:</strong> Ru Flux is designed, directed and tested on real hardware by Tony Fluxá, and developed with the help of AI.</li>
-<li><strong>LUMEN</strong> is a native chat client for language models. It connects to online services or to an OpenAI-compatible server on your own network.</li>
+<li><strong>LUMEN</strong> is a native chat client for language models. It connects to online services or to an OpenAI-compatible server on your own network, and can also run small models on the computer itself, using only the processor.</li>
 <li><strong>Face login</strong> is an optional recognizer that runs on the computer itself, without neural networks. So far it has only been tested with an emulated camera, and it is a convenience, not extra security.</li>
 </ul>
 
 <h2>On real hardware</h2>
-<p>Ru Flux runs on a <strong>Lenovo ThinkPad X220</strong>, including WiFi and Firefox, and has printed over USB on a <strong>Samsung ML-1640</strong>. These screenshots were taken on the X220 with earlier 0.x versions and the Spanish interface.</p>
+<p>Ru Flux 0.8.9 runs on a <strong>Lenovo ThinkPad X220</strong>, including WiFi and Firefox. Versions 0.8.6 and 0.8.7 also ran on a <strong>ThinkPad Edge</strong>, with its WiFi, webcam and touchpad gestures. Ru Flux has printed over USB on a <strong>Samsung ML-1640</strong>. These screenshots were taken on the X220 with earlier 0.x versions and the Spanish interface.</p>
 <div class="grid">
 <figure><img src="img/x220-desktop.png" width="1024" height="768" loading="lazy" alt="Ru Flux desktop on the ThinkPad X220"><figcaption>Desktop</figcaption></figure>
 <figure><img src="img/x220-writer-virtual-desktops.png" width="1024" height="768" loading="lazy" alt="Word processor with the virtual desktop switcher on top"><figcaption>Word processor and virtual desktop switcher</figcaption></figure>
@@ -75,19 +77,23 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:v
 <figure><img src="img/x220-settings.png" width="1024" height="768" loading="lazy" alt="Settings window on the language and keyboard page"><figcaption>Settings</figcaption></figure>
 </div>
 
-<h2>Version 0.8.4 in QEMU</h2>
+<h2>Version 0.8.9 in QEMU</h2>
 <div class="grid">
-<figure><img src="img/qemu-about.png" width="1280" height="800" loading="lazy" alt="About Ru Flux window, version 0.8.4"><figcaption>About</figcaption></figure>
+<figure><img src="img/qemu-about.png" width="1280" height="800" loading="lazy" alt="About Ru Flux window, version 0.8.9"><figcaption>About</figcaption></figure>
 <figure><img src="img/qemu-system-monitor.png" width="1280" height="800" loading="lazy" alt="System monitor with one graph for each of four cores"><figcaption>System monitor with four cores</figcaption></figure>
+<figure><img src="img/qemu-escaque.png" width="1280" height="800" loading="lazy" alt="ESCAQUE chess board with the coach panel at the start of a game"><figcaption>ESCAQUE, chess with a coach</figcaption></figure>
+<figure><img src="img/qemu-school.png" width="1280" height="800" loading="lazy" alt="School program on the geography page with eight activities"><figcaption>School: geography</figcaption></figure>
+<figure><img src="img/qemu-terminal.png" width="1280" height="800" loading="lazy" alt="Terminal showing the Ru Flux logo in text characters and the computer's details"><figcaption>Terminal</figcaption></figure>
 </div>
 
 <h2>Before you try it</h2>
 <div class="warn">
 <ul>
-<li>It has only been tested on one real computer. Other PCs may lack drivers.</li>
+<li>It has only been tested on ThinkPad X220 and ThinkPad Edge laptops. Other PCs may lack drivers.</li>
 <li>Do not install it on a computer that holds data you need.</li>
-<li>WiFi works only with the Intel Centrino Advanced-N 6205, and Intel's firmware must be added separately.</li>
+<li>WiFi works only with a few Intel Centrino cards: the 6205 and the 1000 have been used on real laptops, the 6200 and 6300 are untested. Intel's firmware must be added separately.</li>
 <li>There is no graphics acceleration and no suspend, and Secure Boot must be disabled.</li>
+<li>No web filter is infallible, and the School's contents have not been reviewed by a teacher.</li>
 <li>The move to Rust is not finished: part of the kernel and most programs are still in C.</li>
 </ul>
 </div>
