@@ -43,21 +43,38 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:v
 <h1><span>Ru</span> Flux</h1>
 <p class="lead">A 64-bit operating system with its own kernel, written from scratch and moving from C to Rust piece by piece. It is not based on Linux, BSD or any other existing kernel.</p>
 <div class="go">
-<a class="main" href="https://github.com/opentradingtop/ru-flux/releases/tag/v0.8.9" target="_blank" rel="noopener">Download 0.8.9 for USB (14 MB)</a>
+<a class="main" href="https://github.com/opentradingtop/ru-flux/releases/tag/v0.9.14" target="_blank" rel="noopener">Download 0.9.14 for USB (12.5 MB)</a>
 <a href="https://github.com/opentradingtop/ru-flux" target="_blank" rel="noopener">Source code on GitHub</a>
 </div>
-<p class="note">Experimental, pre-1.0 software for 64-bit x86 PCs. Writing the image erases the USB stick.</p>
+<p class="note">Experimental, pre-1.0 software for 64-bit x86 PCs and Intel MacBooks. Writing the image erases the USB stick. The system starts in Spanish; the login screen has buttons for English and German.</p>
 <img class="hero" src="img/qemu-start-menu.png" width="1280" height="800" alt="Ru Flux desktop in English with the start menu open on the Office programs">
+
+<h2>New since 0.8.9</h2>
+<ul>
+<li><strong>Intel MacBooks (2009 to 2015)</strong> boot from the same USB stick as PCs. Only a 2009 MacBook Pro has been tried for real; the others, in simulation.</li>
+<li><strong>Web apps installed as programs.</strong> Choose an HTML file and it gets its own icon, window, data and permissions, without a browser. Uninstalling it leaves nothing behind.</li>
+<li><strong>A code to HTML converter.</strong> Paste code, or an AI's whole answer, and get a working app to run, save or install.</li>
+<li><strong>German</strong> is the third language of the whole system, after Spanish and English.</li>
+<li><strong>If the USB stick comes loose</strong>, the system waits for it, checks that it is the same one, and carries on where it was.</li>
+<li><strong>WiFi for the MacBooks of 2008 to 2010</strong> (Broadcom BCM4322), with its firmware added from the network window.</li>
+</ul>
+<div class="grid" style="margin-top:24px">
+<figure><img src="img/qemu-web-app-install.png" width="1280" height="800" loading="lazy" alt="Installer asking for the name, the menu section and the permissions of a web app called Habits"><figcaption>Installing an HTML file as a program</figcaption></figure>
+<figure><img src="img/qemu-web-app.png" width="1280" height="800" loading="lazy" alt="The Habits example app running in its own window, with a weekly table and a bar chart"><figcaption>The same example app, in its own window</figcaption></figure>
+<figure><img src="img/qemu-html-converter.png" width="1280" height="800" loading="lazy" alt="Code to HTML converter with the code on the left and its preview on the right"><figcaption>Code to HTML converter</figcaption></figure>
+<figure><img src="img/qemu-german.png" width="1280" height="800" loading="lazy" alt="Ru Flux desktop in German with the start menu open"><figcaption>The desktop in German</figcaption></figure>
+</div>
 
 <h2>What is in it</h2>
 <ul>
-<li><strong>Kernel:</strong> preemptive multitasking on several cores, isolated processes, and its own drivers for USB, storage, sound, Ethernet and several Intel WiFi cards.</li>
-<li><strong>Desktop:</strong> its own window manager with four virtual desktops and touchpad gestures, in Spanish and English.</li>
+<li><strong>Kernel:</strong> preemptive multitasking on several cores, isolated processes, and its own drivers for USB, storage, sound, Ethernet, several Intel WiFi cards and one from Broadcom.</li>
+<li><strong>Desktop:</strong> its own window manager with four virtual desktops and touchpad gestures, in Spanish, English and German.</li>
 <li><strong>Office:</strong> a word processor that opens and saves DOCX and ODT, a spreadsheet, presentations, and a PDF reader that fills in forms and signs with a finger on the touchpad.</li>
 <li><strong>Network:</strong> its own TCP/IP stack and TLS 1.3, plus a guard that asks before a program goes online.</li>
+<li><strong>Web apps:</strong> Corola, an own engine written in Rust, runs them with HTML, CSS, canvas, sound, network, camera, GPS and USB serial ports.</li>
 <li><strong>Other programs:</strong> a Linux compatibility layer that runs Firefox (installed separately) and another for simple Windows programs. Firefox can be updated from inside the system, and if a new version does not open, Ru Flux goes back to the last one that worked.</li>
 <li><strong>Family:</strong> a children's mode limited to the programs and websites an adult chooses, and a School with maths, English, Spanish, geography and computing for ages 8 to 14.</li>
-<li><strong>Also new:</strong> ESCAQUE, a chess program with a trainer and lessons, a password keychain, contacts, a music library and a terminal with about 75 commands.</li>
+<li><strong>And also:</strong> ESCAQUE, a chess program with a trainer and lessons, a password keychain, contacts, a music library and a terminal with about 75 commands.</li>
 <li><strong>Rescue:</strong> file recovery, disk imaging and disk cloning.</li>
 </ul>
 
@@ -69,7 +86,13 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:v
 </ul>
 
 <h2>On real hardware</h2>
-<p>Ru Flux 0.8.9 runs on a <strong>Lenovo ThinkPad X220</strong>, including WiFi and Firefox. Versions 0.8.6 and 0.8.7 also ran on a <strong>ThinkPad Edge</strong>, with its WiFi, webcam and touchpad gestures. Ru Flux has printed over USB on a <strong>Samsung ML-1640</strong>. These screenshots were taken on the X220 with earlier 0.x versions and the Spanish interface.</p>
+<ul style="margin-bottom:14px">
+<li><strong>Lenovo ThinkPad X220</strong>, up to version 0.9.13: WiFi, Firefox, installed web apps and a USB GPS receiver.</li>
+<li><strong>Apple MacBook Pro 15" (2009)</strong>, up to version 0.9.6: keyboard, trackpad, lights, sound, webcam, wired network, WiFi and Firefox.</li>
+<li><strong>Lenovo ThinkPad Edge</strong>, versions 0.8.6 and 0.8.7: WiFi, webcam and touchpad gestures.</li>
+<li><strong>Samsung ML-1640</strong>: printing over USB.</li>
+</ul>
+<p>Version 0.9.14 has been tested in simulation, but not on a real computer yet. These screenshots were taken on the X220 with earlier 0.x versions and the Spanish interface.</p>
 <div class="grid">
 <figure><img src="img/x220-desktop.png" width="1024" height="768" loading="lazy" alt="Ru Flux desktop on the ThinkPad X220"><figcaption>Desktop</figcaption></figure>
 <figure><img src="img/x220-writer-virtual-desktops.png" width="1024" height="768" loading="lazy" alt="Word processor with the virtual desktop switcher on top"><figcaption>Word processor and virtual desktop switcher</figcaption></figure>
@@ -77,10 +100,10 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:v
 <figure><img src="img/x220-settings.png" width="1024" height="768" loading="lazy" alt="Settings window on the language and keyboard page"><figcaption>Settings</figcaption></figure>
 </div>
 
-<h2>Version 0.8.9 in QEMU</h2>
+<h2>Version 0.9.14 in QEMU</h2>
 <div class="grid">
-<figure><img src="img/qemu-about.png" width="1280" height="800" loading="lazy" alt="About Ru Flux window, version 0.8.9"><figcaption>About</figcaption></figure>
-<figure><img src="img/qemu-system-monitor.png" width="1280" height="800" loading="lazy" alt="System monitor with one graph for each of four cores"><figcaption>System monitor with four cores</figcaption></figure>
+<figure><img src="img/qemu-about.png" width="1280" height="800" loading="lazy" alt="About Ru Flux window, version 0.9.14"><figcaption>About</figcaption></figure>
+<figure><img src="img/qemu-system-monitor.png" width="1280" height="800" loading="lazy" alt="System monitor showing four cores at full load"><figcaption>System monitor during a stress test on four cores</figcaption></figure>
 <figure><img src="img/qemu-escaque.png" width="1280" height="800" loading="lazy" alt="ESCAQUE chess board with the coach panel at the start of a game"><figcaption>ESCAQUE, chess with a coach</figcaption></figure>
 <figure><img src="img/qemu-school.png" width="1280" height="800" loading="lazy" alt="School program on the geography page with eight activities"><figcaption>School: geography</figcaption></figure>
 <figure><img src="img/qemu-terminal.png" width="1280" height="800" loading="lazy" alt="Terminal showing the Ru Flux logo in text characters and the computer's details"><figcaption>Terminal</figcaption></figure>
@@ -89,10 +112,11 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:v
 <h2>Before you try it</h2>
 <div class="warn">
 <ul>
-<li>It has only been tested on ThinkPad X220 and ThinkPad Edge laptops. Other PCs may lack drivers.</li>
+<li>The only real computers it has been tested on are ThinkPad X220 and ThinkPad Edge laptops and one 2009 MacBook Pro. Others may lack drivers.</li>
 <li>Do not install it on a computer that holds data you need.</li>
-<li>WiFi works only with a few Intel Centrino cards: the 6205 and the 1000 have been used on real laptops, the 6200 and 6300 are untested. Intel's firmware must be added separately.</li>
+<li>WiFi works only with a few Intel Centrino cards and the Broadcom BCM4322. The Intel 6205 and 1000 and the Broadcom card have been used on real laptops; the 6200 and 6300 are untested. The firmware of all of them must be added separately.</li>
 <li>There is no graphics acceleration and no suspend, and Secure Boot must be disabled.</li>
+<li>Installed web apps have no 3D graphics, WebAssembly, MP4 video or video calls yet; the installer says so when an app needs them.</li>
 <li>No web filter is infallible, and the School's contents have not been reviewed by a teacher.</li>
 <li>The move to Rust is not finished: part of the kernel and most programs are still in C.</li>
 </ul>
