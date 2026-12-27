@@ -139,7 +139,7 @@ stage2:
 
     # bootinfo a cero
     mov $BI, %di
-    mov $64, %cx
+    mov $82, %cx
     xor %ax, %ax
     rep stosw
 
@@ -162,6 +162,10 @@ stage2:
 
     # numero de serie del volumen de arranque
     movl 0x7C00+446+8, %eax
+    cmpb $0xEE, 0x7C00+446+4        # reparto GUID (memorias con formato de Mac): la tabla antigua es solo de proteccion
+    jne 1f
+    movl $2048, %eax                # y la particion del sistema empieza siempre en el mismo sitio (tools/formato_mac.py)
+1:
     movl %eax, dap_lba
     movl $0, dap_lba+4
     movw $1, dap_n

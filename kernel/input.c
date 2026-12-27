@@ -1,7 +1,7 @@
 /* Teclado y raton: PS/2 + cola comun (tambien la usa USB). Teclas = codigos HID */
 #include "kernel.h"
 #define Q 512
-static inev_t q[Q]; static volatile u32 qh, qt; task_t *wm_task; int key_layout = 1; /* 0 US, 1 ES */
+static inev_t q[Q]; static volatile u32 qh, qt; task_t *wm_task; int key_layout = 1; /* 0 US, 1 ES, 2 DE */
 static int ps2_ok, has_wheel; static u8 mpkt[4]; static int mi, e0, e1;   /* e1: bytes que faltan de Pausa (E1 1D 45 / E1 9D C5) */
 
 volatile u64 last_input, last_sound, last_view; /* ticks del ultimo evento de teclado, raton o mando, de lo ultimo que ha sonado y del ultimo aviso de un programa que esta mostrando un video */
@@ -126,7 +126,7 @@ static u32 combine(u32 d, u32 c) {
 /* caracter de la tecla segun la distribucion, sin tocar el estado de las teclas muertas (0xE001-0xE004 = muerta) */
 u32 key_char(u8 u, int m) {
     int s = !!(m & M_SHIFT), ag = !!(m & M_ALTGR); u32 c = 0;
-    if ((m & M_CAPS) && ((u >= 4 && u <= 0x1D) || u == 0x33 || u == 0x31 || u == 0x32)) s = !s;
+    if ((m & M_CAPS) && ((u >= 4 && u <= 0x1D) || u == 0x33 || (key_layout == 2 ? u == 0x2F || u == 0x34 : u == 0x31 || u == 0x32))) s = !s;
     if (u == 0x49) return s ? 22 : m & M_CTRL ? 3 : 0;   /* Mayus+Insert pega, Ctrl+Insert copia */
     if (u == 0x28 || u == 0x58) return '\n';
     if (u == 0x2A) return 8;
@@ -136,7 +136,7 @@ u32 key_char(u8 u, int m) {
     else if (u == 0x4C) return 127;
     else if (u >= 0x54 && u <= 0x57) c = "/*-+"[u - 0x54];
     else if (u >= 0x59 && u <= 0x62) c = "1234567890"[u - 0x59];
-    else if (u == 0x63) c = '.';
+    else if (u == 0x63) c = key_layout == 2 ? ',' : '.';
     else if (key_layout == 0) {
         if (u >= 4 && u <= 0x27) c = (u8)(s ? us_s : us_n)[u - 4];
         else switch (u) {
@@ -144,6 +144,19 @@ u32 key_char(u8 u, int m) {
             case 0x30: c = s ? '}' : ']'; break; case 0x31: case 0x32: c = s ? '|' : '\\'; break; case 0x33: c = s ? ':' : ';'; break;
             case 0x34: c = s ? '"' : '\''; break; case 0x35: c = s ? '~' : '`'; break; case 0x36: c = s ? '<' : ','; break;
             case 0x37: c = s ? '>' : '.'; break; case 0x38: c = s ? '?' : '/'; break; case 0x64: c = s ? '>' : '<'; break;
+        }
+    } else if (key_layout == 2) {   /* alemana, QWERTZ */
+        if (u >= 4 && u <= 0x1D) { c = (u8)(s ? us_s : us_n)[(u == 0x1C ? 0x1D : u == 0x1D ? 0x1C : u) - 4]; if (ag) c = u == 8 ? 0x20AC : u == 0x14 ? '@' : u == 0x10 ? 0xB5 : c; }
+        else if (u >= 0x1E && u <= 0x27) {
+            static const u16 sh[] = {'!','"',0xA7,'$','%','&','/','(',')','='}, al[] = {0,0xB2,0xB3,0,0,0,'{','[',']','}'};
+            c = ag && al[u - 0x1E] ? al[u - 0x1E] : s ? sh[u - 0x1E] : (u8)us_n[u - 4];
+        } else switch (u) {
+            case 0x2D: c = ag ? '\\' : s ? '?' : 0xDF; break; case 0x2E: c = s ? D_GRAVE : D_ACUTE; break;
+            case 0x2F: c = s ? 0xDC : 0xFC; break; case 0x30: c = ag ? '~' : s ? '*' : '+'; break;
+            case 0x31: case 0x32: c = s ? '\'' : '#'; break; case 0x33: c = s ? 0xD6 : 0xF6; break;
+            case 0x34: c = s ? 0xC4 : 0xE4; break; case 0x35: c = s ? 0xB0 : D_CIRC; break;
+            case 0x36: c = s ? ';' : ','; break; case 0x37: c = s ? ':' : '.'; break; case 0x38: c = s ? '_' : '-'; break;
+            case 0x64: c = ag ? '|' : s ? '>' : '<'; break;
         }
     } else {
         if (u >= 4 && u <= 0x1D) { c = (u8)(s ? us_s : us_n)[u - 4]; if (ag && u == 8) c = 0x20AC; }
@@ -173,4 +186,4 @@ u32 key_translate(u8 u, int m) {
 }
 /* el "modo dedo" del panel Synaptics solo esta en el sistema de 64 bits (rust/nucleo/entrada.rs) */
 int ps2_dedo(int si, int pid) { (void)si; (void)pid; return 0; }
-long ps2_panel(int op, u64 v) { (void)op; (void)v; return 0; }
+long ps2_panel(int op, u64 v) { (void)v; return op == 4 ? -1 : 0; }

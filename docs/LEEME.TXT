@@ -1,5 +1,6 @@
 Ru Flux - memoria USB de arranque
 ==================================
+(English and Deutsch: below / weiter unten)
 
 COMO ARRANCAR
 1. Conecta la memoria con el PC apagado.
@@ -8,7 +9,57 @@ COMO ARRANCAR
 3. Elige esta memoria USB.
 4. Si el PC usa UEFI, desactiva antes "Secure Boot" en su configuracion.
 
+En un MacBook de 2009 a 2015: enciendelo con la tecla Opcion pulsada y
+elige "EFI Boot" o "Ru Flux". El WiFi es solo para los de 2008 a 2010
+(tarjeta BCM4322) y necesita un programa de Broadcom: se pone desde la
+ventana de red, con Internet por cable. En los demas, Internet por el
+cable de red o por el del movil.
+
+El idioma se cambia con la bandera, al iniciar sesion o en la barra.
 Requiere un procesador x86 de 64 bits. No arranca en Mac con Apple Silicon.
 
 NO BORRES las carpetas EFI y ZUNZUN: contienen el sistema.
 Puedes guardar aqui tus archivos. Dentro de Ru Flux estan en /sys.
+
+
+ENGLISH - HOW TO START
+----------------------
+1. Plug in the USB drive with the PC switched off.
+2. When you switch it on, press the boot menu key:
+   F12 (Lenovo, Dell, Acer), F9 (HP), F8 or Esc (Asus), F11 (MSI).
+3. Choose this USB drive.
+4. If the PC uses UEFI, turn off "Secure Boot" in its setup first.
+
+On a MacBook from 2009 to 2015: switch it on holding the Option key and
+choose "EFI Boot" or "Ru Flux". WiFi is only for those from 2008 to 2010
+(BCM4322 card) and needs a Broadcom program: add it from the network
+window, with Internet by cable. On the others, use the network cable or
+your phone's cable.
+
+Change the language with the flag, when signing in or on the taskbar.
+It needs a 64-bit x86 processor. It does not start on Apple Silicon Macs.
+
+DO NOT DELETE the EFI and ZUNZUN folders: they hold the system.
+You can keep your files here. Inside Ru Flux they are in /sys.
+
+
+DEUTSCH - SO STARTET RU FLUX
+----------------------------
+1. Den USB-Stick anstecken, solange der PC ausgeschaltet ist.
+2. Beim Einschalten die Taste fuer das Startmenue druecken:
+   F12 (Lenovo, Dell, Acer), F9 (HP), F8 oder Esc (Asus), F11 (MSI).
+3. Diesen USB-Stick auswaehlen.
+4. Falls der PC UEFI verwendet, vorher "Secure Boot" abschalten.
+
+Auf einem MacBook von 2009 bis 2015: mit gedrueckter Wahltaste (Option)
+einschalten und "EFI Boot" oder "Ru Flux" waehlen. WLAN geht nur bei
+denen von 2008 bis 2010 (Karte BCM4322) und braucht ein Programm von
+Broadcom: im Netzwerkfenster einrichten, mit Internet per Kabel. Bei
+den anderen: Netzwerkkabel oder das Kabel des Handys.
+
+Die Sprache wechselt man mit der Flagge, beim Anmelden oder in der Leiste.
+Noetig ist ein x86-Prozessor mit 64 Bit. Auf Macs mit Apple Silicon
+startet es nicht.
+
+Die Ordner EFI und ZUNZUN NICHT LOESCHEN: Sie enthalten das System.
+Eigene Dateien koennen hier liegen. In Ru Flux stehen sie unter /sys.

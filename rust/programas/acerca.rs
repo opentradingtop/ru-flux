@@ -19,7 +19,10 @@ fn dibuja(v: &mut Ventana) {
         l.nombre(186, 34, 50, RU_FLUX.cobre, RU_FLUX.letra);
     }
     let mut t = Cadena::<100>::nueva();
-    let _ = write!(t, "{} {VERSION}  ·  {FECHA}", trad_t(c"Versión"));
+    let _ = write!(t, "{} {VERSION}  ·  ", trad_t(c"Versión"));
+    for c in FECHA.chars() {
+        let _ = t.write_char(if c == '/' && idioma() == 2 { '.' } else { c });
+    }
     v.texto(188, 104, t.c(), 0xA5F3FC);
     v.rect(0, 150, w, h - 150, 0xFFFFFF);
     v.negrita(28, 168, trad(c"Un OS 100% independiente, libre y realmente privado."), 0x0E7490);

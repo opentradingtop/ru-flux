@@ -36,7 +36,7 @@ u64 syscall_dispatch(regs_t *r) {
     case 11: UCHK(a, 1024); memcpy((void *)a, cur->proc->args, 1024); return 0;
     case 12: { char m[256]; if (user_str((char *)a, m, 256) < 0) return E_INVAL; kprintf("[%s] %s\n", cur->proc->name, m); return 0; }
     case 13: { UCHK(a, b); return dmesg_read((char *)a, b); }
-    case 14: key_layout = a ? 1 : 0; return 0;
+    case 14: key_layout = a < 3 ? (int)a : 1; return 0;   /* 0 EE. UU., 1 Espana, 2 Alemania */
     case 15: { UCHK(a, b); u32 n = MIN(b, 32u << 20); if (n > clip_cap) { u8 *nb = kmalloc(n); if (!nb) return E_NOMEM; kfree(clip); clip = nb; clip_cap = n; } memcpy(clip, (void *)a, n); clip_n = n; clip_gen++; return n; }
     case 16: { if (!a) return clip_n; UCHK(a, b); u32 n = MIN(b, clip_n); if (n) memcpy((void *)a, clip, n); return n; } /* a = 0: tamano */
 
@@ -102,9 +102,9 @@ u64 syscall_dispatch(regs_t *r) {
         return quieto_ms(a == 1 ? &last_sound : a == 3 ? &last_view : &last_input); }   /* tiempo sin teclado ni raton (0), sin que suene nada (1) o sin video (3); 2: hay un video en marcha */
     case 112: { UCHK(a, b * 4); extern int wm_capture(u32 *, u64); return wm_capture((u32 *)a, b); }
     case 111: { extern int screen_power(int); return screen_power(a); }
-    case 114: { if (a == 0) { char n[24]; if (user_str((char *)b, n, 24) < 0) return E_INVAL; return guard_syscall(0, (u64)n, c); }
+    case 114: { if (a == 0) { char n[24]; if (user_str((char *)b, n, 24) < 0) return E_INVAL; if (cur->proc && cur->proc->pid != 1 && !guard_admin() && !guard_instala(n)) return E_ACCES; return guard_syscall(0, (u64)n, c); }
         if (a == 1) { UCHK(b, c * sizeof(zrule_t)); } else if (a == 2) { UCHK(b, c * sizeof(gl_t)); } else if (a == 3) { UCHK(b, sizeof(zask_t)); }
-        if ((a == 0 || a == 4 || a == 5) && cur->proc && cur->proc->pid != 1 && !guard_admin()) return E_ACCES;   /* cambiar reglas: escritorio o Configuracion */
+        if ((a == 4 || a == 5) && cur->proc && cur->proc->pid != 1 && !guard_admin()) return E_ACCES;   /* contestar y cambiar reglas: escritorio o Configuracion */
         return guard_syscall(a, b, c); }
     case 115: { char pw[200] = ""; if (b && user_str((char *)b, pw, 200) < 0) return E_INVAL; long r = crypt_syscall((int)a, pw); memset(pw, 0, sizeof pw); return r; }
     case 113: { int o[5]; int r = acpi_battery(o); if (r) return r; UCHK(a, sizeof o); memcpy((void *)a, o, sizeof o); return 0; }
@@ -128,9 +128,10 @@ u64 syscall_dispatch(regs_t *r) {
     case 108: { UCHK(b, c); extern long usbprn_write(int, const void *, long); return usbprn_write(a, (const void *)b, c); }
     case 106: { char n[16]; if (user_str((char *)a, n, 16) < 0) return E_INVAL; return blk_eject(n); }
     /* clonador: 0 desmontar todas las particiones de un disco (sin retirarlo), 1 contador de escrituras del disco,
-       2 congelar sus unidades (solo lectura tras escribir lo pendiente), 3 descongelarlas */
+       2 congelar sus unidades (solo lectura tras escribir lo pendiente), 3 descongelarlas; 4 y 5, abajo */
     case 117: { if (sess_guest()) return E_ACCES; if ((a == 1 || a == 2) && c > 0) UCHK(b, c); extern long imux_sys(long, long, long, long); return imux_sys(a, b, c, d); }   /* usbmux del iPhone */
-    case 116: { char n[16]; if (user_str((char *)b, n, 16) < 0) return E_INVAL; blkdev_t *k = blk_find(n); if (!k) return E_NOENT; while (k->parent) k = k->parent;
+    case 116: { if (a == 4) { UCHK(b, 16); char m[16] = ""; long r = blk_espera_sys(0, m); memcpy((void *)b, m, 16); return r; } if (a == 5) return blk_espera_sys(1, 0);   /* un disco que se ha ido: cuanto se le espera todavia, y no esperarle mas */
+        char n[16]; if (user_str((char *)b, n, 16) < 0) return E_INVAL; blkdev_t *k = blk_find(n); if (!k) return E_NOENT; while (k->parent) k = k->parent;
         if (a == 0) { vfs_sync(); blk_sync(); vfs_umount_dev(k); return 0; } if (a == 1) return (long)(k->wcount & (~0UL >> 2)); if (a == 2 || a == 3) return vfs_freeze(k, a == 2); return E_INVAL; }
     /* Nectar (programas de Windows): 118 reservar memoria en una direccion concreta; 119 bases FS/GS del hilo
        (0 poner FS, 1 poner GS, 2 leer FS, 3 leer GS) */
@@ -142,7 +143,7 @@ u64 syscall_dispatch(regs_t *r) {
         { extern long serie_sys(long, long, void *, long); if (sess_guest()) return E_ACCES; if (a == 0) { if (d < 1 || d > 64) return E_INVAL; UCHK(c, d * 112); } else if (a == 1) UCHK(c, 16); else if (a == 2 || a == 3) UCHK(c, d); return serie_sys(a, b, (void *)c, d); }
 #endif
     case 127: { PATHW(p, a, 1); return acpi_guarda(p); }   /* tablas ACPI a un archivo, con el diagnostico */
-    case 128: if (a >= 2) { if (a > 4 || (a == 3 && cur->proc->pid != 1)) return E_ACCES; return ps2_panel((int)a - 2, b); }   /* panel tactil: 2 que hay, 3 gustos (solo el escritorio), 4 paquete de mentira (solo en maquina virtual) */
+    case 128: if (a >= 2) { if (a > 6 || (a == 6 && b > 255 ? 0 : a != 2 && a != 4 && cur->proc->pid != 1)) return E_ACCES; return ps2_panel((int)a - 2, b); }   /* panel tactil: 2 que hay, 3 gustos (solo el escritorio), 4 paquete de mentira (solo en maquina virtual), 5 gustos del teclado de Apple y 6 su luz (cambiarla, solo el escritorio) */
         return ps2_dedo(a != 0, cur->proc ? cur->proc->pid : 0);   /* panel tactil en "modo dedo" (para firmar): 1 si queda puesto */
     case 126:   /* camaras USB (rust/nucleo/usb/camara.rs): 0 lista, 1 encender, 2 ultima imagen, 3 apagar, 4 cuantas hay encendidas, 5 la de dentro
                    de un X220 que no aparece (acpi_camara) */
@@ -172,6 +173,10 @@ u64 syscall_dispatch(regs_t *r) {
 #endif
 #ifdef __x86_64__
     case 131: { extern void lx_random(void *, u64); if (b > 4096) return E_INVAL; UCHK(a, b); lx_random((void *)a, b); return 0; }   /* b bytes al azar en a */
+#endif
+#ifdef __x86_64__
+    /* ventanas de dentro (los marcos de las apps web): 0 mandarle un suceso a la otra (zevent_t en b), 1 la imagen de la de dentro (c puntos en b) */
+    case 132: { extern int wm_manda(int, const zevent_t *), wm_imagen(int, u32 *, u64); if (a == 0) { UCHK(c, sizeof(zevent_t)); zevent_t e = *(zevent_t *)c; return wm_manda((int)b, &e); } if (a != 1 || d > 4096 * 4096) return E_INVAL; UCHK(c, d * 4); return wm_imagen((int)b, (u32 *)c, d); }
 #endif
     case 120: thread_exit((int)a);   /* terminar solo este hilo */
 #ifdef __x86_64__

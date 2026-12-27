@@ -25,7 +25,10 @@ class Alpine:
         s.archivos[f'/{repo}/x86_64/{nombre}-{version}.apk'] = b; s.ficha(repo, nombre, version, len(b), hashlib.sha1(f).digest(), necesita, da)
     def ficha(s, repo, nombre, version, tam=1000, suma=bytes(20), necesita='', da=''):
         s.fichas[repo].append(f'C:Q1{base64.b64encode(suma).decode()}\nP:{nombre}\nV:{version}\nA:x86_64\nS:{tam}\nI:9\nT:de prueba\nU:https://ejemplo.invalid/{nombre}\nL:MIT\n' + (f'D:{necesita}\n' if necesita else '') + (f'p:{da}\n' if da else ''))
-    def idioma(s, version, xpi): s.archivos[f'/moz/{version}esr/linux-x86_64/xpi/es-ES.xpi'] = xpi; s.archivos[f'/moz/{version}esr/SHA256SUMS'] = f'{"0" * 64}  linux-x86_64/xpi/es-AR.xpi\n{hashlib.sha256(xpi).hexdigest()}  linux-x86_64/xpi/es-ES.xpi\n'.encode()
+    def idioma(s, version, xpi, aleman=None):
+        k = 'linux-x86_64/xpi/'; v = {'es-ES': xpi, **({'de': aleman} if aleman else {})}; r = f'/moz/{version}esr/'
+        for q, b in v.items(): s.archivos[r + k + q + '.xpi'] = b
+        s.archivos[r + 'SHA256SUMS'] = (f'{"0" * 64}  {k}es-AR.xpi\n' + ''.join(f'{hashlib.sha256(b).hexdigest()}  {k}{q}.xpi\n' for q, b in v.items())).encode()
     def indices(s, clave=None):
         for r, v in s.fichas.items(): d = gz(tar([('DESCRIPTION', b'v3.x'), ('APKINDEX', '\n'.join(v).encode() + b'\n')]), 6); s.archivos[f'/{r}/x86_64/APKINDEX.tar.gz'] = (clave or s.clave).firma(d) + d
     def sitios(s, puerto): return f'prueba\nespejo=http://10.0.2.2:{puerto}\nmozilla=http://10.0.2.2:{puerto}/moz\nclave={s.clave.nombre}\n{s.clave.publica}\n'

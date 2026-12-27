@@ -189,7 +189,9 @@ impl Pantalla {
     }
     fn avisa(&mut self, ahora: u64, que: &'static CStr, mas: &str) {
         self.aviso = Cadena::nueva();
-        let _ = write!(self.aviso, "{}{}", trad_t(que), mas);
+        // sin la memoria del sistema, los documentos están en la memoria del equipo
+        let se_pierde = !mas.is_empty() && documentos().texto().starts_with("/rd");
+        let _ = write!(self.aviso, "{}{}{}", trad_t(que), mas, if se_pierde { trad_t(c" (sin la memoria del sistema: se perderá al apagar)") } else { "" });
         self.aviso_fin = ahora + 5000;
     }
     fn carpeta(cual: &str) -> Cadena<200> {

@@ -180,9 +180,33 @@ const fn caja_inversa(s: &[u8; 256]) -> [u8; 256] {
 const CAJA: [u8; 256] = caja();
 const CAJA_INV: [u8; 256] = caja_inversa(&CAJA);
 
-/// AES-128 con sus 11 claves de vuelta ya calculadas.
+/// Una vuelta de un byte de la primera fila, con la caja y la mezcla de columnas ya hechas. Los de las otras filas son estos mismos,
+/// girados. Así una vuelta entera son 16 miradas a la tabla: lo que cifra y descifra una tarjeta que no sabe hacerlo sola (la de los
+/// Mac) pasa todo por aquí.
+const VUELTA: [u32; 256] = {
+    let mut t = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        let s = CAJA[i];
+        t[i] = u32::from_le_bytes([por(s, 2), s, s, por(s, 3)]);
+        i += 1;
+    }
+    t
+};
+
+#[inline(always)]
+fn columnas(b: &[u8; 16]) -> [u32; 4] { core::array::from_fn(|c| u32::from_le_bytes([b[4 * c], b[4 * c + 1], b[4 * c + 2], b[4 * c + 3]])) }
+#[inline(always)]
+fn bytes(s: [u32; 4]) -> [u8; 16] {
+    let [a, b, c, d] = s.map(u32::to_le_bytes);
+    [a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3], c[0], c[1], c[2], c[3], d[0], d[1], d[2], d[3]]
+}
+#[inline(always)]
+fn xor(a: [u32; 4], b: [u32; 4]) -> [u32; 4] { [a[0] ^ b[0], a[1] ^ b[1], a[2] ^ b[2], a[3] ^ b[3]] }
+
+/// AES-128 con sus 11 claves de vuelta ya calculadas, por columnas.
 #[derive(Clone)]
-pub struct Aes { k: [[u8; 16]; 11] }
+pub struct Aes { k: [[u32; 4]; 11] }
 impl Aes {
     pub fn nuevo(clave: &[u8; 16]) -> Aes {
         let mut w = [[0u8; 4]; 44];
@@ -200,46 +224,33 @@ impl Aes {
                 w[i][j] = w[i - 4][j] ^ t[j];
             }
         }
-        let mut k = [[0u8; 16]; 11];
-        for (r, kr) in k.iter_mut().enumerate() {
-            for c in 0..4 {
-                kr[c * 4..c * 4 + 4].copy_from_slice(&w[r * 4 + c]);
-            }
-        }
-        Aes { k }
+        Aes { k: core::array::from_fn(|r| core::array::from_fn(|c| u32::from_le_bytes(w[4 * r + c]))) }
     }
-    fn suma(s: &mut [u8; 16], k: &[u8; 16]) {
-        for (a, b) in s.iter_mut().zip(k) {
-            *a ^= b;
+    fn suma_clave(&self, s: &mut [u8; 16], r: usize) {
+        for (c, k) in s.chunks_exact_mut(4).zip(self.k[r]) {
+            for (a, b) in c.iter_mut().zip(k.to_le_bytes()) {
+                *a ^= b;
+            }
         }
     }
-    pub fn cifra(&self, b: &[u8; 16]) -> [u8; 16] {
-        let mut s = *b;
-        Aes::suma(&mut s, &self.k[0]);
-        for r in 1..11 {
-            let mut t = [0u8; 16];
-            for c in 0..4 {
-                for f in 0..4 {
-                    t[f + 4 * c] = CAJA[s[f + 4 * ((c + f) % 4)] as usize];
-                }
-            }
-            if r < 10 {
-                for c in 0..4 {
-                    let a = [t[4 * c], t[4 * c + 1], t[4 * c + 2], t[4 * c + 3]];
-                    t[4 * c] = por(a[0], 2) ^ por(a[1], 3) ^ a[2] ^ a[3];
-                    t[4 * c + 1] = a[0] ^ por(a[1], 2) ^ por(a[2], 3) ^ a[3];
-                    t[4 * c + 2] = a[0] ^ a[1] ^ por(a[2], 2) ^ por(a[3], 3);
-                    t[4 * c + 3] = por(a[0], 3) ^ a[1] ^ a[2] ^ por(a[3], 2);
-                }
-            }
-            Aes::suma(&mut t, &self.k[r]);
-            s = t;
+    pub fn cifra(&self, b: &[u8; 16]) -> [u8; 16] { bytes(self.vueltas(columnas(b))) }
+    #[inline(always)]
+    fn vueltas(&self, b: [u32; 4]) -> [u32; 4] {
+        let k = &self.k;
+        let mut s = xor(b, k[0]);
+        // de qué columna viene cada fila: las giradas
+        let byte = |s: &[u32; 4], c: usize, f: usize| (s[(c + f) & 3] >> (8 * f) & 0xff) as usize;
+        for kr in &k[1..10] {
+            s = core::array::from_fn(|c| {
+                VUELTA[byte(&s, c, 0)] ^ VUELTA[byte(&s, c, 1)].rotate_left(8) ^ VUELTA[byte(&s, c, 2)].rotate_left(16) ^ VUELTA[byte(&s, c, 3)].rotate_left(24) ^ kr[c]
+            });
         }
-        s
+        // la última no mezcla
+        core::array::from_fn(|c| u32::from_le_bytes([CAJA[byte(&s, c, 0)], CAJA[byte(&s, c, 1)], CAJA[byte(&s, c, 2)], CAJA[byte(&s, c, 3)]]) ^ k[10][c])
     }
     pub fn descifra(&self, b: &[u8; 16]) -> [u8; 16] {
         let mut s = *b;
-        Aes::suma(&mut s, &self.k[10]);
+        self.suma_clave(&mut s, 10);
         for r in (0..10).rev() {
             let mut t = [0u8; 16];
             for c in 0..4 {
@@ -247,7 +258,7 @@ impl Aes {
                     t[f + 4 * c] = CAJA_INV[s[f + 4 * ((c + 4 - f) % 4)] as usize];
                 }
             }
-            Aes::suma(&mut t, &self.k[r]);
+            self.suma_clave(&mut t, r);
             if r > 0 {
                 for c in 0..4 {
                     let a = [t[4 * c], t[4 * c + 1], t[4 * c + 2], t[4 * c + 3]];
@@ -315,57 +326,54 @@ pub fn envuelve(kek: &[u8; 16], p: &[u8], o: &mut [u8]) {
 /// AES-CCM con 8 bytes de comprobación y 2 de largo (los de CCMP). Cifra o descifra `m` en su sitio y da la comprobación
 /// calculada sobre el texto claro.
 fn ccm(aes: &Aes, nonce: &[u8; 13], aad: &[u8], m: &mut [u8], cifrando: bool) -> [u8; 8] {
-    let contador = |i: u16| {
-        let mut a = [0u8; 16];
-        a[0] = 0x01;
-        a[1..14].copy_from_slice(nonce);
-        a[14..].copy_from_slice(&i.to_be_bytes());
-        aes.cifra(&a)
+    let bloque = |marca: u8, n: u16| {
+        let mut b = [0u8; 16];
+        b[0] = marca;
+        b[1..14].copy_from_slice(nonce);
+        b[14..].copy_from_slice(&n.to_be_bytes());
+        columnas(&b)
     };
-    // CBC-MAC del texto claro: se calcula antes de cifrar o después de descifrar
-    let mac = |m: &[u8]| {
-        let mut b0 = [0u8; 16];
-        b0[0] = 0x59;
-        b0[1..14].copy_from_slice(nonce);
-        b0[14..].copy_from_slice(&(m.len() as u16).to_be_bytes());
-        let mut x = aes.cifra(&b0);
-        let mut bloque = [0u8; 16];
-        let mut n = 2;
-        bloque[..2].copy_from_slice(&(aad.len() as u16).to_be_bytes());
-        for &b in aad {
-            bloque[n] = b;
-            n += 1;
-            if n == 16 {
-                Aes::suma(&mut x, &bloque);
-                x = aes.cifra(&x);
-                bloque = [0; 16];
-                n = 0;
-            }
-        }
-        if n > 0 {
-            Aes::suma(&mut x, &bloque);
-            x = aes.cifra(&x);
-        }
-        for t in m.chunks(16) {
-            let mut b = [0u8; 16];
-            b[..t.len()].copy_from_slice(t);
-            Aes::suma(&mut x, &b);
-            x = aes.cifra(&x);
-        }
-        let mut o = [0u8; 8];
-        o.copy_from_slice(&x[..8]);
-        o
-    };
-    let antes = if cifrando { mac(m) } else { [0; 8] };
-    for (i, t) in m.chunks_mut(16).enumerate() {
-        let s = contador(i as u16 + 1);
-        for (a, b) in t.iter_mut().zip(s) {
-            *a ^= b;
+    // lo que se suma a cada trozo: solo cambia el número, que va en los dos últimos bytes
+    let cero = bloque(1, 0);
+    let contador = |i: u16| aes.vueltas([cero[0], cero[1], cero[2], cero[3] | (i.swap_bytes() as u32) << 16]);
+    // la comprobación (CBC-MAC): primero lo que no se cifra
+    let mut x = aes.vueltas(bloque(0x59, m.len() as u16));
+    let mut b = [0u8; 16];
+    let mut n = 2;
+    b[..2].copy_from_slice(&(aad.len() as u16).to_be_bytes());
+    for &v in aad {
+        b[n] = v;
+        n += 1;
+        if n == 16 {
+            x = aes.vueltas(xor(x, columnas(&b)));
+            (b, n) = ([0; 16], 0);
         }
     }
-    let t = if cifrando { antes } else { mac(m) };
-    let s0 = contador(0);
-    core::array::from_fn(|i| t[i] ^ s0[i])
+    if n > 0 {
+        x = aes.vueltas(xor(x, columnas(&b)));
+    }
+    // y los datos, cifrando y comprobando a la vez
+    let mut i = 0;
+    let (enteros, cola) = m.as_chunks_mut::<16>();
+    for t in enteros {
+        i += 1;
+        let v = columnas(t);
+        let w = xor(v, contador(i));
+        x = aes.vueltas(xor(x, if cifrando { v } else { w }));
+        *t = bytes(w);
+    }
+    if !cola.is_empty() {
+        let s = bytes(contador(i + 1));
+        let mut claro = [0u8; 16];
+        for (k, t) in cola.iter_mut().enumerate() {
+            let v = *t;
+            *t ^= s[k];
+            claro[k] = if cifrando { v } else { *t };
+        }
+        x = aes.vueltas(xor(x, columnas(&claro)));
+    }
+    let o = bytes(xor(x, contador(0)));
+    core::array::from_fn(|k| o[k])
 }
 
 /// Largo de la cabecera 802.11 de una trama de datos (con dirección 4 y control de calidad si los lleva).

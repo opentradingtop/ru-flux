@@ -19,7 +19,7 @@ with tarfile.open(out + '/raiz.tar', 'w') as tf:
     b = open(out + '/lx', 'rb').read(); i = tarfile.TarInfo('usr/bin/lx'); i.size = len(b); i.mode = 0o755; tf.addfile(i, io.BytesIO(b))
 docs = os.path.join(out, 'docs', 'POLEN'); os.makedirs(docs, exist_ok=True); subprocess.run([out + '/mkzpk', docs + '/LX.ZPK', out + '/raiz.tar'], check=True, stdout=subprocess.DEVNULL)
 ini, img = os.path.join(out, 'INITRD.BIN'), os.path.join(out, 'nucleos.img')
-subprocess.run([sys.executable, '-I', 'tools/mkinitrd.py', ini, rd, 'user/res', 'build/inst'], check=True, stdout=subprocess.DEVNULL)
+subprocess.run([sys.executable, '-I', 'tools/mkinitrd.py', ini, rd, 'user/res', 'build/inst', 'build/textos'], check=True, stdout=subprocess.DEVNULL)
 subprocess.run([sys.executable, '-I', 'tools/mkimage.py', 'build/boot.bin', 'build/BOOTX64.EFI', 'build/KERNEL.BIN', ini, 'docs/LEEME.TXT', img, '--disk-bytes', str(400 << 20), '--docs', docs], check=True, stdout=subprocess.DEVNULL); os.truncate(img, 400 << 20)
 m = E('MODO', 'bios'); seg = E('SEG', '2')
 # Menu > Sistema > Terminal, con la pantalla de 1280x800

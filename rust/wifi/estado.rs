@@ -20,6 +20,9 @@ pub trait Radio {
     fn suelta(&mut self);
 }
 
+/// El aviso de cuando no se llega ni a hablar con él.
+pub const NO_CONTESTA: &str = "el punto de acceso no contesta";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Estado { Libre, Autenticando, Asociando, Claves, Conectada }
 impl Estado {
@@ -105,8 +108,9 @@ impl Estacion {
         self.limpia_claves();
         self.red = red;
         self.estado = Estado::Autenticando;
-        (self.desde, self.intentos) = (radio.ahora(), 1);
         radio.sintoniza(&red);
+        // la espera cuenta desde que se pide: ponerse en el canal lleva lo suyo
+        (self.desde, self.intentos) = (radio.ahora(), 1);
         let n = tramas::autentica(self.mac, red.bssid, &mut self.trama);
         radio.manda(&self.trama[..n]);
     }
@@ -145,7 +149,7 @@ impl Estacion {
         match self.estado {
             Estado::Autenticando | Estado::Asociando if pasado > ESPERA_RESPUESTA => {
                 if self.intentos >= 5 {
-                    self.pierde(radio, "el punto de acceso no contesta");
+                    self.pierde(radio, NO_CONTESTA);
                     return;
                 }
                 self.intentos += 1;

@@ -200,10 +200,11 @@ int z_recover_tmp(const char *dir, int depth) { zdirent e; int fixed = 0; char n
     for (int i = 0; nn < 64 && !z_readdir(dir, i, &e); i++) { if (e.name[0] == '.') continue; if (e.is_dir) { if (depth > 0) { char sub[400]; snprintf(sub, 400, "%s/%s", dir, e.name); fixed += z_recover_tmp(sub, depth - 1); } continue; } if (z_ends(e.name, ".zztmp")) strncpy0(names[nn++], e.name, 256); }
     for (int i = 0; i < nn; i++) { char t[400], p[400]; snprintf(t, 400, "%s/%s", dir, names[i]); strcpy(p, t); p[strlen(p) - 6] = 0; zdirent d; if (!z_stat(p, &d)) z_unlink(t); else z_rename(t, p); fixed++; char lg[460]; snprintf(lg, 460, "[prueba] escritura recuperada %s", p); z_log(lg); }
     if (fixed) z_sync(); return fixed; }
-const char *z_errstr(int e) {
+static const char *errstr(int e) {
     switch (e) { case -2: return "no existe"; case -5: return "error de E/S"; case -13: return "acceso denegado"; case -12: return "sin memoria"; case -17: return "ya existe"; case -20: return "no es una carpeta"; case -21: return "es una carpeta"; case -22: return "parametro no valido"; case -28: return "disco lleno"; case -30: return "solo lectura"; case -39: return "carpeta no vacia"; case -38: return "no disponible"; case -110: return "tiempo agotado"; case -111: return "conexion rechazada"; }
     return "error";
 }
+const char *z_errstr(int e) { return tr(errstr(e)); }
 int z_parse_ip(const char *s, u32 *ip) {
     u32 r = 0; for (int i = 0; i < 4; i++) { if (!isdigit(*s)) return 0; int v = 0; while (isdigit(*s)) v = v * 10 + *s++ - '0'; if (v > 255) return 0; r |= (u32)v << (i * 8); if (i < 3) { if (*s != '.') return 0; s++; } }
     if (*s) return 0; *ip = r; return 1;

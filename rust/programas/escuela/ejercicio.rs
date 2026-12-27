@@ -40,7 +40,7 @@ impl Tanda {
     fn otra(&mut self, m: &mut Mando) {
         // que no salga otra vez una de las que ya han salido en esta tanda
         for _ in 0..40 {
-            let Some(p) = pregunta(self.id, m.edad, m.nivel, m.es, &mut m.azar) else { break };
+            let Some(p) = pregunta(self.id, m.edad, m.nivel, m.idi, &mut m.azar) else { break };
             let k = format!("{}{}{:?}{}", p.pide, p.grande, p.dibujo, p.explica);
             let nueva = !self.ultimas.contains(&k);
             self.p = p;
@@ -208,11 +208,11 @@ impl Juega for Tanda {
             let b = self.hechas.iter().filter(|x| **x).count() as u32;
             let e = estrellas(b, CUANTAS as u32);
             l.tarjeta(w / 2 - 230, h / 2 - 150, 460, 330, None);
-            l.centrado(0, h / 2 - 126, w, match e { 3 => m.di("¡Perfecto!", "Perfect!"), 2 => m.di("¡Muy bien!", "Very good!"), 1 => m.di("¡Bien!", "Good!"), _ => m.di("Sigue practicando", "Keep practising") }, 34, m.color, 1);
+            l.centrado(0, h / 2 - 126, w, match e { 3 => m.di("¡Perfecto!", "Perfect!", "Perfekt!"), 2 => m.di("¡Muy bien!", "Very good!", "Sehr gut!"), 1 => m.di("¡Bien!", "Good!", "Gut!"), _ => m.di("Sigue practicando", "Keep practising", "Weiter üben") }, 34, m.color, 1);
             for k in 0..3 { l.estrella((w / 2 + (k - 1) * 90) as f32, (h / 2 - 28) as f32, 38.0, e > k as u32); }
-            let t = if m.es { format!("{b} de {CUANTAS} bien") } else { format!("{b} out of {CUANTAS}") };
+            let t = match m.idi { Habla::Es => format!("{b} de {CUANTAS} bien"), Habla::En => format!("{b} out of {CUANTAS}"), Habla::De => format!("{b} von {CUANTAS} richtig") };
             l.centrado(0, h / 2 + 32, w, &t, 22, TINTA, 1);
-            l.boton_lleno(w / 2 - 150, h / 2 + 90, 300, 46, m.di("Otra vez", "Again"), 19, m.color, A_OTRA);
+            l.boton_lleno(w / 2 - 150, h / 2 + 90, 300, 46, m.di("Otra vez", "Again", "Noch einmal"), 19, m.color, A_OTRA);
             return;
         }
         // las diez
@@ -228,13 +228,13 @@ impl Juega for Tanda {
             let c = if b { VERDE } else { ROJO };
             l.cuadro(x + 8, pie, an - 16, 58, 10, mezcla(0xFFFFFF, c, 30));
             let buena = self.p.responde.buena();
-            let t = if b { m.di("¡Bien!", "Right!").to_string() } else if buena.is_empty() { m.di("Era aquí.", "It was here.").to_string() } else if m.es { format!("Era: {buena}") } else { format!("It was: {buena}") };
+            let t = if b { m.di("¡Bien!", "Right!", "Richtig!").to_string() } else if buena.is_empty() { m.di("Era aquí.", "It was here.", "Es war hier.").to_string() } else { match m.idi { Habla::Es => format!("Era: {buena}"), Habla::En => format!("It was: {buena}"), Habla::De => format!("Es war: {buena}") } };
             let ancho = an - 190;
             let mut k = 18;
             while k > 12 && ancho_rotulo(&t, k, 1) > ancho { k -= 1; }
             l.v.rotulo(x + 22, pie + 6, &t, k, c, 1);
             if self.p.explica != buena { let mut k = 15; while k > 10 && ancho_rotulo(&self.p.explica, k, 0) > ancho { k -= 1; } l.v.rotulo(x + 22, pie + 32, &self.p.explica, k, TINTA, 0); }
-            l.boton_lleno(x + an - 156, pie + 10, 136, 38, m.di("Siguiente", "Next"), 16, c, A_SIGUE);
+            l.boton_lleno(x + an - 156, pie + 10, 136, 38, m.di("Siguiente", "Next", "Weiter"), 16, c, A_SIGUE);
         }
         // cómo se contesta, y el dibujo en lo que queda
         let libre = self.dicho.is_none();
@@ -268,7 +268,7 @@ impl Juega for Tanda {
                 let bw = (iw - 170).min(420);
                 let bx = ix + (iw - bw - 160) / 2;
                 self.escrito.dibuja(l, bx, oy, bw, 52, c);
-                if libre { l.boton_lleno(bx + bw + 12, oy + 4, 148, 44, m.di("Comprobar", "Check"), 17, m.color, A_VALE); }
+                if libre { l.boton_lleno(bx + bw + 12, oy + 4, 148, 44, m.di("Comprobar", "Check", "Prüfen"), 17, m.color, A_VALE); }
             }
             Responde::Ordena { piezas, .. } => {
                 // arriba, lo que se va poniendo; abajo, lo que queda
@@ -287,8 +287,8 @@ impl Juega for Tanda {
                 fila(l, &self.orden, y + 20, A_QUITA, true);
                 let quedan: Vec<usize> = (0..piezas.len()).filter(|i| !self.orden.contains(i)).collect();
                 fila(l, &quedan, y + 132, A_PIEZA, false);
-                if libre && quedan.is_empty() { l.boton_lleno(ix + (iw - 180) / 2, y + 140, 180, 46, m.di("Comprobar", "Check"), 18, m.color, A_VALE); }
-                if self.orden.is_empty() { l.centrado(ix, y + 50, iw, m.di("Pulsa las palabras de abajo. Empieza por la que lleva mayúscula.", "Click the words below. Begin with the one with a capital letter."), 16, SUAVE, 0); }
+                if libre && quedan.is_empty() { l.boton_lleno(ix + (iw - 180) / 2, y + 140, 180, 46, m.di("Comprobar", "Check", "Prüfen"), 18, m.color, A_VALE); }
+                if self.orden.is_empty() { l.centrado(ix, y + 50, iw, m.di("Pulsa las palabras de abajo. Empieza por la que lleva mayúscula.", "Click the words below. Begin with the one with a capital letter.", "Klicke unten auf die Wörter. Beginne mit dem großgeschriebenen."), 16, SUAVE, 0); }
             }
             Responde::Mapa { lon, lat, .. } => {
                 let mh = if libre { h - 14 - y - 14 } else { pie - y - 8 };

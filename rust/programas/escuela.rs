@@ -9,7 +9,7 @@ use alloc::ffi::CString;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-use ru_escuela::{estrellas, Actividad, Azar, Materia};
+use ru_escuela::{estrellas, Actividad, Azar, Habla, Materia};
 use ru_programa::archivos::{guarda_t, lee_t};
 use ru_programa::*;
 #[path = "escuela/ejercicio.rs"]
@@ -27,9 +27,9 @@ mod teclas;
 use lienzo::*;
 
 const GUARDADO: &str = "/sys/ZUNZUN/ESCUELA.TXT";
-const MATERIAS: [(Materia, &str, &str, u32); 6] = [
-    (Materia::Mates, "Matemáticas", "Maths", 0x2563EB), (Materia::Ingles, "Inglés", "English", 0xDC2626), (Materia::Lengua, "Lengua", "Spanish", 0xC2570C),
-    (Materia::Geografia, "Geografía", "Geography", 0x047857), (Materia::Informatica, "Informática", "Computing", 0x7C3AED), (Materia::Juegos, "Juegos", "Games", 0xBE185D),
+const MATERIAS: [(Materia, [&str; 3], u32); 6] = [
+    (Materia::Mates, ["Matemáticas", "Maths", "Mathe"], 0x2563EB), (Materia::Ingles, ["Inglés", "English", "Englisch"], 0xDC2626), (Materia::Lengua, ["Lengua", "Spanish", "Spanisch"], 0xC2570C),
+    (Materia::Geografia, ["Geografía", "Geography", "Erdkunde"], 0x047857), (Materia::Informatica, ["Informática", "Computing", "Informatik"], 0x7C3AED), (Materia::Juegos, ["Juegos", "Games", "Spiele"], 0xBE185D),
 ];
 /// Lo que se recuerda de cada actividad.
 #[derive(Clone, Default)]
@@ -38,7 +38,7 @@ struct Marca { id: String, estrellas: u32, nivel: u32, veces: u32, record: u32 }
 pub struct Mando {
     pub azar: Azar,
     pub edad: u32,
-    pub es: bool,
+    pub idi: Habla,
     pub color: u32,
     pub sonido: bool,
     pub nivel: u32,
@@ -49,7 +49,7 @@ pub struct Mando {
     pub apunta: Option<(u32, u32)>,
 }
 impl Mando {
-    pub fn di(&self, a: &'static str, b: &'static str) -> &'static str { if self.es { a } else { b } }
+    pub fn di(&self, a: &'static str, b: &'static str, c: &'static str) -> &'static str { ru_escuela::di(self.idi, a, b, c) }
     pub fn anota(&self, t: &str) { if self.prueba { registra(t); } }
     /// 'b' bien, 'm' mal, 'f' final, 't' toque
     pub fn suena(&self, k: char) {
@@ -153,16 +153,16 @@ impl Escuela {
         self.zonas.clear();
         let (w, h) = (self.v.ancho(), self.v.alto());
         let mut l = Lienzo { v: &mut self.v, zonas: &mut self.zonas, raton: self.raton, w, h };
-        let color = MATERIAS[self.materia].3;
+        let color = MATERIAS[self.materia].2;
         l.v.rect(0, 0, w, h, FONDO);
         l.v.rect(0, 0, w, 46, 0xFFFFFF);
         l.v.rect(0, 46, w, 3, color);
         // las materias
         let der = if self.fija { 118 } else { 172 };
         let an = ((w - der - 12) / 6).min(132);
-        for (i, (_, es, en, c)) in MATERIAS.iter().enumerate() {
+        for (i, (_, nombre, c)) in MATERIAS.iter().enumerate() {
             let x = 8 + i as i32 * an;
-            let t = if self.m.es { es } else { en };
+            let t = nombre[self.m.idi as usize];
             let cuerpo = if ancho_rotulo(t, 15, 1) <= an - 12 { 15 } else { 12 };
             let sel = i == self.materia;
             let encima = l.encima(x, 6, an - 4, 34);
@@ -171,7 +171,7 @@ impl Escuela {
             l.zona(x, 6, an - 4, 34, Z_MATERIA + i as i32);
         }
         // la edad y el sonido
-        let edad = format!("{} {}", self.m.edad, self.m.di("años", "years"));
+        let edad = format!("{} {}", self.m.edad, self.m.di("años", "years", "Jahre"));
         let mut x = w - der;
         if !self.fija { l.boton(x, 10, 24, 26, "-", 17, GRIS, Z_MENOS); x += 28; }
         l.centrado(x, 14, 62, &edad, 14, TINTA, 1);
@@ -179,13 +179,13 @@ impl Escuela {
         if !self.fija { l.boton(x + 2, 10, 24, 26, "+", 17, GRIS, Z_MAS); x += 26; }
         l.altavoz(x + 14, 10, self.m.sonido, Z_SONIDO);
         if let Some((a, j)) = &mut self.dentro {
-            l.boton(14, 58, 92, 28, self.m.di("← Volver", "← Back"), 14, GRIS, Z_VOLVER);
-            l.v.rotulo(120, 62, if self.m.es { a.es } else { a.en }, 18, color, 1);
+            l.boton(14, 58, 92, 28, self.m.di("← Volver", "← Back", "← Zurück"), 14, GRIS, Z_VOLVER);
+            l.v.rotulo(120, 62, a.nombre[self.m.idi as usize], 18, color, 1);
             j.dibuja(&mut l, &self.m);
         } else {
             let v = MATERIAS[self.materia].0.actividades().iter().filter(|a| a.desde <= self.m.edad && self.m.edad <= a.hasta).collect::<Vec<_>>();
             let total: u32 = v.iter().map(|a| self.marcas.iter().find(|x| x.id == a.id).map_or(0, |x| x.estrellas)).sum();
-            l.v.rotulo(24, 62, self.m.di("¿Qué hacemos hoy?", "What shall we do today?"), 22, TINTA, 1);
+            l.v.rotulo(24, 62, self.m.di("¿Qué hacemos hoy?", "What shall we do today?", "Was machen wir heute?"), 22, TINTA, 1);
             let t = format!("{total} / {}", v.len() * 3);
             let tw = ancho_rotulo(&t, 17, 1);
             l.v.rotulo(w - 30 - tw, 66, &t, 17, TINTA, 1);
@@ -203,12 +203,12 @@ impl Escuela {
                 let e = l.encima(x, y, cw, ch) && self.raton.1 >= 96;
                 l.tarjeta(x, y, cw, ch, if e { Some(color) } else { None });
                 l.dibujito(a.id, x + 12, y + 16, color);
-                let t = if self.m.es { a.es } else { a.en };
+                let t = a.nombre[self.m.idi as usize];
                 let mut yt = y + 16;
                 for r in l.renglones(t, 16, 1, cw - 96).into_iter().take(2) { l.v.rotulo(x + 86, yt, &r, 16, TINTA, 1); yt += 20; }
                 for k in 0..3 { l.estrella((x + 95 + k * 24) as f32, (y + ch - 22) as f32, 10.0, mk.is_some_and(|m| m.estrellas > k as u32)); }
                 if let Some(m) = mk.filter(|m| a.juego.is_some() && m.record > 0) {
-                    let t = format!("{} {}", self.m.di("Récord", "Best"), m.record);
+                    let t = format!("{} {}", self.m.di("Récord", "Best", "Rekord"), m.record);
                     l.v.rotulo(x + cw - 12 - ancho_rotulo(&t, 13, 0), y + ch - 30, &t, 13, SUAVE, 0);
                 }
                 if y >= 60 { l.zona(x, y.max(96), cw, ch - (96 - y).max(0), Z_ABRE + i as i32); }
@@ -231,7 +231,7 @@ impl Escuela {
     }
     fn accion(&mut self, a: i32) {
         match a {
-            Z_MATERIA..=100_005 => { self.materia = (a - Z_MATERIA) as usize; self.m.color = MATERIAS[self.materia].3; self.dentro = None; self.baja = 0; }
+            Z_MATERIA..=100_005 => { self.materia = (a - Z_MATERIA) as usize; self.m.color = MATERIAS[self.materia].2; self.dentro = None; self.baja = 0; }
             Z_MENOS | Z_MAS if !self.fija => { self.m.edad = if a == Z_MAS { self.m.edad + 1 } else { self.m.edad - 1 }.clamp(8, 14); self.dentro = None; self.guarda(); }
             Z_SONIDO => { self.m.sonido = !self.m.sonido; self.m.suena('t'); self.guarda(); }
             Z_VOLVER => self.dentro = None,
@@ -288,7 +288,7 @@ extern "C" fn main(_: *const core::ffi::c_char) -> i32 {
     let mut b = [0u8; 8];
     azar(&mut b);
     let prueba = ajuste(c"escuela_prueba") == "1";
-    let m = Mando { azar: Azar::nuevo(if prueba { 20261222 } else { u64::from_le_bytes(b) }), edad: 10, es: en_espanol(), color: MATERIAS[materia].3, sonido: true, nivel: 0, record: 0, prueba, apunta: None };
+    let m = Mando { azar: Azar::nuevo(if prueba { 20261222 } else { u64::from_le_bytes(b) }), edad: 10, idi: Habla::TODAS[idioma()], color: MATERIAS[materia].2, sonido: true, nivel: 0, record: 0, prueba, apunta: None };
     let mut e = Escuela { v, materia, fija: de_ninos(), marcas: Vec::new(), m, dentro: None, zonas: Vec::new(), raton: (-1, -1), dichas: String::new(), baja: 0, tope: 0 };
     e.lee();
     // en la sesión de los niños, la que diga Configuración

@@ -43,8 +43,8 @@ if 'sesion: administrador' in log: print('FALLO: entro con un PIN incorrecto'); 
 logs.append(log)
 # idioma desde la pantalla de inicio (arriba a la izquierda) y apagar (arriba a la derecha), tambien con el teclado
 r, log = run('s4', BOOT + ['click:172,36', 'wait:[prueba] idioma 1', 'sleep:1', 'shot:s4-ingles', 'click:520,400', 'sleep:1', 'shot:s4-pin-ingles', 'key:esc', 'sleep:0.6',
-    'click:68,36', 'wait:[prueba] idioma 0', 'sleep:0.6', 'key:tab', 'key:tab', 'key:tab', 'sleep:0.6', 'shot:s4-foco-apagar', 'key:ret', 'exit:15'])
-ok &= r == 0 and order(log, ['sesion: pantalla de inicio', '[prueba] idioma 1', '[prueba] idioma 0', 'apagado desde la pantalla de inicio'])
+    'click:276,36', 'wait:[prueba] idioma 2', 'sleep:1', 'shot:s4-aleman', 'click:68,36', 'wait:[prueba] idioma 0', 'sleep:0.6', 'key:tab', 'key:tab', 'key:tab', 'sleep:0.6', 'shot:s4-foco-apagar', 'key:ret', 'exit:15'])
+ok &= r == 0 and order(log, ['sesion: pantalla de inicio', '[prueba] idioma 1', '[prueba] idioma 2', '[prueba] idioma 0', 'apagado desde la pantalla de inicio'])
 if 'sesion: administrador' in log: print('FALLO: entro sin PIN'); ok = False
 logs.append(log)
 # pantalla bloqueada con el Editor abierto y cambios: tres PIN incorrectos, el Editor guarda sin preguntar y se apaga

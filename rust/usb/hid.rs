@@ -61,12 +61,16 @@ pub struct Hid {
     /// El último informe del teclado básico.
     antes: [u8; 8],
     // teclas de sonido: un bit para cada una, o una lista de números
+    /// Teclado de Apple: dice aparte si Fn está pulsada.
+    apple: bool, fn_: Campo, fn_id: u8, fn_baja: bool,
+    luces_id: u8,
     sonido_id: u8, sonido_bits: [(u32, u8); 3], nsonido: usize, sonido_lista: Campo, sonido_n: u32, sonido_base: i32, sonido_baja: u8,
 }
 
-/// Las de volumen de los teclados multimedia, con el número que tienen en el teclado normal.
-fn de_sonido(uso: u32) -> Option<u8> {
-    match uso { 0xE2 => Some(0x7F), 0xE9 => Some(0x80), 0xEA => Some(0x81), _ => None }
+/// Las de volumen de los teclados multimedia, con el número que tienen en el teclado normal. En los de Apple, también Expulsar, que hace
+/// de Impr Pant: ellos no tienen, y casi ninguno lleva ya disco que expulsar.
+fn de_sonido(uso: u32, apple: bool) -> Option<u8> {
+    match uso { 0xE2 => Some(0x7F), 0xE9 => Some(0x80), 0xEA => Some(0x81), 0xB8 if apple => Some(0x46), _ => None }
 }
 
 impl Hid {
@@ -76,15 +80,23 @@ impl Hid {
             basico, largo: if basico { 8 } else { 0 }, x: Campo::NADA, y: Campo::NADA, rueda: Campo::NADA, boton: 0, botones: 0, exacto: false, xmax: 0, ymax: 0, raton_id: 0, hay_raton: false,
             mando: false, mando_id: 0, jx: Eje::NADA, jy: Eje::NADA, cruceta: Eje::NADA, jboton: 0, jbotones: 0, jantes: 0,
             teclado: false, teclado_id: 0, lista: 0, lista_n: 0, sueltas: [Bits { bit: 0, primera: 0, n: 0 }; 2], bajas: [0; TECLAS], nbajas: 0, antes: [0; 8],
+            apple: false, fn_: Campo::NADA, fn_id: 0, fn_baja: false, luces_id: 0,
             sonido_id: 0, sonido_bits: [(0, 0); 3], nsonido: 0, sonido_lista: Campo::NADA, sonido_n: 0, sonido_base: 0, sonido_baja: 0,
         }
     }
+    /// Un teclado de Apple, que hay que describir: con los 8 bytes de siempre no diría cuándo se pulsa Fn.
+    pub fn de_apple() -> Hid { Hid { apple: true, ..Hid::nuevo(false) } }
     pub fn clase(&self) -> Clase {
         if self.basico || self.teclado { Clase::Teclado } else if self.mando { Clase::Mando } else if self.hay_raton { Clase::Puntero } else { Clase::Otro }
     }
     pub fn exacto(&self) -> bool { self.exacto }
     pub fn con_luces(&self) -> bool { self.basico || self.teclado }
     pub fn con_sonido(&self) -> bool { self.nsonido != 0 || self.sonido_lista.hay() }
+    /// El número que lleva delante su informe principal, y el del que enciende sus luces (0: no llevan).
+    pub fn numero(&self) -> u8 { if self.teclado { self.teclado_id } else if self.mando { self.mando_id } else { self.raton_id } }
+    pub fn numero_luces(&self) -> u8 { self.luces_id }
+    /// Si un informe dice algo, sin contar su número.
+    pub fn dice_algo(&self, r: &[u8]) -> bool { r.iter().skip((self.numero() != 0) as usize).any(|b| *b != 0) }
     /// Cuántos bytes mide su informe más largo, con su número delante si lo lleva (0: no se sabe). Hay que pedirle justo esos: si se
     /// le piden más y el informe llena el último paquete, el controlador no sabe que ha terminado y lo junta con el siguiente.
     pub fn largo(&self) -> usize { self.largo }
@@ -141,6 +153,9 @@ impl Hid {
                         }
                         sitio[id as usize] = aqui.saturating_add(cuantos * tam);
                     }
+                    if t == 9 && pagina == 8 && self.luces_id == 0 {
+                        self.luces_id = id;
+                    }
                     if (8..=11).contains(&t) {
                         (nusos, umin, umax) = (0, 0, 0);
                     }
@@ -167,6 +182,11 @@ impl Hid {
         let suelto = v & 2 != 0;
         if pagina == 0x0C {
             return self.datos_sonido(id, suelto, aqui, tam, cuantos, min, uso);
+        }
+        // Fn: según el teclado, Apple la pone en una u otra de sus tres páginas
+        if self.apple && matches!(uso(0), 0xFF_0003 | 0xFF00_0003 | 0xFF01_0003) && !self.fn_.hay() {
+            (self.fn_, self.fn_id) = (Campo { bit: aqui, n: tam }, id);
+            return;
         }
         if pagina == 7 && !suelto && self.lista_n == 0 && tam == 8 {
             (self.lista, self.lista_n, self.teclado_id, self.teclado) = (aqui, cuantos, id, true);
@@ -216,7 +236,7 @@ impl Hid {
             return;
         }
         for c in (0..cuantos).filter(|_| tam == 1) {
-            if let Some(t) = de_sonido(uso(c) & 0xFFFF) && self.nsonido < 3 {
+            if let Some(t) = de_sonido(uso(c) & 0xFFFF, self.apple) && self.nsonido < 3 {
                 self.sonido_bits[self.nsonido] = (aqui.saturating_add(c), t);
                 (self.nsonido, self.sonido_id) = (self.nsonido + 1, id);
             }
@@ -230,8 +250,14 @@ impl Hid {
         }
         if self.con_sonido() && let Some(p) = quita_id(r, self.sonido_id) {
             self.sonido(p, &mut f);
-            if self.sonido_id != 0 {
+            if self.sonido_id != 0 && !self.trae_mas(self.sonido_id) {
                 return;
+            }
+        }
+        if self.fn_.hay() && let Some(p) = quita_id(r, self.fn_id) {
+            let fn_ = self.fn_.lee(p) != 0; // antes que las teclas: si vienen juntas, ya cuenta
+            if fn_ != core::mem::replace(&mut self.fn_baja, fn_) {
+                f(Suceso::Tecla { tecla: crate::apple::FN, baja: fn_ });
             }
         }
         if self.teclado && let Some(p) = quita_id(r, self.teclado_id) {
@@ -255,6 +281,10 @@ impl Hid {
         } else {
             Suceso::Raton { dx: self.x.con_signo(p), dy: self.y.con_signo(p), botones, rueda }
         });
+    }
+    /// Si en el informe de ese número viene algo más que las teclas de volumen. En los teclados de los MacBook, Expulsar va con las demás.
+    fn trae_mas(&self, id: u8) -> bool {
+        self.teclado && self.teclado_id == id || self.fn_.hay() && self.fn_id == id || self.mando && self.mando_id == id || self.hay_raton && self.raton_id == id
     }
     /// 8 bytes: los modificadores, uno sin usar y seis teclas.
     fn basico_(&mut self, r: &[u8], f: &mut impl FnMut(Suceso)) {
@@ -299,8 +329,11 @@ impl Hid {
         for k in self.bajas[..self.nbajas].iter().filter(|k| !hay[..n].contains(k)) {
             f(Suceso::Tecla { tecla: *k, baja: false });
         }
-        for k in hay[..n].iter().filter(|k| !self.bajas[..self.nbajas].contains(k)) {
-            f(Suceso::Tecla { tecla: *k, baja: true });
+        // en los de Apple, Ctrl y Alt antes que las demás: de ellos depende qué hace la fila de arriba
+        for modos in if self.apple { &[true, false][..] } else { &[false] } {
+            for k in hay[..n].iter().filter(|k| !self.bajas[..self.nbajas].contains(k) && (!self.apple || (**k >= 0xE0) == *modos)) {
+                f(Suceso::Tecla { tecla: *k, baja: true });
+            }
         }
         (self.bajas, self.nbajas) = (hay, n);
     }
@@ -327,7 +360,7 @@ impl Hid {
         let suelta = self.sonido_bits[..self.nsonido].iter().find(|(b, _)| Campo { bit: *b, n: 1 }.lee(p) != 0).map(|(_, t)| *t);
         let lista = (0..self.sonido_n).find_map(|i| {
             let v = Campo { bit: self.sonido_lista.bit + i * self.sonido_lista.n, n: self.sonido_lista.n }.lee(p) as i32;
-            (v != 0).then(|| de_sonido(v.wrapping_add(self.sonido_base) as u32)).flatten()
+            (v != 0).then(|| de_sonido(v.wrapping_add(self.sonido_base) as u32, self.apple)).flatten()
         });
         let t = suelta.or(lista).unwrap_or(0);
         if t != self.sonido_baja {
@@ -390,6 +423,23 @@ mod pruebas {
         h.describe(&[0x05, 0x0C, 0x09, 0x01, 0xA1, 0x01, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x03, 0x09, 0xE9, 0x09, 0xEA, 0x09, 0xE2, 0x81, 0x02, 0x95, 0x05, 0x81, 0x01, 0xC0]);
         assert_eq!(da(&mut h, &[4]), [Suceso::Tecla { tecla: 0x7F, baja: true }]);
         assert_eq!(da(&mut h, &[0]), [Suceso::Tecla { tecla: 0x7F, baja: false }]);
+    }
+    /// Todo en un solo informe con número: el volumen, y además un ratón o las teclas. Hasta la 0.9.3, lo de volumen tapaba lo demás.
+    #[test]
+    fn todo_en_un_informe() {
+        let volumen = [0x05, 0x0C, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x01, 0x09, 0xE9, 0x81, 0x02, 0x95, 0x07, 0x81, 0x01, 0xC0];
+        let teclas = [0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x03, 0x05, 0x07, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x19, 0x00, 0x2A, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x02, 0x81, 0x00];
+        let mut h = Hid::nuevo(false);
+        h.describe(&[&teclas[..], &volumen].concat());
+        assert_eq!((h.clase(), h.con_sonido(), h.largo(), h.numero()), (Clase::Teclado, true, 4, 3));
+        assert_eq!(da(&mut h, &[3, 4, 0, 1]), [Suceso::Tecla { tecla: 0x80, baja: true }, Suceso::Tecla { tecla: 4, baja: true }]);
+        assert_eq!(da(&mut h, &[3, 0, 0, 0]), [Suceso::Tecla { tecla: 0x80, baja: false }, Suceso::Tecla { tecla: 4, baja: false }]);
+        assert_eq!(da(&mut h, &[2, 4, 0, 1]), [], "de otro número");
+        let raton = [0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x85, 0x05, 0x09, 0x30, 0x09, 0x31, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x02, 0x81, 0x06];
+        let mut h = Hid::nuevo(false);
+        h.describe(&[&raton[..], &volumen].concat());
+        assert_eq!((h.clase(), h.con_sonido(), h.numero()), (Clase::Puntero, true, 5));
+        assert_eq!(da(&mut h, &[5, 3, 255, 1]), [Suceso::Tecla { tecla: 0x80, baja: true }, Suceso::Raton { dx: 3, dy: -1, botones: 0, rueda: 0 }]);
     }
     /// Con demasiadas teclas a la vez, el teclado solo cuenta los modificadores: soltar Mayús en ese momento tiene que notarse.
     #[test]

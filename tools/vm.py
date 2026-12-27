@@ -82,7 +82,7 @@ def btn(b, down):
     qmp('input-send-event', events=[{'type': 'btn', 'data': {'button': b, 'down': down}}]); time.sleep(0.08)
 def click(b='left'):
     btn(b, True); btn(b, False); time.sleep(0.12)
-KEYMAP = {'|': ('alt_r', '1'), ';': ('shift', 'comma'), 'ñ': 'semicolon', ' ': 'spc', '\n': 'ret', '.': 'dot', ',': 'comma', '-': 'slash', '/': ('shift', '7'), ':': ('shift', 'dot'), '_': ('shift', 'slash'), '=': ('shift', '0'), '?': ('shift', 'minus'), '"': ('shift', '2'), '*': ('shift', 'bracket_right'), '+': 'bracket_right', '(': ('shift', '8'), ')': ('shift', '9'), '<': 'less', '>': ('shift', 'less'), '@': ('alt_r', '2')}
+KEYMAP = {'$': ('shift', '4'), '|': ('alt_r', '1'), ';': ('shift', 'comma'), 'ñ': 'semicolon', ' ': 'spc', '\n': 'ret', '.': 'dot', ',': 'comma', '-': 'slash', '/': ('shift', '7'), ':': ('shift', 'dot'), '_': ('shift', 'slash'), '=': ('shift', '0'), '?': ('shift', 'minus'), '"': ('shift', '2'), '*': ('shift', 'bracket_right'), '+': 'bracket_right', '(': ('shift', '8'), ')': ('shift', '9'), '<': 'less', '>': ('shift', 'less'), '@': ('alt_r', '2')}
 def keys(names):
     qmp('send-key', keys=[{'type': 'qcode', 'data': n} for n in names]); time.sleep(0.09)
 def typ(t):

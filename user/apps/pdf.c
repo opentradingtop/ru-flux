@@ -87,7 +87,7 @@ static void draw(void) {
 static int maxy(void) { return MAX(0, ih_ + 20 - (W->h - TB - 22)); } static int maxx(void) { return MAX(0, iw_ + 20 - W->w); }
 static void clampv(void) { scy = MAX(0, MIN(scy, maxy())); scx = MAX(0, MIN(scx, maxx())); }
 static const char *base(void) { const char *b = strrchr(path, '/'); return b ? b + 1 : path; }
-static void save_text(void) { char p[320]; strcpy(p, path); char *dot = strrchr(p, '.'); if (dot) *dot = 0; strcat(p, ".txt"); sb_t b = {0}; sb_s(&b, ""); dump(&b); textof(cur); int e = z_writefile(p, b.p, b.n); free(b.p); snprintf(msg, 200, "%s %s", e ? z_errstr(e) : _("Texto guardado en"), e ? "" : p); }
+static void save_text(void) { char p[320]; strcpy(p, path); char *dot = strrchr(p, '.'); if (dot) *dot = 0; strcat(p, ".txt"); sb_t b = {0}; sb_s(&b, ""); dump(&b); textof(cur); int e = z_writefile(p, b.p, b.n); free(b.p); snprintf(msg, 200, "%s %s", e ? z_errstr(e) : _("Texto guardado en"), e ? "" : z_ruta(p)); }
 static int preg;   /* preguntar la contrasena aunque no haya ventana */
 static int open_(const char *p) {
     long n; u8 *d = z_readfile(p, &n); if (!d) { snprintf(msg, 200, "%s %s", _("No se puede abrir"), p); return -1; } int e; zpdf *q = zpdf_open(d, n, "", &e); char pw[64] = "";
@@ -149,7 +149,7 @@ static int escribe_pdf(const char *p) { u8 *d = 0; long n = rl_pdf(ED, &d); if (
 static void guardar(int como) {
     char p[300]; strncpy0(p, path, 300); if (como && !z_pick_save("Guardar PDF como", "pdf", p, 296)) return;
     int e = escribe_pdf(p); if (e && !como) { char d[200]; z_docdir(d); snprintf(p, 300, "%s/%s", d, base()); e = escribe_pdf(p); }   /* donde no se puede escribir (los ejemplos del sistema): a Documentos */
-    if (e) { snprintf(msg, 200, "%s: %s", _("No se ha podido guardar"), z_errstr(e)); return; } strncpy0(path, p, 300); zw_title(W->id, base()); snprintf(msg, 200, "%s %s", _("Guardado en"), p); }
+    if (e) { snprintf(msg, 200, "%s: %s", _("No se ha podido guardar"), z_errstr(e)); return; } strncpy0(path, p, 300); zw_title(W->id, base()); snprintf(msg, 200, "%s %s", _("Guardado en"), z_ruta(p)); }
 static int puede_dejar(void) { return !ED || !(rl_estado(ED) & 1) || ui_confirm("Lector PDF", "Hay cambios sin guardar. ¿Dejarlos sin guardar?"); }
 static void boton_guardar(void) { static const char *it[] = {"Guardar", "Guardar como...", "Guardar el texto"}; int sx, sy; zw_screen(W, bx(7), TB, &sx, &sy);
     int r = ED && !(EST & 2) ? ui_menu(sx, sy, it, 3) : 2; if (r == 0) guardar(0); else if (r == 1) guardar(1); else if (r == 2) save_text(); }

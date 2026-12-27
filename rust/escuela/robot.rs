@@ -5,25 +5,25 @@ use alloc::vec::Vec;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Bloque { Avanza, Izquierda, Derecha, /** tantas veces lo de dentro */ Repite(u8), /** mientras no haya un muro delante */ Mientras, /** acaba el último que se abrió */ Fin }
 use Bloque::*;
-pub struct Nivel { pub mapa: &'static [&'static str], /** cuántos bloques se pueden usar; Fin no cuenta */ pub limite: usize, /** los que se enseñan: 0 solo pasos, 1 también repite, 2 también mientras */ pub bloques: u8, pub es: &'static str, pub en: &'static str, solucion: &'static str }
-const fn n(mapa: &'static [&'static str], limite: usize, bloques: u8, solucion: &'static str, es: &'static str, en: &'static str) -> Nivel { Nivel { mapa, limite, bloques, es, en, solucion } }
+pub struct Nivel { pub mapa: &'static [&'static str], /** cuántos bloques se pueden usar; Fin no cuenta */ pub limite: usize, /** los que se enseñan: 0 solo pasos, 1 también repite, 2 también mientras */ pub bloques: u8, /** qué se aprende, en cada idioma */ pub dice: [&'static str; 3], solucion: &'static str }
+const fn n(mapa: &'static [&'static str], limite: usize, bloques: u8, solucion: &'static str, es: &'static str, en: &'static str, de: &'static str) -> Nivel { Nivel { mapa, limite, bloques, dice: [es, en, de], solucion } }
 /// `>` `<` `^` `v`: el robot y hacia dónde mira; `*`: estrella; `M`: meta; `#`: muro.
 pub const NIVELES: &[Nivel] = &[
-    n(&[">..M"], 3, 0, "AAA", "Pulsa «Avanza» tres veces y luego «En marcha».", "Press \"Forward\" three times and then \"Go\"."),
-    n(&[">..", "##.", "##M"], 5, 0, "AADAA", "Girar no mueve de casilla: solo cambia hacia dónde mira.", "Turning does not move: it only changes where it looks."),
-    n(&["*..M", ".###", "^###"], 6, 0, "AADAAA", "Hay que coger la estrella antes de llegar.", "Collect the star before you arrive."),
-    n(&["*.*", ".#.", ">.M"], 9, 0, "IAADAADAA", "El camino corto no vale: faltarían las estrellas.", "The short way will not do: the stars would be missing."),
-    n(&[">.#M", "#.#.", "#..."], 10, 0, "ADAAIAAIAA", "Piensa hacia dónde mira el robot en cada momento.", "Think about where the robot is looking at each moment."),
-    n(&[">.......M"], 2, 1, "8[A]", "Con dos bloques: repite 8 veces avanzar.", "With two blocks: repeat forward 8 times."),
-    n(&[">.###", "#..##", "##..#", "###..", "####M"], 5, 1, "4[ADAI]", "Mira qué trozo del camino es siempre igual.", "Look for the part of the path that is always the same."),
-    n(&[">..*", ".##.", ".##.", "*..*"], 5, 1, "3[AAAD]", "Un lado y girar, un lado y girar...", "One side and turn, one side and turn..."),
-    n(&[">...*", ".###.", ".###.", ".###.", "*...*"], 4, 1, "3[4[A]D]", "Se puede poner un repite dentro de otro.", "You can put a repeat inside another."),
-    n(&[">..####", "##.####", "##...##", "####.##", "####...", "######.", "######M"], 7, 1, "3[AADAAI]", "Los escalones ahora son de dos.", "The steps are two squares long now."),
-    n(&[">......", "######.", "######.", "######M"], 5, 2, "W[A]DW[A]", "«Mientras haya camino» avanza hasta el muro sin contar.", "\"While the way is clear\" goes to the wall without counting."),
-    n(&[">....*", ".####.", ".####.", "*....*"], 4, 2, "3[W[A]D]", "Los lados no miden lo mismo: contar no sirve.", "The sides are not the same length: counting will not help."),
-    n(&[">...####", "###.####", "###...##", "#####.##", "#####.##", "#####..M"], 7, 2, "3[W[A]DW[A]I]", "Escalones desiguales.", "Uneven steps."),
-    n(&[">......", "######.", "*....#.", ".###.#.", ".#M..#.", ".#####.", "*.....*"], 4, 2, "7[W[A]D]", "Una espiral entera con cuatro bloques.", "A whole spiral with four blocks."),
-    n(&[">***", "****", "****", "****"], 11, 2, "2[W[A]DADW[A]IAI]", "Recógelas todas, como quien siega un campo.", "Collect them all, like mowing a field."),
+    n(&[">..M"], 3, 0, "AAA", "Pulsa «Avanza» tres veces y luego «En marcha».", "Press \"Forward\" three times and then \"Go\".", "Drücke dreimal »Vorwärts« und dann »Los«."),
+    n(&[">..", "##.", "##M"], 5, 0, "AADAA", "Girar no mueve de casilla: solo cambia hacia dónde mira.", "Turning does not move: it only changes where it looks.", "Beim Drehen bleibt er im selben Feld: Es ändert nur, wohin er schaut."),
+    n(&["*..M", ".###", "^###"], 6, 0, "AADAAA", "Hay que coger la estrella antes de llegar.", "Collect the star before you arrive.", "Erst den Stern holen, dann ankommen."),
+    n(&["*.*", ".#.", ">.M"], 9, 0, "IAADAADAA", "El camino corto no vale: faltarían las estrellas.", "The short way will not do: the stars would be missing.", "Der kurze Weg gilt nicht: Dann fehlen die Sterne."),
+    n(&[">.#M", "#.#.", "#..."], 10, 0, "ADAAIAAIAA", "Piensa hacia dónde mira el robot en cada momento.", "Think about where the robot is looking at each moment.", "Überlege in jedem Moment, wohin der Roboter schaut."),
+    n(&[">.......M"], 2, 1, "8[A]", "Con dos bloques: repite 8 veces avanzar.", "With two blocks: repeat forward 8 times.", "Mit zwei Blöcken: 8-mal vorwärts wiederholen."),
+    n(&[">.###", "#..##", "##..#", "###..", "####M"], 5, 1, "4[ADAI]", "Mira qué trozo del camino es siempre igual.", "Look for the part of the path that is always the same.", "Schau, welches Stück des Weges immer gleich ist."),
+    n(&[">..*", ".##.", ".##.", "*..*"], 5, 1, "3[AAAD]", "Un lado y girar, un lado y girar...", "One side and turn, one side and turn...", "Eine Seite und drehen, eine Seite und drehen..."),
+    n(&[">...*", ".###.", ".###.", ".###.", "*...*"], 4, 1, "3[4[A]D]", "Se puede poner un repite dentro de otro.", "You can put a repeat inside another.", "Man kann eine Wiederholung in eine andere setzen."),
+    n(&[">..####", "##.####", "##...##", "####.##", "####...", "######.", "######M"], 7, 1, "3[AADAAI]", "Los escalones ahora son de dos.", "The steps are two squares long now.", "Die Stufen sind jetzt zwei Felder lang."),
+    n(&[">......", "######.", "######.", "######M"], 5, 2, "W[A]DW[A]", "«Mientras haya camino» avanza hasta el muro sin contar.", "\"While the way is clear\" goes to the wall without counting.", "»Solange der Weg frei ist« geht bis zur Wand, ohne zu zählen."),
+    n(&[">....*", ".####.", ".####.", "*....*"], 4, 2, "3[W[A]D]", "Los lados no miden lo mismo: contar no sirve.", "The sides are not the same length: counting will not help.", "Die Seiten sind nicht gleich lang: Zählen hilft nicht."),
+    n(&[">...####", "###.####", "###...##", "#####.##", "#####.##", "#####..M"], 7, 2, "3[W[A]DW[A]I]", "Escalones desiguales.", "Uneven steps.", "Ungleiche Stufen."),
+    n(&[">......", "######.", "*....#.", ".###.#.", ".#M..#.", ".#####.", "*.....*"], 4, 2, "7[W[A]D]", "Una espiral entera con cuatro bloques.", "A whole spiral with four blocks.", "Eine ganze Spirale mit vier Blöcken."),
+    n(&[">***", "****", "****", "****"], 11, 2, "2[W[A]DADW[A]IAI]", "Recógelas todas, como quien siega un campo.", "Collect them all, like mowing a field.", "Sammle alle ein, wie beim Mähen eines Feldes."),
 ];
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Robot { pub x: i32, pub y: i32, /** 0 arriba, 1 derecha, 2 abajo, 3 izquierda */ pub mira: u8 }

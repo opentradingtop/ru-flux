@@ -18,6 +18,14 @@ pub mod mapa;
 pub mod mates;
 pub mod robot;
 
+/// El idioma en que se pregunta.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Habla { Es, En, De }
+impl Habla {
+    pub const TODAS: [Habla; 3] = [Habla::Es, Habla::En, Habla::De];
+    /// La coma de los decimales.
+    pub fn coma(self) -> char { if self == Habla::En { '.' } else { ',' } }
+}
 /// Números al azar (xorshift). La semilla la da quien llama: con la misma salen las mismas preguntas.
 pub struct Azar(u64);
 impl Azar {
@@ -79,16 +87,16 @@ impl Materia {
 }
 /// Un ejercicio o un juego. Los juegos llevan `juego`; los ejercicios, preguntas.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Actividad { pub id: &'static str, pub es: &'static str, pub en: &'static str, pub desde: u32, pub hasta: u32, pub juego: Option<juegos::Juego> }
-pub(crate) const fn act(id: &'static str, es: &'static str, en: &'static str, desde: u32, hasta: u32) -> Actividad { Actividad { id, es, en, desde, hasta, juego: None } }
+pub struct Actividad { pub id: &'static str, /** en español, en inglés y en alemán */ pub nombre: [&'static str; 3], pub desde: u32, pub hasta: u32, pub juego: Option<juegos::Juego> }
+pub(crate) const fn act(id: &'static str, es: &'static str, en: &'static str, de: &'static str, desde: u32, hasta: u32) -> Actividad { Actividad { id, nombre: [es, en, de], desde, hasta, juego: None } }
 
 /// Una pregunta de esa actividad. `nivel` va de 0 a 2: sube con los aciertos seguidos.
-pub fn pregunta(id: &str, edad: u32, nivel: u32, es: bool, r: &mut Azar) -> Option<Pregunta> {
+pub fn pregunta(id: &str, edad: u32, nivel: u32, idi: Habla, r: &mut Azar) -> Option<Pregunta> {
     let (m, a) = id.split_once('.')?;
-    Some(match m { "mat" => mates::pregunta(a, edad, nivel, es, r), "ing" => ingles::pregunta(a, edad, nivel, es, r), "len" => lengua::pregunta(a, edad, nivel, es, r), "geo" => geografia::pregunta(a, edad, nivel, es, r), "inf" => informatica::pregunta(a, edad, nivel, es, r), _ => return None }?)
+    Some(match m { "mat" => mates::pregunta(a, edad, nivel, idi, r), "ing" => ingles::pregunta(a, edad, nivel, idi, r), "len" => lengua::pregunta(a, edad, nivel, idi, r), "geo" => geografia::pregunta(a, edad, nivel, idi, r), "inf" => informatica::pregunta(a, edad, nivel, idi, r), _ => return None }?)
 }
 /// La frase en su idioma.
-pub(crate) fn di(es: bool, a: &'static str, b: &'static str) -> &'static str { if es { a } else { b } }
+pub fn di<'a>(idi: Habla, a: &'a str, b: &'a str, c: &'a str) -> &'a str { [a, b, c][idi as usize] }
 /// Opciones barajadas: la buena y hasta tres malas distintas.
 pub(crate) fn opciones(buena: String, malas: Vec<String>, r: &mut Azar) -> Responde {
     let mut t: Vec<String> = Vec::new();
@@ -133,18 +141,18 @@ mod pruebas {
     use super::*;
     use std::collections::HashSet;
     const TODAS: [Materia; 6] = [Materia::Mates, Materia::Ingles, Materia::Lengua, Materia::Geografia, Materia::Informatica, Materia::Juegos];
-    /// Miles de preguntas de cada clase, en los dos idiomas y a todas las edades: que se puedan contestar y que no haya dos respuestas buenas.
+    /// Miles de preguntas de cada clase, en los tres idiomas y a todas las edades: que se puedan contestar y que no haya dos respuestas buenas.
     fn se_pueden_contestar(m: Materia) {
         let mut ids = HashSet::new();
         { for a in m.actividades() {
-            assert!((8..=14).contains(&a.desde) && a.desde <= a.hasta && a.hasta <= 14 && !a.es.is_empty() && !a.en.is_empty(), "{a:?}");
+            assert!((8..=14).contains(&a.desde) && a.desde <= a.hasta && a.hasta <= 14 && a.nombre.iter().all(|n| !n.is_empty()), "{a:?}");
             if a.juego.is_some() { continue; }
             assert!(ids.insert(a.id), "repetida {}", a.id);
-            for edad in a.desde..=a.hasta { for nivel in 0..3 { for es in [true, false] {
-                let mut r = Azar::nuevo((edad * 31 + nivel) as u64 * 7919 + es as u64);
+            for edad in a.desde..=a.hasta { for nivel in 0..3 { for idi in Habla::TODAS {
+                let mut r = Azar::nuevo((edad * 31 + nivel) as u64 * 7919 + idi as u64);
                 let mut vistas = HashSet::new();
                 for _ in 0..120 {
-                    let p = pregunta(a.id, edad, nivel, es, &mut r).unwrap_or_else(|| panic!("{} no da preguntas a los {edad}", a.id));
+                    let p = pregunta(a.id, edad, nivel, idi, &mut r).unwrap_or_else(|| panic!("{} no da preguntas a los {edad}", a.id));
                     assert!(!p.pide.is_empty(), "{}", a.id);
                     match &p.responde {
                         Responde::Opciones { textos, bien } => {

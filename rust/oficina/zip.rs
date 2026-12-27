@@ -40,6 +40,9 @@ pub fn saca(z: &[u8], nombre: &str) -> Option<Vec<u8>> {
     }
 }
 
+/// Descomprime deflate a secas, hasta `tope`; y si ha llegado bien al final.
+pub fn infla(d: &[u8], tope: usize) -> (Vec<u8>, bool) { ru_pdf::inflar::inflar_crudo(d, tope) }
+
 pub fn crc32(d: &[u8]) -> u32 {
     let mut t = [0u32; 256];
     for (i, e) in t.iter_mut().enumerate() {

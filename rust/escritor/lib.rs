@@ -13,5 +13,14 @@ pub mod odt;
 pub mod pdf;
 pub mod pinta;
 pub mod texto;
+
+/// El idioma de lo que escribe el propio Escritor en la hoja: 0 español, 1 inglés, 2 alemán.
+static IDIOMA: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+pub fn pon_idioma(n: u8) { IDIOMA.store(n.min(2), core::sync::atomic::Ordering::Relaxed); }
+/// El letrero de un hueco para firmar.
+pub(crate) fn letrero_firma(nombre: &str) -> alloc::string::String {
+    let f = ["Firma", "Signature", "Unterschrift"][IDIOMA.load(core::sync::atomic::Ordering::Relaxed) as usize];
+    if nombre.is_empty() { f.into() } else { alloc::format!("{f}: {nombre}") }
+}
 #[cfg(test)]
 mod pruebas;

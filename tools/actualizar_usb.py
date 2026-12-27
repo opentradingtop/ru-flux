@@ -3,17 +3,21 @@
 deja los archivos, los ajustes y los programas instalados como estaban (macOS).
   tools/actualizar-usb.sh /dev/diskN              con lo compilado en build/
   DE=carpeta tools/actualizar-usb.sh /dev/diskN   KERNEL.BIN e INITRD.BIN de otra carpeta; si dentro hay una carpeta FIRMWARE, sus
-                                                  archivos (los programas de las tarjetas WiFi) van a ZUNZUN/FIRMWARE
+                                                  archivos (los programas de las tarjetas WiFi) van a ZUNZUN/FIRMWARE; y si
+                                                  estan KERNEL32.BIN e INITRD32.BIN, se cambia tambien el sistema de 32 bits
+  MAC=1 ... tools/actualizar-usb.sh /dev/diskN    ademas le cambia el formato por el que ensenan los Mac al arrancar, sin borrar nada
+                                                  (tools/formato_mac.py). Las que ya lo llevan lo conservan sin pedirlo
 IMAGEN=1 es para ensayar: el disco es una imagen conectada con hdiutil, que no necesita permisos.
 
-El arranque BIOS no busca el sistema por su nombre: lleva apuntado en el sector 1 donde empieza cada archivo y cuanto ocupa, y lo lee
+El arranque BIOS no busca el sistema por su nombre: lleva apuntado en el sector 1 (el 34 con formato de Mac) donde empieza cada archivo y cuanto ocupa, y lo lee
 del tiron. Asi que cada uno tiene que quedar en un solo trozo, y macOS, que empieza siempre por los huecos del principio, lo parte si no
 caben. Aqui se mira en la tabla del disco cuanto suman los huecos que hay antes del primero donde cabe todo, se tapan mientras se copia,
 y se comprueba en el propio disco antes de cambiar ningun nombre. Lo ultimo que cambia es el arranque: si algo falla antes, la memoria
 sigue arrancando lo de siempre."""
 import os, plistlib, re, socket, struct, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import formato_mac
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); os.environ['COPYFILE_DISABLE'] = '1'
-DISCO = sys.argv[1] if len(sys.argv) == 2 else ''; DE = os.environ.get('DE', 'build'); IMAGEN = bool(os.environ.get('IMAGEN')); MB = 1 << 20
+DISCO = sys.argv[1] if len(sys.argv) == 2 else ''; DE = os.environ.get('DE', 'build'); IMAGEN = bool(os.environ.get('IMAGEN')); MAC = bool(os.environ.get('MAC')); MB = 1 << 20
 def mal(q): sys.exit(f'ERROR: {q}')
 def di(q): print(q, flush=True)
 def orden(*a): return subprocess.run(a, capture_output=True, text=True)
@@ -29,7 +33,8 @@ def abre(modo):
     try: fds = socket.recv_fds(a, 1024, 1)[1]
     except OSError: fds = []
     p.wait(); a.close()
-    if not fds: mal('macOS no ha dado permiso para leer el disco' if modo == os.O_RDONLY else 'macOS no ha dado permiso para escribir el arranque')
+    que = 'leer el disco' if modo == os.O_RDONLY else 'escribir el arranque. El sistema nuevo ya esta copiado, pero la memoria esta a medias: repite la actualizacion'
+    if not fds: mal(f'macOS no ha dado permiso, o el disco sigue ocupado (authopen acaba con {p.returncode}), para {que}')
     return fds[0]
 def monta():
     for _ in range(10):
@@ -38,17 +43,20 @@ def monta():
         orden('diskutil', 'mount', VOL); time.sleep(0.5)
     mal('no se puede montar la memoria')
 def suelta():
+    """Que macOS suelte la memoria. Con formato de Mac son dos volumenes, y con cualquiera de ellos montado no deja escribir en el disco."""
     for _ in range(10):
-        if not info(VOL).get('MountPoint'): return
-        orden('diskutil', 'unmount', VOL); time.sleep(1)
+        if not any(info(DISCO + s).get('MountPoint') for s in ('s1', 's2')): return
+        orden('diskutil', 'unmountDisk', DISCO); time.sleep(1)
     mal('macOS no suelta la memoria: cierra lo que la este usando')
 
 class Fat:
     """La particion, leida del disco sin pasar por macOS."""
     def __init__(s, fd):
         s.fd = fd; s.m = os.pread(fd, MB, 0); v = os.pread(fd, 512, 2048 * 512)
-        if s.m[510:512] != b'\x55\xAA' or s.m[512:520] != b'ZZBOOT01': mal('no es una memoria de Ru Flux')
-        if s.m[450] not in (0x0B, 0x0C) or struct.unpack_from('<I', s.m, 454)[0] != 2048 or v[11:13] != b'\x00\x02': mal('la particion no tiene la forma esperada')
+        s.gpt = s.m[512:520] == b'EFI PART'; s.dos = 34 * 512 if s.gpt else 512          # donde esta la segunda parte del arranque BIOS
+        if s.m[510:512] != b'\x55\xAA' or s.m[s.dos:s.dos + 8] != b'ZZBOOT01': mal('no es una memoria de Ru Flux')
+        if s.gpt and struct.unpack_from('<Q', s.m, 1024 + 32)[0] != 2048 or v[11:13] != b'\x00\x02': mal('la particion no tiene la forma esperada')
+        if not s.gpt and s.m[450] not in (0x0B, 0x0C) or not s.gpt and struct.unpack_from('<I', s.m, 454)[0] != 2048: mal('la particion no tiene la forma esperada')
         s.spc = v[13]; res = struct.unpack_from('<H', v, 14)[0]; fz = struct.unpack_from('<I', v, 36)[0]; s.raiz = struct.unpack_from('<I', v, 44)[0]
         s.datos = 2048 + res + v[16] * fz; s.cs = s.spc * 512; s.n = (struct.unpack_from('<I', v, 32)[0] - (s.datos - 2048)) // s.spc + 2
         s.f = [x & 0x0FFFFFFF for x in struct.unpack(f'<{fz * 128}I', s.lee(2048 + res, fz * 512))][:s.n]
@@ -109,9 +117,22 @@ kern, ird = (open(os.path.join(DE, n), 'rb').read() for n in ('KERNEL.BIN', 'INI
 if kern[:8] != b'ZUNKERN1' or ird[:4] != b'ZRD1' or boot[512:520] != b'ZZBOOT01' or len(boot) > MB: mal('los archivos nuevos no son un Ru Flux')
 V = monta(); Z = os.path.join(V, 'ZUNZUN')
 if not all(os.path.exists(os.path.join(Z, n)) for n in ('KERNEL.BIN', 'INITRD.BIN')): mal(f'en {DISCO} no hay un Ru Flux')
-nuevos = {'INITRD': ird, 'KERNEL': kern}; NEW = {f'{n:8}NEW'.encode(): b for n, b in nuevos.items()}; BIN = {f'{n:8}BIN'.encode(): b for n, b in nuevos.items()}
+nuevos = {'INITRD': ird, 'KERNEL': kern}
+if os.path.exists(os.path.join(DE, 'KERNEL32.BIN')):   # y el sistema de 32 bits, si viene; si no, el que lleve la memoria se queda como esta
+    k32, i32 = (open(os.path.join(DE, n), 'rb').read() for n in ('KERNEL32.BIN', 'INITRD32.BIN'))
+    if k32[:8] != b'ZUNKERN1' or i32[:4] != b'ZRD1': mal('el sistema de 32 bits nuevo no es el que tiene que ser')
+    nuevos |= {'INITRD32': i32, 'KERNEL32': k32}
+NEW = {f'{n:8}NEW'.encode(): b for n, b in nuevos.items()}; BIN = {f'{n:8}BIN'.encode(): b for n, b in nuevos.items()}
 di(f'Memoria: {V}. macOS puede pedir tu contrasena para leer el disco.'); fd = abre(os.O_RDONLY)
-hace_falta = len(ird) + len(kern) + 4 * MB
+hace_falta = sum(len(b) for b in nuevos.values()) + 4 * MB
+SECTORES = i['TotalSize'] // 512; mac = MAC or Fat(fd).gpt; version = re.search(r'"(\d+\.\d+\.\d+)"', open('user/lib/version.h', encoding='utf8').read()).group(1)
+def recorte():
+    try: return formato_mac.recorta(Fat(fd).lee, SECTORES)
+    except RuntimeError as x: mal(f'{x}. La memoria sigue con su sistema de antes')
+if mac:
+    try: vol = formato_mac.volumen(efi, version)          # antes de tocar nada, por si algo no sale
+    except (RuntimeError, OSError) as x: mal(f'no se puede preparar el arranque de Mac: {x}')
+    recorte()
 borra(*(os.path.join(Z, n + '.NEW') for n in nuevos), *(os.path.join(Z, n + '.BIN.NEW') for n in nuevos), os.path.join(Z, 'HUECOS.TMP'))
 for vez in range(5):
     suelta(); time.sleep(2); f = Fat(fd); tapa = f.relleno(hace_falta); V = monta(); Z = os.path.join(V, 'ZUNZUN'); H = os.path.join(Z, 'HUECOS.TMP')
@@ -125,11 +146,11 @@ for vez in range(5):
     finally: borra(H)
     suelta(); f, r = mira(fd, NEW)
     if all(x[0] for x in r.values()): break
-    di('  ha quedado ' + ', '.join(f'{n.decode()[:6]} {x[1] or "bien"}' for n, x in r.items()) + ': se prueba otra vez')
+    di('  ha quedado ' + ', '.join(f'{n.decode()[:8].strip()} {x[1] or "bien"}' for n, x in r.items()) + ': se prueba otra vez')
     # lo copiado se queda ocupando su sitio mientras se prueba en otro
-    Z = os.path.join(monta(), 'ZUNZUN'); [os.rename(os.path.join(Z, n + '.NEW'), os.path.join(Z, f'{n[:3]}{vez}.OLD')) for n in nuevos]
+    Z = os.path.join(monta(), 'ZUNZUN'); [os.rename(os.path.join(Z, n + '.NEW'), os.path.join(Z, f'{n[0]}{n[-2:]}{vez}.OLD')) for n in nuevos]
 else: mal('no hay manera de que quede seguido. La memoria sigue con su sistema de antes')
-di('Cambiando el sistema...'); V = monta(); Z = os.path.join(V, 'ZUNZUN'); borra(*(os.path.join(Z, f'{n[:3]}{k}.OLD') for n in nuevos for k in range(vez)))
+di('Cambiando el sistema...'); V = monta(); Z = os.path.join(V, 'ZUNZUN'); borra(*(os.path.join(Z, f'{n[0]}{n[-2:]}{k}.OLD') for n in nuevos for k in range(vez)))
 # antes de cambiar nada: si esto falla, la memoria sigue como estaba
 for n in sorted(os.listdir(os.path.join(DE, 'FIRMWARE'))) if os.path.isdir(os.path.join(DE, 'FIRMWARE')) else []:
     if n.startswith('.'): continue
@@ -145,13 +166,23 @@ e = os.path.join(V, 'EFI/BOOT/BOOTX64.EFI')
 if open(e, 'rb').read() != efi: escribe(e[:-3] + 'NEW', efi); cambia(e[:-3] + 'NEW', e)
 suelta(); f, r = mira(fd, BIN)
 if not all(x[0] for x in r.values()): mal('el sistema nuevo no ha quedado bien: ' + str(r))
-campos = []
-for n in ('KERNEL', 'INITRD'): s0 = r[f'{n:8}BIN'.encode()][0]; campos += [s0, (len(nuevos[n]) + 511) // 512]; di(f'{n}.BIN: sector {s0}, {campos[-1]} sectores, en un trozo e identico')
-s = bytearray(f.m); s[:len(boot)] = boot; s[440:512] = f.m[440:512]         # la firma del disco y la tabla de particiones, como estaban
-struct.pack_into('<IIII', s, 520, *campos); s[536:552] = f.m[536:552]       # y el sistema de 32 bits, si lo lleva
+def donde(*nombres):
+    c = []
+    for n in nombres: s0 = r[f'{n:8}BIN'.encode()][0]; c += [s0, (len(nuevos[n]) + 511) // 512]; di(f'{n}.BIN: sector {s0}, {c[-1]} sectores, en un trozo e identico')
+    return c
+campos = donde('KERNEL', 'INITRD'); de32 = struct.pack('<IIII', *donde('KERNEL32', 'INITRD32')) if 'KERNEL32' in nuevos else None
+cambios = []
+if mac:
+    cambios = recorte(); s, cola = formato_mac.primero(f.m, boot, de32 or f.m[f.dos + 24:f.dos + 40], campos, SECTORES, vol); cambios.append((SECTORES - formato_mac.COLA, cola)); di('Formato de Mac: reparto GUID y volumen de arranque de Apple.')
+else:
+    s = bytearray(f.m); s[:len(boot)] = boot; s[440:512] = f.m[440:512]         # la firma del disco y la tabla de particiones, como estaban
+    struct.pack_into('<IIII', s, 520, *campos); s[536:552] = de32 or f.m[536:552]   # y el sistema de 32 bits, si lo lleva
+cambios.append((0, bytes(s)))                                                   # el primer mega, lo ultimo: hasta entonces sigue el reparto de antes
 di(f'Ajustando el arranque ({sum(a != b for a, b in zip(s, f.m))} bytes). macOS puede pedir tu contrasena otra vez.')
-w = abre(os.O_RDWR)
-if os.pwrite(w, bytes(s), 0) != MB: mal('no se ha podido escribir el arranque: repite la actualizacion')
+suelta(); w = abre(os.O_RDWR)
+for sector, b in cambios:
+    if os.pwrite(w, b, sector * 512) != len(b): mal('no se ha podido escribir el arranque: repite la actualizacion')
 os.close(w); time.sleep(1)
-if os.pread(fd, MB, 0) != bytes(s): mal('el arranque no ha quedado bien: repite la actualizacion')
+for sector, b in cambios:
+    if os.pread(fd, len(b), sector * 512) != b: mal('el arranque no ha quedado bien: repite la actualizacion')
 os.close(fd); di('Actualizacion correcta.')

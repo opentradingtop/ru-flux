@@ -1,0 +1,75 @@
+--- a/hw/misc/applesmc.c	2026-10-28 20:57:39
++++ b/hw/misc/applesmc.c	2026-12-24 08:29:22
+@@ -125,6 +125,8 @@
+ 
+     smc_debug("CMD received: 0x%02x\n", (uint8_t)val);
+     switch (val) {
++    case APPLESMC_WRITE_CMD:
++    case APPLESMC_GET_KEY_TYPE_CMD:
+     case APPLESMC_READ_CMD:
+         /* did last command run through OK? */
+         if (status == APPLESMC_ST_CMD_DONE || status == APPLESMC_ST_NEW_CMD) {
+@@ -157,6 +159,19 @@
+     return NULL;
+ }
+ 
++/* Ru Flux: RU_SMC="B0RM=0dac,LKSB=0000,..." anade claves, que tambien se pueden escribir (y lo dice) */
++static void ru_smc_escribe(AppleSMCState *s, uint8_t val)
++{
++    const struct AppleSMCData *d = applesmc_find_key(s);
++    if (s->read_pos == 4) {
++        s->data_len = val; s->data_pos = 0; s->status = d && val == d->len ? APPLESMC_ST_ACK : APPLESMC_ST_CMD_DONE;
++        s->status_1e = d ? APPLESMC_ST_CMD_DONE : APPLESMC_ST_1E_NOEXIST; return;
++    }
++    if (!d || !(s->status & APPLESMC_ST_ACK)) return;
++    ((char *)d->data)[s->data_pos++] = val; if (s->data_pos < s->data_len) return;
++    s->status = APPLESMC_ST_CMD_DONE; fprintf(stderr, "smc: %.4s =", s->key); for (int i = 0; i < d->len; i++) fprintf(stderr, " %02x", (uint8_t)d->data[i]); fprintf(stderr, "\n");
++}
++
+ static void applesmc_io_data_write(void *opaque, hwaddr addr, uint64_t val,
+                                    unsigned size)
+ {
+@@ -165,6 +180,23 @@
+ 
+     smc_debug("DATA received: 0x%02x\n", (uint8_t)val);
+     switch (s->cmd) {
++    case APPLESMC_WRITE_CMD:
++        if (s->read_pos >= 4) {
++            ru_smc_escribe(s, val);
++        } else {
++            s->key[s->read_pos] = val; s->status = APPLESMC_ST_ACK;
++        }
++        s->read_pos = MIN(s->read_pos + 1, 5);
++        break;
++    case APPLESMC_GET_KEY_TYPE_CMD:
++        if (s->read_pos < 4) {
++            s->key[s->read_pos] = val; s->status = APPLESMC_ST_ACK;
++        } else if (s->read_pos == 4) {
++            d = applesmc_find_key(s); s->status = d ? APPLESMC_ST_ACK | APPLESMC_ST_DATA_READY : APPLESMC_ST_CMD_DONE; s->status_1e = d ? 0 : APPLESMC_ST_1E_NOEXIST;
++            if (d) { memcpy(s->data, "\0ui8 \xd0", 6); s->data[0] = d->len; s->data_len = 6; s->data_pos = 0; }
++        }
++        s->read_pos++;
++        break;
+     case APPLESMC_READ_CMD:
+         if ((s->status & 0x0f) == APPLESMC_ST_CMD_DONE) {
+             break;
+@@ -207,6 +239,7 @@
+     AppleSMCState *s = opaque;
+ 
+     switch (s->cmd) {
++    case APPLESMC_GET_KEY_TYPE_CMD:
+     case APPLESMC_READ_CMD:
+         if (!(s->status & APPLESMC_ST_DATA_READY)) {
+             break;
+@@ -330,6 +363,11 @@
+     }
+ 
+     QLIST_INIT(&s->data_def);
++    for (const char *p = getenv("RU_SMC"); p && strlen(p) > 6; p += *p == ',') {
++        const char *k = p; uint8_t *v = g_malloc0(32); int n = 0; unsigned b;
++        for (p += 5; n < 32 && sscanf(p, "%2x", &b) == 1; p += 2) v[n++] = b;
++        applesmc_add_key(s, g_strndup(k, 4), n, (char *)v);
++    }
+     applesmc_add_key(s, "REV ", 6, "\x01\x13\x0f\x00\x00\x03");
+     applesmc_add_key(s, "OSK0", 32, s->osk);
+     applesmc_add_key(s, "OSK1", 32, s->osk + 32);

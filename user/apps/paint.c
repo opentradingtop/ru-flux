@@ -27,6 +27,7 @@ static void paste_img(void) { int w, h; u32 *px = z_clip_get_img(&w, &h); if (!p
 static void canvas_menu(int x, int y) { int sx, sy; zw_screen(W, x, y, &sx, &sy); static const char *it[] = {"Pegar imagen", "Copiar el dibujo", "Deshacer"}; int r = ui_menu(sx, sy, it, 3); if (r == 0) paste_img(); else if (r == 1) z_clip_set_img(C, CW_, CH_); else if (r == 2) memcpy(C, undo, CW_ * CH_ * 4); }
 static void print_(void) { const char *n = strrchr(path, '/'); zp_print_image(n ? n + 1 : "Pintar", C, CW_, CH_); }
 int main(const char *a) {
+    z_theme_get(&TH); snprintf(path, 256, "/sys/%s.bmp", Z3("dibujo", "drawing", "Zeichnung"));
     W = zw_new("Pintar", -1, 0, TW + CW_, CH_, WF_DECOR); C = malloc(CW_ * CH_ * 4); undo = malloc(CW_ * CH_ * 4); memset(C, 255, CW_ * CH_ * 4); memcpy(undo, C, CW_ * CH_ * 4);
     CV.w = CW_; CV.h = CH_; CV.px = C; zw_noclip(&CV); ui(); blit(); zw_present(W); zevent e;
     for (;;) { if (!z_event(&e, -1)) continue; if (e.type == EV_REDRAW) { ui(); blit(); zw_present(W); continue; } if (e.type == EV_CLOSE) return 0; int cx = e.x - TW, cy = e.y;

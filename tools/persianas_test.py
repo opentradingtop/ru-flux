@@ -11,11 +11,11 @@ def plan(W, H, sc, abiertas):   # lo mismo que layout() de desktop.c: el ancho y
     IH = 22 if sc == 0 else 68 if sc == 2 else 50; rows = max(1, (H - 32 - 38) // IH); IW = 136 if sc == 0 else 108
     def pon(cw, res):
         col, x = -1, []
-        for f, n in enumerate(N): col += 1; x.append(12 + col * cw); col += (n - 1) // rows if res or f in abiertas else 0
+        for f, n in enumerate(N): col += 1; x.append(28 + col * cw); col += (n - 1) // rows if res or f in abiertas else 0
         return x, col + 1
     x, n = pon(IW, 1)
-    if 12 + n * IW <= W: return IW, x, 1
-    n = pon(IW, 0)[1]; cw = max(48, min(IW, (W - 12) // n)); return cw, pon(cw, 0)[0], cw >= (96 if sc == 0 else 76)
+    if 28 + n * IW <= W: return IW, x, 1
+    n = pon(IW, 0)[1]; cw = max(48, min(IW, (W - 28) // n)); return cw, pon(cw, 0)[0], cw >= (96 if sc == 0 else 76)
 def caso(k, i):
     W, H, sc, idi = CASOS[k]; img = disco(out, k, {'ZUNZUN/TEMA.TXT': (TEMA % sc).encode(), 'ESCRITORIO/Notas de clase.txt': b'x', 'ESCRITORIO/Fotos/a.txt': b'x', 'ESCRITORIO/Uno.txt': b'x'}, f'idioma={idi}\nterminal_logo=0\n')
     ab, pasos, espera = {len(FAM)}, [], []

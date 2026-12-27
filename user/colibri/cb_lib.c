@@ -108,6 +108,7 @@ static int define_from_desc(cb_rt *R, cb_obj *o, cbv k, cbv d) {
         if ((has & 64) && cb_same_value(val, ov, 0)) return 0;
         cb_throw(R, 1, "Cannot redefine property"); return -1; }
     if (has & (128 | 256)) { cb_define_acc(R, o, k, (has & 128) ? get : (ex && (of & PF_ACC) ? og : CB_UNDEF), (has & 256) ? set : (ex && (of & PF_ACC) ? os : CB_UNDEF), ((has & PF_E) ? fl & PF_E : ex ? of & PF_E : 0) | ((has & PF_C) ? fl & PF_C : ex ? of & PF_C : 0)); return 0; }
+    if (ex && (of & PF_ACC) && !(has & (64 | PF_W))) { cb_define_acc(R, o, k, og, os, ((has & PF_E) ? fl : of) & PF_E | ((has & PF_C) ? fl : of) & PF_C); return 0; }   /* sigue siendo de lectura y escritura por funciones */
     u32 nf = ((has & PF_W) ? fl & PF_W : ex && !(of & PF_ACC) ? of & PF_W : 0) | ((has & PF_E) ? fl & PF_E : ex ? of & PF_E : 0) | ((has & PF_C) ? fl & PF_C : ex ? of & PF_C : 0);
     if (!ex && !o->ext) { cb_throw(R, 1, "Cannot define property, object is not extensible"); return -1; }
     return cb_define(R, o, k, (has & 64) ? val : ex && !(of & PF_ACC) ? ov : CB_UNDEF, nf); }

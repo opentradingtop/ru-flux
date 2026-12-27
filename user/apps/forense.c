@@ -70,12 +70,12 @@ static void analyze(void) {
     rl = 0; rep[0] = 0; equipo[0] = 0; owner[0] = 0; nuser = 0; casedir[0] = 0; scroll = 0; if (sel < 0 || sel >= nsy) return; sys_t *s = &SY[sel];
     zntfs *z = zn_open(rd, s->disk, s->lba); if (!z) { add("%s\n", _("No se puede leer el volumen NTFS.")); return; }
     char t[300], d1[40], d2[40]; long n;
-    add("== %s ==\n%s\n%s: %s, %s %lu, %lu MB\n", "SISTEMA", s->title, _("Disco"), s->disk, _("sector"), s->lba, s->sectors / 2048);
+    add("== %s ==\n%s\n%s: %s, %s %lu, %lu MB\n", _("SISTEMA"), s->title, _("Disco"), s->disk, _("sector"), s->lba, s->sectors / 2048);
     char label[64]; int ma, mi, fl; zn_volume(z, label, 64, &ma, &mi, &fl);
     add("%s: \"%s\", NTFS %d.%d\n", _("Volumen"), label, ma, mi);
     add("%s\n", fl & 1 ? _("ATENCIÓN: el volumen está marcado como dañado (Windows no se cerró bien o encontró errores).") : _("El volumen está limpio."));
     u8 *h = zn_readall(z, "Windows\\System32\\config\\SOFTWARE", 64 << 20, &n); zreg *r = h ? zr_open(h, n) : 0; u64 shut = 0;
-    add("\n== %s ==\n", "WINDOWS");
+    add("\n== %s ==\n", _("WINDOWS"));
     if (r) { const char *K = "Microsoft\\Windows NT\\CurrentVersion"; char ed[60] = "", *own = owner; u32 inst = 0; win_name(r, t, 300); zr_str(r, K, "EditionID", ed, 60); zr_str(r, K, "RegisteredOwner", own, 120); zr_u32(r, K, "InstallDate", &inst);
         fecha(unix_ft(inst), d1, 40); add("%s: %s\n%s: %s\n%s: %s\n%s: %s\n", _("Versión"), t, _("Edición"), ed, _("Instalado"), d1, _("Propietario registrado"), own);
         zr_close(r); }
@@ -95,12 +95,12 @@ static void analyze(void) {
     else add("%s\n", _("No se puede leer la colmena SYSTEM del registro (puede ser la causa: Windows no arranca sin ella)."));
     free(h);
     /* arranque */
-    add("\n== %s ==\n", "ARRANQUE");
+    add("\n== %s ==\n", _("ARRANQUE"));
     int uefi = 0; zmount m[32]; int nm = z_mounts(m, 32); zpart pp[16]; int np = z_parts(s->disk, pp, 16);
     for (int i = 0; i < np; i++) for (int j = 0; j < nm; j++) if (!strcmp(m[j].dev, pp[i].name)) { zdirent de; char p[120]; snprintf(p, 120, "/%s/EFI/Microsoft/Boot/bootmgfw.efi", m[j].name); if (!z_stat(p, &de)) { uefi = 1; add("%s: %s (%s)\n", _("Gestor de arranque de Windows"), p + 1, "UEFI"); } }
     if (!uefi) add("%s\n", zn_lookup(z, "bootmgr") >= 0 ? _("Arranque por BIOS: bootmgr está en este volumen.") : _("No se ha encontrado el gestor de arranque de Windows (ni partición EFI con bootmgfw.efi ni bootmgr)."));
     /* reparacion automatica de Windows */
-    add("\n== %s ==\n", "REPARACION_AUTOMATICA");
+    add("\n== %s ==\n", _("REPARACION_AUTOMATICA"));
     u8 *srt = zn_readall(z, "Windows\\System32\\LogFiles\\Srt\\SrtTrail.txt", 65536, &n);
     if (srt) { char *u = malloc(n * 2 + 4); int k = 0; if (n >= 2 && srt[0] == 0xFF && srt[1] == 0xFE) { zn_utf8(srt + 2, (n - 2) / 2, u, n * 2 + 4); k = strlen(u); } else { memcpy(u, srt, n); k = n; } u[k] = 0;
         int shown = 0; for (char *ln = u; *ln && shown < 40; ) { char *e = strchr(ln, '\n'); if (e) *e = 0; char *cr = strchr(ln, '\r'); if (cr) *cr = 0;
@@ -109,25 +109,25 @@ static void analyze(void) {
         free(u); free(srt); }
     else add("%s\n", _("No hay SrtTrail.txt: la reparación automática de Windows no llegó a ejecutarse."));
     /* actualizaciones a medio instalar */
-    add("\n== %s ==\n", "ACTUALIZACIONES");
+    add("\n== %s ==\n", _("ACTUALIZACIONES"));
     zn_ent pe; if (!zn_stat(z, "Windows\\WinSxS\\pending.xml", &pe)) { fecha(pe.mtime, d1, 40); add("%s (%s)\n", _("Hay una actualización a medio instalar: WinSxS\\pending.xml"), d1); }
     else add("%s\n", _("No hay actualizaciones a medio instalar."));
     /* pantallazos */
-    add("\n== %s ==\n", "PANTALLAZOS");
+    add("\n== %s ==\n", _("PANTALLAZOS"));
     { int c[4] = {0}; zn_list(z, "Windows\\Minidump", cnt_cb, c); zn_ent me; int full = !zn_stat(z, "Windows\\MEMORY.DMP", &me);
       if (c[0]) { fecha(*(u64 *)(c + 2), d1, 40); add("%d %s %s\n", c[0], _("volcados de pantallazo azul; el último:"), d1); } else add("%s\n", _("No hay volcados de pantallazos azules (Windows\\Minidump vacío o inexistente)."));
       if (full) add("%s\n", _("Hay un volcado completo de memoria (MEMORY.DMP).")); }
     /* drivers cambiados poco antes del ultimo apagado */
-    add("\n== %s ==\n", "DRIVERS");
+    add("\n== %s ==\n", _("DRIVERS"));
     ndv = 0; zn_list(z, "Windows\\System32\\drivers", drv_cb, 0); qsort(DV, ndv, sizeof DV[0], cmp_drv);
     int rec = 0; u64 lim = shut ? shut - 14ULL * 86400 * 10000000 : 0;
     for (int i = 0; i < ndv && rec < 12; i++) if (shut && DV[i].mtime >= lim) { fecha(DV[i].mtime, d1, 40); add("  %s  %s\n", d1, DV[i].name); rec++; }
     add("%d %s; %d %s\n", ndv, _("drivers en System32\\drivers"), rec, _("cambiados en los 14 días anteriores al último apagado"));
     char m2[200]; if (rec) { snprintf(m2, 200, "[prueba] forense driver reciente %s", DV[0].name); z_log(m2); }
     /* copias del registro y usuarios */
-    add("\n== %s ==\n", "COPIAS_REGISTRO");
+    add("\n== %s ==\n", _("COPIAS_REGISTRO"));
     zn_ent rb; add("%s\n", !zn_stat(z, "Windows\\System32\\config\\RegBack\\SYSTEM", &rb) && rb.size ? _("Hay copias del registro en RegBack.") : _("Las copias de RegBack están vacías (normal desde Windows 10 1803)."));
-    users[0] = 0; zn_list(z, "Users", user_cb, 0); add("\n== %s ==\n%s\n", "USUARIOS", users[0] ? users : "-");
+    users[0] = 0; zn_list(z, "Users", user_cb, 0); add("\n== %s ==\n%s\n", _("USUARIOS"), users[0] ? users : "-");
     zn_close(z);
     lines = 0; for (char *p = rep; *p; p++) lines += *p == '\n';
     snprintf(m2, 200, "[prueba] forense informe %s: %s, %d lineas, sucio %d", s->part, equipo, lines, fl & 1); z_log(m2); }
@@ -136,11 +136,11 @@ static void save(void) {
     if (!rl) { strcpy(msg, _("Elige un sistema")); return; }
     u32 t[6]; z_time(t); char eq[64]; int k = 0; for (char *p = equipo[0] ? equipo : "equipo"; *p && k < 40; p++) eq[k++] = (*p == '/' || *p == ' ') ? '_' : *p; eq[k] = 0;
     z_mkdir("/sys/FORENSE"); snprintf(casedir, 160, "/sys/FORENSE/%04u%02u%02u-%02u%02u-%s", t[5], t[4], t[3], t[2], t[1], eq); z_mkdir(casedir);
-    char p[200]; snprintf(p, 200, "%s/expediente.txt", casedir);
+    char p[200]; snprintf(p, 200, "%s/%s.txt", casedir, Z3("expediente", "report", "Bericht"));
     char *o = malloc(rl + 400); int n = snprintf(o, 400, "zz-forense/1\r\n%s\r\n\r\n", _("Expediente de Forense (Ru Flux). Solo lectura: no se ha modificado nada del disco."));
     for (char *q = rep; *q; q++) { if (*q == '\n') o[n++] = '\r'; o[n++] = *q; }
     int e = z_writefile(p, o, n); free(o);
-    if (e < 0) snprintf(msg, sizeof msg, "%s", _("No se pudo guardar el expediente")); else snprintf(msg, sizeof msg, "%s %s", _("Expediente guardado en"), p);
+    if (e < 0) snprintf(msg, sizeof msg, "%s", _("No se pudo guardar el expediente")); else snprintf(msg, sizeof msg, "%s %s", _("Expediente guardado en"), z_ruta(p));
     char m[260]; snprintf(m, 260, "[prueba] forense expediente %s: %d", p, e < 0 ? e : 0); z_log(m); }
 
 
@@ -346,7 +346,7 @@ static void lab_run(void) {
     if (!ui_confirm("Analizar en el Lab", q)) return;
     am_build(); lm_clear(); view = 1; cl = 0; conv[0] = 0; cscroll = 0;
     cadd("%s: %s (%s)\n%s: %s\n", _("Lab"), L->name, L->url, _("Modelo"), L->model);
-    char *sysp = malloc(strlen(SYS_ES) + 80); snprintf(sysp, strlen(SYS_ES) + 80, "%s%s", SYS_ES, TH.lang ? "Write the texts for the administrator in English.\n" : "Escribe los textos para el administrador en espanol.\n");
+    char *sysp = malloc(strlen(SYS_ES) + 80); snprintf(sysp, strlen(SYS_ES) + 80, "%s%s", SYS_ES, Z3("Escribe los textos para el administrador en espanol.\n", "Write the texts for the administrator in English.\n", "Schreib die Texte fuer den Verwalter auf Deutsch.\n"));
     lm_add("system", sysp); char *ex = malloc(rl + 100); snprintf(ex, rl + 100, "EXPEDIENTE\n%s", rep); lm_add("user", anon(ex, an)); free(ex);
     Zl = zn_open(rd, SY[sel].disk, SY[sel].lba);
     for (int round = 0; round < 8; round++) {

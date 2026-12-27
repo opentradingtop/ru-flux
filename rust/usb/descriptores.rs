@@ -28,9 +28,10 @@ impl Punto {
     pub fn dir(&self) -> u16 { self.num as u16 | (self.entra as u16) << 7 }
 }
 
-/// Teclado, ratón, mando... `basico` es el teclado de los 8 bytes de siempre.
+/// Teclado, ratón, mando... `basico` es el teclado de los 8 bytes de siempre. `pais`: la distribución que dice tener un teclado; 13 es la
+/// europea, con una tecla más al lado de Mayús.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Hid { pub interfaz: u8, pub basico: bool, pub punto: Punto, pub informe_n: u16 }
+pub struct Hid { pub interfaz: u8, pub basico: bool, pub punto: Punto, pub informe_n: u16, pub pais: u8 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Par { pub viene: Punto, pub va: Punto }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -115,7 +116,7 @@ impl Pareja {
 pub fn funciones(c: &[u8], id: (u16, u16), version: u16) -> Funciones {
     let mut f = Funciones { valor: c.get(5).copied().unwrap_or(1), hid: Lista::nueva(), disco: None, impresora: None, hub: false, red: None, mux: None, series: Lista::nueva() };
     let propio = Chip::de_id(id.0, id.1, version);
-    let (mut en, mut informe_n) = (En::Nada, 0);
+    let (mut en, mut informe_n, mut pais) = (En::Nada, 0, 0);
     let (mut disco, mut mux, mut red_par) = (Pareja::default(), Pareja::default(), Pareja::default());
     let mut red: Option<(TipoRed, u8, u8, u8, u8)> = None; // tipo, control, datos, alterna, texto
     let (mut cdc, mut serie) = (None::<u8>, Pareja::default()); // la interfaz de control serie que espera la de datos
@@ -161,14 +162,14 @@ pub fn funciones(c: &[u8], id: (u16, u16), version: u16) -> Funciones {
                     en = En::SerieDatos(chip, n, n);
                 }
             }
-            0x21 if matches!(en, En::Hid(..)) => informe_n = u16_en(x, 7),
+            0x21 if matches!(en, En::Hid(..)) => (informe_n, pais) = (u16_en(x, 7), x.get(4).copied().unwrap_or(0)),
             0x24 if en == En::RedControl && x.get(2) == Some(&0x0F) => red = red.map(|r| (r.0, r.1, r.2, r.3, x.get(3).copied().unwrap_or(0))),
             5 => {
                 let Some(p) = Punto::de(x) else { continue };
                 let masiva = p.clase == Clase::Masiva;
                 match en {
                     En::Hid(interfaz, basico) if p.entra && p.clase == Clase::Aviso => {
-                        f.hid.pon(Hid { interfaz, basico, punto: p, informe_n });
+                        f.hid.pon(Hid { interfaz, basico, punto: p, informe_n, pais });
                         en = En::Nada;
                     }
                     En::Disco(interfaz) if masiva => {
@@ -214,7 +215,7 @@ pub(crate) mod pruebas {
     }
     const NADIE: (u16, u16) = (0, 0);
 
-    /// El G-MOUSE de Tony (u-blox 7, `1546:01a7`): CDC con su canal de avisos y los dos de datos.
+    /// Un G-MOUSE (u-blox 7, `1546:01a7`): CDC con su canal de avisos y los dos de datos.
     pub fn ublox() -> Vec<u8> {
         config(&[interfaz(0, 0, 1, (2, 2, 1)), vec![5, 0x24, 0, 0x10, 1], vec![4, 0x24, 2, 2], vec![5, 0x24, 6, 0, 1], vec![5, 0x24, 1, 3, 1], punto(0x83, 3, 64),
             interfaz(1, 0, 2, (0x0A, 0, 0xFF)), punto(0x01, 2, 64), punto(0x82, 2, 64)])

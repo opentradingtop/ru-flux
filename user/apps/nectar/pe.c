@@ -218,7 +218,7 @@ out:
 }
 static int file_ok(const char *z) { zdirent d; return !z_stat(z, &d) && !d.is_dir; }
 nx_mod *nx_load(const char *wname, int depth, char *err, int ecap) {
-    if (depth > 24) { snprintf(err, ecap, "demasiadas DLL encadenadas"); return 0; }
+    if (depth > 24) { snprintf(err, ecap, "%s", _("demasiadas DLL encadenadas")); return 0; }
     char b[64]; base_name(wname, b, 64);
     for (nx_mod *m = nx_mods; m; m = m->next) if (!strcmp(m->name, b)) return m;
     int haspath = strchr(wname, '\\') || strchr(wname, '/');

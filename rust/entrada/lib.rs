@@ -17,7 +17,7 @@ const CIRCUNFLEJO: char = '\u{E003}';
 const DIERESIS: char = '\u{E004}';
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Distribucion { Us, Es }
+pub enum Distribucion { Us, Es, De }
 
 /// Las teclas 0x2D a 0x38, de izquierda a derecha y de arriba abajo: solas, con Mayús y con AltGr (espacio: no da nada propio).
 const US: [[char; 12]; 2] = [['-', '=', '[', ']', '\\', '\\', ';', '\'', '`', ',', '.', '/'], ['_', '+', '{', '}', '|', '|', ':', '"', '~', '<', '>', '?']];
@@ -26,17 +26,25 @@ const ES: [[char; 12]; 3] = [
     ['?', '¿', CIRCUNFLEJO, '*', 'Ç', 'Ç', 'Ñ', DIERESIS, 'ª', ';', ':', '_'],
     [' ', ' ', '[', ']', '}', '}', ' ', '{', '\\', ' ', ' ', ' '],
 ];
+const DE: [[char; 12]; 3] = [
+    ['ß', AGUDO, 'ü', '+', '#', '#', 'ö', 'ä', CIRCUNFLEJO, ',', '.', '-'],
+    ['?', GRAVE, 'Ü', '*', '\'', '\'', 'Ö', 'Ä', '°', ';', ':', '_'],
+    ['\\', ' ', ' ', '~', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '],
+];
 const NUMEROS: &[u8; 10] = b"1234567890";
 const NUMEROS_US: [char; 10] = ['!', '@', '#', '$', '%', '^', '&', '*', '(', ')'];
 const NUMEROS_ES: [char; 10] = ['!', '"', '·', '$', '%', '&', '/', '(', ')', '='];
 const NUMEROS_ALTGR: [char; 10] = ['|', '@', '#', '~', ' ', '¬', ' ', ' ', ' ', ' '];
+const NUMEROS_DE: [char; 10] = ['!', '"', '§', '$', '%', '&', '/', '(', ')', '='];
+const NUMEROS_ALTGR_DE: [char; 10] = [' ', '²', '³', ' ', ' ', ' ', '{', '[', ']', '}'];
 
 /// Lo que da la tecla `u`, sin combinar acentos. `None` si no escribe nada.
 fn letra_de(u: u8, modos: u32, d: Distribucion) -> Option<char> {
-    let altgr = modos & M_ALTGR != 0 && d == Distribucion::Es;
+    let aleman = d == Distribucion::De;
+    let altgr = modos & M_ALTGR != 0 && d != Distribucion::Us;
     let mut mayus = modos & M_MAYUS != 0;
-    if modos & M_BLOQ != 0 && matches!(u, 0x04..=0x1D | 0x31..=0x33) {
-        mayus = !mayus; // Bloq Mayús solo cambia las letras (también ñ y ç)
+    if modos & M_BLOQ != 0 && (matches!(u, 0x04..=0x1D | 0x33) || if aleman { matches!(u, 0x2F | 0x34) } else { matches!(u, 0x31 | 0x32) }) {
+        mayus = !mayus; // Bloq Mayús solo cambia las letras (también ñ y ç, y ü, ö y ä)
     }
     let i = mayus as usize;
     let con_altgr = |c: char, normal: char| if altgr && c != ' ' { c } else { normal };
@@ -49,9 +57,15 @@ fn letra_de(u: u8, modos: u32, d: Distribucion) -> Option<char> {
         0x4C => '\x7F',
         0x54..=0x57 => ['/', '*', '-', '+'][u as usize - 0x54],
         0x59..=0x62 => NUMEROS[u as usize - 0x59] as char,
-        0x63 => '.',
+        0x63 => if aleman { ',' } else { '.' },
+        0x64 if altgr && aleman => '|',
         0x64 => ['<', '>'][i],
         0x08 if altgr => '€',
+        0x14 if altgr && aleman => '@',
+        0x10 if altgr && aleman => 'µ',
+        // la Z y la Y, cambiadas de sitio
+        0x1C if aleman => ['z', 'Z'][i],
+        0x1D if aleman => ['y', 'Y'][i],
         0x04..=0x1D => (if mayus { b'A' } else { b'a' } + u - 4) as char,
         0x1E..=0x27 => {
             let k = u as usize - 0x1E;
@@ -59,14 +73,16 @@ fn letra_de(u: u8, modos: u32, d: Distribucion) -> Option<char> {
                 (false, _) => NUMEROS[k] as char,
                 (true, Distribucion::Us) => NUMEROS_US[k],
                 (true, Distribucion::Es) => NUMEROS_ES[k],
+                (true, Distribucion::De) => NUMEROS_DE[k],
             };
-            con_altgr(NUMEROS_ALTGR[k], normal)
+            con_altgr(if aleman { NUMEROS_ALTGR_DE[k] } else { NUMEROS_ALTGR[k] }, normal)
         }
         0x2D..=0x38 => {
             let k = u as usize - 0x2D;
             match d {
                 Distribucion::Us => US[i][k],
                 Distribucion::Es => con_altgr(ES[2][k], ES[i][k]),
+                Distribucion::De => con_altgr(DE[2][k], DE[i][k]),
             }
         }
         _ => return None,
@@ -280,6 +296,17 @@ mod pruebas {
         assert_eq!(escribe(Es, &[(0x33, M_BLOQ), (0x33, M_BLOQ | M_MAYUS), (0x1E, M_BLOQ)]), "Ññ1");
         assert_eq!(escribe(Us, &[(0x1F, M_MAYUS), (0x33, 0), (0x38, M_MAYUS), (0x08, M_ALTGR)]), "@;?e");
         assert_eq!(Teclado::nuevo().letra(0x06, M_CTRL, Es), 3);
+    }
+    #[test]
+    fn aleman() {
+        use Distribucion::De;
+        // Größe über Übung: zyx
+        assert_eq!(escribe(De, &[(0x0A, M_MAYUS), (0x15, 0), (0x33, 0), (0x2D, 0), (0x08, 0), (0x2C, 0), (0x2F, 0), (0x2F, M_MAYUS), (0x34, 0), (0x34, M_BLOQ), (0x2D, M_BLOQ), (0x37, M_MAYUS)]), "Größe üÜäÄß:");
+        assert_eq!(escribe(De, &[(0x1C, 0), (0x1D, 0), (0x1C, M_MAYUS), (0x14, M_ALTGR), (0x08, M_ALTGR), (0x10, M_ALTGR)]), "zyZ@€µ");
+        assert_eq!(escribe(De, &[(0x24, M_ALTGR), (0x25, M_ALTGR), (0x26, M_ALTGR), (0x27, M_ALTGR), (0x2D, M_ALTGR), (0x30, M_ALTGR), (0x64, M_ALTGR), (0x64, 0), (0x20, M_MAYUS), (0x1F, M_ALTGR)]), "{[]}\\~|<§²");
+        assert_eq!(escribe(De, &[(0x2E, 0), (0x08, 0), (0x2E, M_MAYUS), (0x04, 0), (0x35, 0), (0x12, 0), (0x35, 0), (0x2C, 0), (0x35, M_MAYUS), (0x31, 0), (0x31, M_MAYUS), (0x63, 0)]), "éàô^°#',");
+        // Ctrl+Z es la tecla donde pone Z
+        assert_eq!(Teclado::nuevo().letra(0x1C, M_CTRL, De), 26);
     }
     #[test]
     fn ps2() {

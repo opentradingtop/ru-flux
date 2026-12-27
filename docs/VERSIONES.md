@@ -3,6 +3,271 @@
 Las cifras están en `user/lib/version.h` (`RU_VERSION` la de Ru Flux, `ZZ_VERSION` la de ZunzúnOS de la que parte) y suben con cada actualización que se graba en la memoria USB o se publica.
 Se ve en Acerca de y en la primera línea del registro de arranque (y por tanto en `DIAGNOST.TXT`).
 
+## Ru Flux 0.9.14 — 27/12/2026
+
+**Una memoria USB que se suelta ya no cierra nada.**
+
+- **La memoria que se cae.** Si se suelta un momento, el sistema espera a que vuelva y sigue por donde iba: los programas abiertos siguen, y lo que se estaba guardando se
+  termina de guardar. Si tarda, una ventana pide enchufarla otra vez y cuenta los segundos, con un botón para no esperar más. Al volver se comprueba que es la misma y que
+  nadie la ha cambiado mientras tanto; si no, no se escribe en ella. A la del sistema se la espera dos minutos y a las demás diez segundos. Al apagar no se espera.
+- **El perfil de Firefox** (marcadores, contraseñas, historial). Si falta el disco del sistema al abrirlo, se pide el disco en vez de empezar uno vacío. Nunca se escribe encima
+  de un perfil que no sea el que se leyó, y los apartados por dañados se guardan sin borrar los anteriores. El aviso dice si falta el disco o si está lleno.
+- **Arranque en el MacBook de 2009 desde la memoria.** El cargador lee solo el núcleo con el USB del Mac, que es lentísimo, y lo demás lo lee ya el sistema con su propio
+  controlador. En el simulador, con un USB tan lento como el suyo, la lectura baja de cerca de 100 segundos a unos 7. Con la tecla **T** al salir el nombre del sistema se carga todo como antes.
+- **El WiFi de los MacBook de 2008 a 2010**, sin tener que buscar archivos. La ventana de red ofrece ponerlo: descarga el controlador que publicó Broadcom, de los mismos
+  sitios que OpenWrt y Debian, saca de él el programa de la tarjeta y comprueba que es el bueno. La tarjeta se enciende sin reiniciar. Sin Internet, se elige el archivo bajado en otro equipo. Desde ahí
+  mismo se quita, sin dejar restos. Ese programa sigue sin ir en Ru Flux, porque Broadcom no permite repartirlo.
+
+## Ru Flux 0.9.13 — 26/12/2026 (probada en un X220)
+
+**Lo que faltaba en alemán.** Al probar la 0.9.12 en un X220 quedaban textos en español. Faltaban también en inglés.
+
+- **Actualizar Firefox**: los tres pasos (descargar, rehacer, comprobar).
+- **Las carpetas del sistema se ven en el idioma elegido**, como en un Mac: «Capturas» sale como «Bildschirmfotos» en Archivos, en las ventanas de abrir y guardar y en los
+  avisos de «guardado en». En el disco se siguen llamando igual (y así las ven el Terminal, Firefox y otros equipos): cambiar de idioma no mueve ni duplica nada. `MODELOS`, la de la IA local, se ve siempre así, porque también la crea uno a mano.
+- **Radio**: los países, con su nombre en español, inglés o alemán (antes, siempre en inglés), y «Mi país» es el del idioma y la zona horaria mientras no se elija otro.
+- **Apps web instaladas**: elegir archivo, fechas (26.12.2026), calendario, botones y los mensajes del GPS, la cámara y el micrófono.
+- **Escritor**: el letrero de los huecos para firmar. **Red local** y **conexiones seguras**: los avisos de error. **Impresoras**: la frase de la página de prueba.
+- **Forense**: los títulos del informe (arranque, actualizaciones, pantallazos…). **Rescate**: el informe y los nombres de las carpetas donde deja lo rescatado
+  (`RETTUNG-…`, con `RETTUNG.TXT`).
+- **Pantalla de inicio**: ya no asoma un segundo en español al encender. Hasta que aparece la memoria con los ajustes no se sabe el idioma, y se espera solo con el reloj
+  (4 segundos como mucho).
+- **Textos que no cabían**, buscados en todos los programas: avisos de Rescate, Grabadora, Forense y Hoja (algunos también se cortaban en español).
+- Los fondos de pantalla del sistema, por su nombre («Dschungel», no `fondo-selva.png`).
+- Los nombres que propone el sistema (capturas, dibujos, hojas de cálculo, el informe de Forense, grabaciones de pantalla, el del equipo en la red local) salen en el idioma elegido; los que ya existen no cambian.
+- Siguen en español la guía en PDF, las webs para niños y el registro de diagnóstico.
+
+Prueba nueva: `tools/textos_test.py` mira en el código los 3800 textos que se enseñan y falla si alguno no tiene inglés y alemán, o si un programa crea una carpeta sin nombre en esos idiomas (la pasa `tools/regresion.sh`). Además se han
+abierto los programas en alemán en una compilación de prueba que apunta cada texto que pinta, pulsando sus botones uno a uno. `tools/aleman_test.py` tiene un caso
+nuevo, `inicio`: la memoria aparece tarde y la pantalla de inicio sale directamente en alemán. La grabación se ha ensayado en una imagen del tamaño de la memoria, que arranca
+como Mac, como PC y como Eee PC.
+
+## Ru Flux 0.9.12 — 26/12/2026 (probada en un X220)
+
+**En alemán.** El alemán en todo el sistema, y un repaso. En el X220, Firefox baja su alemán de Mozilla. Quedaron textos sin traducir: ver la 0.9.13.
+
+- **Tercer idioma, en todo**: escritorio, programas, Configuración, ayuda, órdenes del Terminal (`hilfe`, `datum`, `kalender`…), Escuela (preguntas, juegos, teclados), páginas de
+  inicio del navegador, conversor de HTML, LÉEME de la memoria y sistema de 32 bits. La bandera pasa por español, inglés y alemán, también al iniciar sesión.
+- **A la alemana**: 26.12.2026, 1.234,5, los nombres de las funciones de la Hoja (`SUMME`, `WENN`…), y las webs reciben el alemán como idioma preferido.
+- **Teclado alemán** (QWERTZ), con ä, ö, ü, ß, @ y €. Se elige aparte del idioma, en Configuración › Idioma y teclado.
+- **Firefox en alemán**: su idioma va suelto (medio mega, de Mozilla). Lo ofrece el propio Firefox, o Actualizar Firefox. Detalles en `POLEN.md`.
+- **El sistema ocupa menos**: los textos iban repetidos dentro de cada programa. Ahora hay un archivo por idioma: de 35,9 a 22,4 MB, con un idioma más.
+- **Hoja y Excel** (fallo de antes): al guardar en XLSX, un decimal dentro de una fórmula (`=A1*1,5`) iba con coma y otros programas no lo entendían. Va con punto.
+- **Botones que se ajustan al texto** en Hoja, Presentar y Editor, y nombres cortos en el escritorio para lo que salía cortado («Grabar panta.», «Escritorio r.»).
+- **Páginas de inicio del navegador**: rehechas, con tildes y con los enlaces comprobados.
+- **El sistema de 32 bits de la memoria también se actualiza** (`tools/actualizar_usb.py`, si la carpeta trae `KERNEL32.BIN` e `INITRD32.BIN`). Ocupa 10,5 MB en vez de 14.
+- Se quedan en español la guía en PDF y las webs que se ofrecen a los niños.
+
+Pruebas nuevas: `tools/aleman_test.py`, el caso `de` de `tools/escuela_test.py` y el caso `aleman` de `tools/renueva_test.py` (con un idioma de mentira: el de Mozilla no se
+ha descargado). La grabación se ha ensayado en una imagen del tamaño de la memoria, que arranca como Mac, como PC y como Eee PC. Las conversiones de Alquimia (imagen, sonido, vídeo y
+documentos) no se han vuelto a comparar con otros programas, porque faltan módulos de Python en el Mac: su código no ha cambiado. `tools/pi_test.py` sabe ya
+entrar sin tarjeta SD.
+
+## Ru Flux 0.9.11 — 26/12/2026 (probada en un X220)
+
+**Cada escritorio, en orden.** Los escritorios 2, 3 y 4 ya no repiten los mismos iconos.
+
+- **Escritorios 2, 3 y 4, recogidos**: al entrar solo se ve un triángulo arriba a la izquierda. Un clic saca los encabezados de las secciones, y un clic en cada uno, su
+  columna. El 1 empieza como hasta ahora, con los encabezados a la vista. Cada escritorio recuerda lo suyo hasta cerrar la sesión. Al crear o pegar algo en un escritorio
+  recogido, se despliega para que se vea. En los equipos de 32 bits hay un solo escritorio: el triángulo sirve allí para recogerlo.
+- **Apps web, más parecidas a un navegador**: los campos de texto miden lo mismo que en Chrome, los bordes de colores se ven (la raya de AZULEJO salía blanca) y hay 40 signos
+  más para botones. Firefox usa ahora esos mismos signos.
+- **Descargar dos veces lo mismo no hace otra copia.**
+- **Un ajuste de colores estropeado ya no tira el escritorio**: con un tamaño de letra de cero en `TEMA.TXT`, el escritorio se cerraba al arrancar.
+- **WiFi y cable a la vez**: el registro avisaba de paquetes perdidos. No se perdía nada: eran avisos generales de la red que llegaban por el WiFi mientras se usaba el cable.
+- **Icono de letras de las apps**: «Calculadora de Suma» es CS, no CD. (Para poner uno propio: Apps web → Ajustar → Icono…)
+
+## Ru Flux 0.9.10 — 26/12/2026 (probada en un X220)
+
+**Lo que enseñó la prueba de la 0.9.9.** En un X220, una app de cartas náuticas instalada baja sus mapas y recibe la posición del GPS por USB.
+
+- **Conversor a HTML**: si se copia solo una parte de lo que da una IA (el JavaScript por un lado, el HTML por otro), cada una va a su pestaña y se juntan. Antes, el
+  JavaScript suelto acababa como texto en la página.
+- **Cerrar una app web que lleva horas abierta**: una, tras casi tres horas, no se cerraba y hubo que forzarla. Al cerrar se soltaba la memoria pieza a pieza, y eso tarda más
+  cuanto más tiempo lleva abierta (en el simulador, de 0,24 s recién abierta a 1,16 s a los siete minutos). Ahora la recoge el sistema de una vez. El atasco del X220 no se ha
+  podido repetir: el registro apunta ya cuánto tarda cada parte, por si volviera a pasar.
+
+## Ru Flux 0.9.9 — 26/12/2026 (probada en un X220)
+
+**El conversor de código a HTML, dentro del sistema; y las apps instaladas, con mapas y GPS.** En dos X220, instalar, usar y quitar va bien, pero una app de cartas náuticas
+instalada no bajaba mapas ni conectaba con el GPS por USB, y en Firefox sí. El registro lo explicaba: eran dos fallos del sistema, no de la app.
+
+- **Conversor a HTML** (Inicio → Internet). Se pega el código, o la respuesta entera de una IA (LUMEN u otra), y lo reparte solo en HTML, CSS y JavaScript,
+  con su título. Se ve funcionando al lado mientras se escribe, y con un botón se descarga en un solo archivo, se instala como programa o se abre en Firefox.
+- **Mapas**: algunos servidores exigen una clase de cifrado (P-384) y piden repetir el saludo; el sistema lo dejaba ahí. Ahora sigue. Vale para todo lo que se conecta a Internet
+  desde Ru Flux, menos Firefox, que lleva lo suyo.
+- **GPS y otros aparatos por USB en una app instalada**: se abrían a una velocidad equivocada. Y si se desenchufa y se vuelve a enchufar, la app se entera, como en un navegador.
+- **Marcos (`<iframe>`)** en las apps web: una página dentro de otra, cada una en su propio proceso; si la de dentro se cuelga, la de fuera sigue.
+- **Inglés**: 96 textos de la 0.9.7 y la 0.9.8 estaban traducidos pero no llegaban al sistema. Ahora la tabla sale sola al compilar.
+- Detalles: el texto de los botones altos sale centrado, y ya no va dentro del sistema un programa que solo era para pruebas (`estres`).
+
+## Ru Flux 0.9.8 — 26/12/2026 (probada en dos X220)
+
+**Desinstalar una app web no deja nada en el equipo.** Al comparar el disco entero antes y después, quedaba un poco.
+
+- **Al desinstalar se va todo**: la app, sus librerías, sus datos y sus permisos, aunque estuviera abierta. El disco ocupa lo mismo que si nunca se hubiera instalado. La
+  0.9.7 dejaba tres renglones de permisos con su nombre y las cookies de los sitios de donde bajaba las librerías, mezcladas con las del Navegador.
+- **Abrir un HTML sin instalarlo ya no deja una carpeta** por cada archivo. Solo la crea si la página guarda algo.
+- **Si se elige conservar los datos**, Apps web los enseña con su tamaño y un botón para borrarlos. Antes se quedaban sin manera de verlos.
+
+## Ru Flux 0.9.7 — 25/12/2026
+
+**Web apps, instaladas como programas.** Se elige un HTML y queda en el menú de Inicio con su icono, su ventana y sus datos, **sin Firefox ni ningún
+navegador**. Todo está en `docs/COROLA.md`.
+
+- **Apps web es ahora un instalador.** Elige un HTML, lo busca en los discos o lo baja de una dirección; enseña una ficha con el nombre, el icono, el sitio en el menú y los
+  permisos, y guarda con la app sus librerías y los archivos de su carpeta, para que funcione sin conexión. Actualizar conserva los datos.
+- **Corola**, el motor que las ejecuta: página, estilos, dibujos, sonido, red y aparatos, escrito desde cero en Rust, con Colibrí para el JavaScript. De 160 HTML
+  propios, 137 se abren sin errores. No tiene todavía gráficos 3D, WebAssembly, voz, vídeo MP4 ni videollamadas; la ficha lo avisa.
+- **Permisos por app**: Internet, cámara, micrófono, posición, puerto serie y avisos. Se pregunta una sola vez, aunque la app pida veinte cosas a la vez.
+- **Abrir con…** tiene dos entradas nuevas para los HTML: «Abrir como app» e «Instalar como app». El doble clic sigue como estaba.
+- **Un fallo de seguridad que ya existía, corregido.** Cualquier programa podía darse a sí mismo permiso para salir a Internet, porque el sistema cambiaba la regla antes de
+  comprobar quién lo pedía. Ahora solo pueden el escritorio y Configuración, y el instalador únicamente para las apps web.
+- **JavaScript (Colibrí)**: `a?.b.c` daba error si no había `a`, cuando debe dar «nada». También lo usa el Navegador JS.
+- **El menú de Inicio** pone «Más…» cuando los programas de una sección no caben, y Configuración → Desinstalar programas enseña primero las apps. Caben hasta 200.
+- **Desinstalar** borra también los archivos ocultos que deja un Mac al copiar; con ellos dentro, la carpeta se quedaba sin borrar.
+
+## Ru Flux 0.9.6 — 25/12/2026 (probada en un MacBook Pro de 2009)
+
+**Probada en el Mac el 25/12/2026: el WiFi va desde el principio**, con Firefox, varias páginas y vídeo. El programa arranca en 119 ms, a la primera y de la manera de
+Broadcom; de 217 000 tramas oídas, ninguna mala. La barra se ve, pero **el arranque desde la memoria tarda**: 109 segundos solo en leer 28 MB con el USB del propio Mac.
+**Fallos vistos:** la memoria USB se desconectó sola dos veces en los tres primeros minutos y Firefox, que se ejecuta desde ella, se cerró. Y al abrirlo mientras faltaba, el
+sistema creyó que no había perfil, empezó uno vacío y al cerrar lo guardó en lugar del bueno, que quedó apartado como `.MAL` y `.MJL`. Por corregir.
+
+**Lo que falló al probar la 0.9.5 en ese Mac el 24/12/2026**: al elegir la memoria, el Mac estuvo cerca de un minuto sin responder ni enseñar nada antes de
+arrancar, y el WiFi no encontró ninguna red.
+
+- **El WiFi llevaba el programa equivocado.** El que Broadcom deja repartir (el 610.812, de linux-firmware) es para tarjetas más nuevas. En la del Mac entra
+  entero y se queda parado nada más empezar: el registro lo enseñó cuatro veces, siempre igual, y los de Linux cuentan lo mismo de otra de la misma
+  época. Ahora se usa el 666.2, con el que esta misma tarjeta funciona en Linux.
+- **Ese programa no se puede repartir.** Son tres archivos (`ucode16_mimo.fw`, `n0initvals16.fw` y `n0bsinitvals16.fw`) que cada uno tiene que sacar por su cuenta;
+  cómo, en `docs/MACBOOK.md`. Si solo está el otro, el sistema lo prueba, dice que no vale y pide los que faltan.
+- **Dos maneras de poner en marcha la tarjeta**: la de Broadcom y la de Linux. Si con una no arranca, no puede leer la memoria o no oye nada, se prueba la otra.
+- **Al reiniciar o apagar el equipo, la tarjeta se deja parada.** En Linux, si se la pilla en marcha, a veces no vuelve a funcionar hasta que se apaga el equipo del todo.
+- **Las pruebas no lo vieron porque la tarjeta simulada arrancaba con cualquier programa.** Ahora se queda parada con ese, igual que la de verdad, y lleva
+  además los datos de la placa de ese Mac, que tiene el amplificador fuera del chip. Con ellos, la radio propia da las mismas órdenes que la de Broadcom.
+- **El arranque en los Mac y en los PC con UEFI.** Desde el primer momento sale el nombre del sistema y una barra que avanza. El cargador ya no hace que el Mac
+  busque en todos sus aparatos, y lee el sistema directamente del disco, en trozos grandes; si algo no le cuadra, lo hace como antes. Se creía que el minuto se
+  iba en esa búsqueda, y no: el registro, que ahora dice cuánto tarda cada parte, enseña que encontrar el sistema son 45 ms y todo lo demás es leerlo.
+- **El registro** cuenta mucho más cuando la tarjeta falla: por dónde va su programa y cómo están sus relojes y su corriente.
+
+## Ru Flux 0.9.5 — 24/12/2026 (probada en un MacBook Pro de 2009)
+
+**Probada en el Mac ese mismo día:** Firefox y la red por cable van bien, desde la memoria y desde el disco de dentro. El WiFi no: el programa de la tarjeta no
+llega a arrancar (ver la 0.9.6). Y desde que se elige la memoria hasta que arranca pasa cerca de un minuto con el Mac sin responder.
+
+**El WiFi de los MacBook de 2008 a 2010.** Con la 0.9.4 va ya todo en el MacBook Pro de 2009 menos eso. Su tarjeta es una Broadcom BCM4322 y no tenía
+controlador; ahora sí, propio y en Rust. **Está probado con una tarjeta simulada, y todavía no en el Mac.** Detalles y límites, en `docs/MACBOOK.md`.
+
+- **La tarjeta**: se enciende, busca redes, entra con contraseña (WPA2) o en redes abiertas y vuelve sola si se corta. Si se queda colgada, se reinicia; si
+  se calienta, vuelve a ajustar la radio; si la apagan con el interruptor, lo dice. Mientras está conectada busca otras redes sin perder lo que llega.
+- **Hace falta el programa de Broadcom** (`bcm43xx-0.fw` y `bcm43xx_hdr-0.fw`) en `ZUNZUN/FIRMWARE/`, como el de Intel en los ThinkPad. No va en el sistema.
+- **Los números con que se ajusta la radio son de Broadcom**, de su controlador libre, y están en un archivo aparte con su licencia (ver `NOTICE`). El resto es propio.
+- **Descargas por WiFi a tirones (fallo desde la 0.8, también en los ThinkPad).** Si el sistema tenía más paquetes que mandar de los que cabían en la tarjeta,
+  tiraba los que sobraban sin decirlo, y la otra parte esperaba uno o dos segundos. Ahora esperan su turno. Con la tarjeta simulada, de 0,4 a unos 4 MB/s.
+- **Si el punto de acceso no contesta**, se vuelve a probar a los diez segundos y no al minuto. El cifrado del WiFi va el doble de rápido.
+- **El registro** enseña qué ha contestado un disco USB cuando contesta mal.
+
+## Ru Flux 0.9.4 — 24/12/2026 (probada en un MacBook Pro de 2009)
+
+**Probada en el Mac ese mismo día:** el teclado y el panel van desde el primer momento, y con ellos todo menos el WiFi. En la sesión
+el teclado mandó 1545 informes y el panel 18 272, sin un fallo. Instalada en el disco de dentro, arranca desde él.
+
+**El teclado de ese Mac.** Con la 0.9.3 va todo menos el teclado de dentro y el WiFi, que no tiene controlador. El registro enseñó por qué: el teclado
+estuvo avisando toda la sesión (760 informes, ningún error) y era el sistema el que tiraba las teclas.
+
+- **El fallo era del sistema, y estaba desde la 0.9.0.** Los informes de ese teclado llevan un número delante, y en el mismo van las teclas y la de
+  Expulsar, que aquí se trata como una de volumen. Se atendía esa y, si el informe llevaba número, no se miraba el resto. Le habría pasado igual a
+  cualquier teclado, ratón o mando con las teclas de volumen en el mismo informe numerado.
+- **Las pruebas no lo vieron porque el teclado simulado no llevaba número.** Ahora es como el de verdad: con él, la 0.9.3 falla igual que en el Mac y deja en
+  el registro las mismas líneas; con la 0.9.4 se crea el PIN, se escribe en el Terminal y se apaga. También se prueba sin número.
+- **Preguntarle qué teclas tiene pulsadas**, que en ese Mac no hace falta, queda de reserva: solo si en 20 segundos no ha llegado ninguna, y sin hacer caso a
+  un teclado que conteste siempre lo mismo.
+- **La luz de mayúsculas** se pide con ese número, y **Fn** se reconoce en cualquiera de los tres códigos que usa Apple.
+- **El registro** apunta cómo se describe el teclado. Son datos del aparato: las teclas que se pulsan siguen sin apuntarse.
+
+## Ru Flux 0.9.3 — 24/12/2026 (probada en un MacBook Pro de 2009)
+
+**El teclado y el panel de ese Mac.** Al probar la 0.9.2 en él, el panel dejó de responder a los pocos segundos y el teclado no llegó a escribir nada. Su
+registro enseñó un fallo seguro y dejó una causa sin saber.
+
+**Probada en el Mac ese mismo día:** va todo menos el teclado de dentro (ver la 0.9.4) y el WiFi. El panel no se volvió a callar, y ninguno de los
+remedios de abajo tuvo que actuar. Qué lo curó no es seguro: o que ya no se le pide que avise solo cuando cambie algo, o que hace de ratón hasta entrar.
+
+- **El otro camino del teclado no llegaba a usarse (fallo de la 0.9.2).** Se retiraba en cuanto llegaba algo. Ahora se compara lo que el teclado dice tener
+  pulsado con lo que ha avisado, y si dos veces seguidas no cuadra, se le pregunta siempre. Si vuelve a avisar, se deja de preguntar.
+  Aquí ponía que los dos informes que llegaron con la 0.9.2 iban casi seguro en blanco. Era falso: eran una tecla de verdad, y el sistema la tiró.
+- **Si un teclado o un panel no avisan, se va probando**: empezar de nuevo, la otra lista del controlador, no contar los dedos y, si no era eso, volver a contarlos.
+- **El panel que se calla.** Por qué lo hace en ese Mac no se sabe. Tras cuatro segundos sin decir nada se le repite que cuente los dedos, y cada cinco el controlador
+  relee su cola; si nada de eso sirve, hace de ratón. Hasta que se entra en la sesión es un ratón, como al encender el equipo.
+- **USB 1.1 (OHCI) más sufrido**: si el controlador deja escrita una cola vieja encima de la nueva, o se deja un aviso sin apuntar, se arregla en vez de quedarse esperando.
+- **El registro dice más**: cuántos informes llegan de cada canal y cuántos traen algo, cada 20 segundos los primeros cinco minutos, y cómo son los primeros. Del teclado
+  solo se apunta que había algo, nunca qué tecla.
+
+## Ru Flux 0.9.2 — 24/12/2026 (probada en un MacBook Pro de 2009)
+
+**Lo que falló al probar la 0.9.1 en ese Mac el 24/12/2026**: la memoria del sistema se identificaba y no se dejaba leer, ni el teclado ni el panel
+respondían, y el equipo se quedó parado al guardar una foto. No era que tardasen en contestar, como se pensó en la 0.9.1.
+
+**Probada en el Mac ese mismo día:** la memoria se abre a la primera, pide el PIN y guarda, y el sistema va bien. El panel se calla a los pocos segundos y
+el teclado no escribe (ver la 0.9.3).
+
+- **La memoria que se identifica pero no se lee.** El controlador USB 2 trabaja con una copia de su cola, y el sistema cambiaba la cola cuando él ya había
+  terminado, pero a lo mejor aún no la había guardado: su copia pisaba lo nuevo. Imitándolo en el simulador, la 0.9.1 falla igual que en el Mac, y la
+  0.9.2 no. Ahora la cola no se toca mientras está en marcha: se añade detrás, como manda la norma.
+- **USB 1.1 (OHCI), rehecho de la misma manera.** Además, cada aparato se consulta al ritmo que pide, y no todos mil veces por segundo.
+- **Teclado y panel de Apple, con otro camino.** Por qué callan en ese Mac no se sabe todavía. Si el teclado dice que tiene una tecla pulsada pero no
+  avisa, el sistema se la pregunta, y prueba con él y con el panel por otra lista del controlador. Si el panel no manda nada al contar los dedos, hace
+  de ratón.
+- **Una memoria que deja de contestar ya no para el equipo.** Cada operación podía tener a todos esperando minuto y medio, también al escritorio, que mira
+  su carpeta en la memoria cada tres segundos. Ahora lo hace aparte, cada unidad lleva su propio cerrojo, y con la que no contesta se deja antes y se
+  empieza otra vez. El programa que esté guardando en ella sí espera, y avisa si no ha podido.
+- **La pantalla de espera** no repite líneas, y el registro dice en qué paso falla un disco, qué teclados y ratones han mandado algo, y cómo está el
+  controlador por dentro.
+
+## Ru Flux 0.9.1 — 24/12/2026 (probada en un MacBook Pro de 2009)
+
+**Arreglos de los USB, después de probar la 0.9.0 en un MacBook Pro de 2009 de verdad.** Los fallos de ese Mac (sin teclado ni panel, la memoria sin
+abrir, casi congelado al principio) salen iguales en el simulador si los aparatos tardan unos segundos en contestar. Que sea eso mismo lo que pasa en el
+Mac está por comprobar.
+
+- **Lo que no contesta ya no se abandona.** Antes se probaba tres veces en un segundo y se daba por perdido hasta desenchufarlo, y lo de dentro de un
+  portátil no se puede desenchufar. Ahora se insiste, cada vez más despacio, y cada tres intentos se le corta la corriente o se le cambia de controlador.
+- **Un aparato que no contesta ya no para a los demás.** Teclados y ratones se atienden en una tarea aparte de la que busca aparatos nuevos.
+- **Un aparato callado ya no estropea al siguiente**: su toma quedaba encendida y los dos respondían a la vez.
+- **Si la memoria del sistema tarda**, la pantalla de espera lo dice, enseña las últimas líneas del registro de los USB (una foto sirve de diagnóstico) y
+  deja entrar sin ella, avisando de que lo que se haga se perderá. Antes entraba sola a los 30 segundos y sin avisar.
+- **Si la memoria aparece después**, se cargan los ajustes y se guarda `DIAGNOST.TXT`. Si tiene PIN, lo pide, y hasta que se escribe no la abre ningún
+  programa. Antes se quedaba abierta sin pedirlo. Lo que se estuviera escribiendo en ese momento no cuenta como PIN.
+- **Otra memoria con Ru Flux** sirve si la del arranque no aparece en 15 segundos.
+- La cámara avisa si la foto o el vídeo se van a perder al apagar.
+- **Copias que se paraban unos segundos con el USB 1.1 de Intel** (portátiles y PC antiguos): el sistema mandaba lo siguiente un instante antes de que el
+  controlador diera por cerrado lo anterior, y a veces se perdía. Pasaba también en las versiones de antes.
+
+## Ru Flux 0.9.0 — 24/12/2026 (probada en un MacBook Pro de 2009)
+
+**Arranca también en los MacBook de 2009 a 2015.** Es la misma imagen para todos los equipos. Primera prueba en un MacBook Pro de 2009 de verdad
+(24/12/2026): van la red por cable, la cámara, el sonido y un teclado USB. No van su teclado ni su panel, el sistema no llega a abrir la
+memoria de la que ha arrancado, y al principio va muy lento; por averiguar. Lo demás, con piezas simuladas: `MACBOOK.md`.
+
+- **Arranque**: el firmware de Apple entrega la pantalla de tres maneras según el año, y ahora se entienden las tres. En las pantallas Retina
+  todo se dibuja al doble.
+- **Memorias con formato de Mac**: el MacBook Pro de 2009 no enseñaba la memoria al arrancar. Ahora se le puede poner reparto GUID y un volumen de
+  arranque de Apple, sin borrar nada (`MAC=1 tools/actualizar-usb.sh`). El cargador busca el sistema en la partición de al lado. Con él, el MacBook Pro de
+  2009 la enseña y arranca (24/12/2026).
+- **Teclado y panel táctil de Apple**: Fn, la fila de arriba con brillo, volumen y luz del teclado, y los gestos de la 0.8.7. Los ajustes
+  salen en Configuración → Panel táctil solo si el equipo es un Mac.
+- **Batería, luz del teclado y brillo**, por el controlador de Apple y por las gráficas Intel y NVIDIA.
+- **USB 1.1 de tipo OHCI**, el de los Mac de 2009. Hasta ahora solo estaba el de Intel (UHCI). Vale para cualquier PC que lo lleve.
+- **Red por cable de los MacBook de 2009 y 2010** (NVIDIA MCP79 y MCP89): controlador nuevo, a 10, 100 y 1000 Mbit/s.
+- **Cámara iSight**: la de 2009 entrega a veces sus propios datos con algún byte estropeado, y hasta ahora se descartaba. Ahora se perdonan. También
+  se entiende UYVY, el formato de las anteriores.
+  Si una cámara solo tiene formatos que no se entienden, el registro dice cuáles.
+- **Sonido y NVMe de Apple**: escritos con los datos que hay, sin poder probarlos.
+- **Las luces de Bloq Mayús, Bloq Num y Bloq Despl de los teclados USB estaban cambiadas** entre sí, en todos los equipos. Arreglado.
+- **No hay WiFi en los Mac**: todos llevan Broadcom. Internet, por cable donde la red es de NVIDIA, y con el cable del móvil en los
+  demás. Tampoco va el teclado del MacBook de 12 pulgadas.
+
 ## Ru Flux 0.8.9 — 22/12/2026 (probada en el X220: Firefox se actualiza y se abre)
 
 **Firefox vuelve a abrirse, y si una versión no se abre, el sistema vuelve solo a la última que sí.** Son arreglos: no hay programas nuevos.

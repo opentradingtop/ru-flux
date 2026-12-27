@@ -108,6 +108,9 @@ pub struct Xhci {
 impl Xhci {
     pub fn nombre(&self) -> &'static str { self.nombre }
     pub fn tomas(&self) -> usize { self.tomas }
+    /// Aquí no hace falta: cada aparato lleva desde el principio su propia ranura.
+    pub fn apaga(&self, _i: usize) {}
+    pub fn estado(&self, i: usize) -> u32 { self.op.lee(toma(i)) }
 
     pub fn mira_toma(&self, i: usize, sigue: bool) -> Toma {
         let r = toma(i);
@@ -509,7 +512,7 @@ pub fn arranca(p: &Pci) -> Option<Xhci> {
         p.pon(0xD8, p.lee(0xDC));
         p.pon(0xD0, p.lee(0xD4));
     }
-    p.enciende(true, false);
+    p.despierta();
     const N: usize = 0x1_0000;
     let cap = Registros::nuevos(p.zona(0), N);
     let (hcs1, hcs2, hcc) = (cap.lee(4), cap.lee(8), cap.lee(16));
@@ -545,6 +548,7 @@ pub fn arranca(p: &Pci) -> Option<Xhci> {
         registro!("{}: no se reinicia", nombre);
         return None;
     }
+    p.enciende(true, false);
     op.pon(0x38, hechas);
     let contextos = Dma::nueva(4096);
     let borrador = ((hcs2 >> 27 & 31) | (hcs2 >> 21 & 31) << 5) as usize;

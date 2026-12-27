@@ -13,7 +13,7 @@ use ru_entrada::{Distribucion, Ps2, Suceso, Teclado};
 #[unsafe(no_mangle)]
 #[allow(non_upper_case_globals)]
 pub static wm_task: AtomicPtr<Tarea> = AtomicPtr::new(null_mut());
-/// 0 inglés de EE. UU., 1 español.
+/// 0 inglés de EE. UU., 1 español, 2 alemán.
 #[unsafe(no_mangle)]
 #[allow(non_upper_case_globals)]
 pub static key_layout: AtomicI32 = AtomicI32::new(1);
@@ -72,7 +72,11 @@ pub fn ahora() -> u64 { ticks.load(Relaxed) }
 
 static TECLADO: Cerrojo<Teclado> = Cerrojo::nuevo(Teclado::nuevo());
 pub fn letra(tecla: u8, modos: u32) -> u32 {
-    let d = if key_layout.load(Relaxed) == 0 { Distribucion::Us } else { Distribucion::Es };
+    let d = match key_layout.load(Relaxed) {
+        0 => Distribucion::Us,
+        2 => Distribucion::De,
+        _ => Distribucion::Es,
+    };
     TECLADO.coge().letra(tecla, modos, d)
 }
 pub fn luces(l: u8) {
@@ -241,18 +245,22 @@ fn prepara_panel(p: &mut Ps2) {
     (p.dedo, p.perdidos) = (false, 0);
     p.de_cero();
 }
-/// El panel táctil: 0 qué hay (1 panel, 2 gestos puestos, 4 manda el segundo dedo, 8 los cuenta, 16 todo él es un botón),
+/// El panel táctil: 0 qué hay (1 panel, 2 gestos puestos, 4 manda el segundo dedo, 8 los cuenta, 16 todo él es un botón, 32 es de Apple, 64
+/// hay un teclado de Apple),
 /// 1 lo que quiere el usuario (`v`: 1 con gestos, 2 la página sigue a los dedos), 2 un paquete de mentira en `v` (6 bytes,
-/// con lo que sabe hacer el panel en el séptimo), solo en una máquina virtual.
+/// con lo que sabe hacer el panel en el séptimo), solo en una máquina virtual,
+/// 3 cómo se quiere el teclado de Apple (`v`: 1 las F son F, 2 las teclas `º` y `<` salen cambiadas), 4 la
+/// luz del teclado (de 0 a 100, o más de 255 para saber cómo está; menos de cero si no tiene).
 #[unsafe(no_mangle)]
 extern "C" fn ps2_panel(op: i32, v: u64) -> i64 {
     const NO_HAY: i64 = -38;
     match op {
         0 => {
             let s = PANEL.coge().sabe();
-            let hay = SYNAPTICS.load(Relaxed) || SIMULADO.load(Relaxed);
-            let puestos = PS2.coge().gestos || SIMULADO.load(Relaxed);
-            hay as i64 | (puestos as i64) << 1 | (s.segundo as i64) << 2 | (s.cuenta as i64) << 3 | (s.clic as i64) << 4
+            let (de_apple, teclado) = (PANEL_APPLE.load(Relaxed), TECLADO_APPLE.load(Relaxed));
+            let hay = SYNAPTICS.load(Relaxed) || SIMULADO.load(Relaxed) || de_apple;
+            let puestos = PS2.coge().gestos || SIMULADO.load(Relaxed) || de_apple && CON_GESTOS.load(Relaxed);
+            hay as i64 | (puestos as i64) << 1 | (s.segundo as i64) << 2 | (s.cuenta as i64) << 3 | (s.clic as i64) << 4 | (de_apple as i64) << 5 | (teclado as i64) << 6
         }
         1 => {
             PANEL.coge().gustos.como_movil = v & 2 != 0;
@@ -268,6 +276,12 @@ extern "C" fn ps2_panel(op: i32, v: u64) -> i64 {
             }
             0
         }
+        3 => {
+            EFES.store(v & 1 != 0, Relaxed);
+            CRUZADAS.store(v & 2 != 0, Relaxed);
+            0
+        }
+        4 => crate::mac::luz_teclado(u8::try_from(v).ok()),
         2 => {
             let b = v.to_le_bytes();
             if SYNAPTICS.load(Relaxed) || crate::cpu::cpuid(1, 0)[2] >> 31 == 0 {
@@ -295,6 +309,28 @@ fn de_panel(b: [u8; 6]) {
     if VISTO.fetch_or(cual, Relaxed) & cual == 0 {
         registro!("ps2: panel con {} dedos: {:02x} {:02x} {:02x} {:02x} {:02x} {:02x}", dedos, b[0], b[1], b[2], b[3], b[4], b[5]);
     }
+}
+/// Los de los MacBook, que van por USB: que hay panel, que hay teclado, y lo que ha elegido el usuario.
+static PANEL_APPLE: AtomicBool = AtomicBool::new(false);
+static TECLADO_APPLE: AtomicBool = AtomicBool::new(false);
+static EFES: AtomicBool = AtomicBool::new(false);
+static CRUZADAS: AtomicBool = AtomicBool::new(false);
+/// El teclado tiene luz (lo sabe el controlador del equipo). Mientras no se sepa, F5 y F6 son F5 y F6.
+pub static LUZ_TECLADO: AtomicBool = AtomicBool::new(false);
+pub fn panel_apple(ancho: i32, alto: i32) {
+    PANEL.coge().prepara_fino(ancho, alto);
+    PANEL_APPLE.store(true, Relaxed);
+}
+/// Se quiere que el panel cuente los dedos.
+pub fn quiere_gestos() -> bool { CON_GESTOS.load(Relaxed) }
+/// Dónde están los dedos en un panel de Apple.
+pub fn dedos_apple(dedos: &[(i32, i32)], hundido: bool) {
+    PANEL.coge().marco(dedos, hundido, ahora(), &mut cuenta);
+    PANEL_VIVO.store(true, Relaxed);
+}
+pub fn teclado_apple() -> ru_usb::apple::Gustos {
+    TECLADO_APPLE.store(true, Relaxed);
+    ru_usb::apple::Gustos { efes: EFES.load(Relaxed), cruzadas: CRUZADAS.load(Relaxed), sin_luz: !LUZ_TECLADO.load(Relaxed) }
 }
 /// Lo que sale de los gestos, a la cola del gestor de ventanas.
 fn cuenta(s: Suceso) {
@@ -507,6 +543,9 @@ pub fn entra(s: ru_usb::hid::Suceso, quien: u32) {
     match s {
         Tecla { tecla, baja } => {
             apunta_impr(tecla, baja, "USB");
+            if baja && tecla < 0xE0 && PANEL_APPLE.load(Relaxed) {
+                PANEL.coge().teclea(ahora());
+            }
             input_key(tecla, baja as i32)
         }
         Raton { dx, dy, botones, rueda } => input_mouse(dx, dy, botones, rueda),

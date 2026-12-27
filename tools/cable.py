@@ -10,7 +10,7 @@ Este programa se pone en medio (puertos UDP de -netdev dgram) y hace lo que hace
 
   with Cable(puerto, mss=1400) as c: ... c.qemu  (opciones para la maquina de prueba)   c.cuenta  (lo que ha pasado)
 """
-import argparse, heapq, random, select, socket, struct, subprocess, sys, threading, time
+import os, argparse, heapq, random, select, socket, struct, subprocess, sys, threading, time
 
 def suma(b, s=0):
     if len(b) & 1: b += b'\0'
@@ -19,7 +19,7 @@ def suma(b, s=0):
     return ~s & 0xffff
 
 class Cable:
-    def __init__(s, puerto, mss=0, mtu=0, icmp=False, ms=0, baile=0, pierde=0, semilla=1, modelo='e1000e'):
+    def __init__(s, puerto, mss=0, mtu=0, icmp=False, ms=0, baile=0, pierde=0, semilla=1, modelo=os.environ.get('TARJETA', 'e1000e')):
         s.p, s.mss, s.mtu, s.icmp, s.ms, s.baile, s.pierde, s.azar = puerto, mss, mtu, icmp, ms, baile, pierde, random.Random(semilla)
         s.cuenta = dict(sale=0, entra=0, grandes=0, perdidos=0, mayor=0, syn=0); s.vivo = True
         d = lambda a, b: f'local.type=inet,local.host=127.0.0.1,local.port={a},remote.type=inet,remote.host=127.0.0.1,remote.port={b}'

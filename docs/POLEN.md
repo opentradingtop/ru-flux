@@ -49,6 +49,10 @@ esté en un disco o en una memoria, y sitio para otro paquete (unos 220 MB, más
    el programa, con todas las bibliotecas que pide, y que no lleve nada que tape lo que pone el sistema (`/proc`, `/dev`…).
 4. Lo estrena la próxima vez que se abre Firefox. Mientras tanto se puede seguir usando el de ahora.
 
+**El alemán va suelto.** El paquete lleva el español y el inglés. Con el sistema en alemán, Firefox sale en inglés y una barra ofrece traer su idioma; también lo
+ofrece Actualizar Firefox. Se descarga de Mozilla (medio mega), se comprueba con la suma que publica y queda en `/sys/ZUNZUN/POLEN/DE-<versión>.XPI`; al abrir Firefox
+otra vez ya sale en alemán. Al actualizar Firefox se trae el de la versión nueva y se borran los de las versiones que ya no están.
+
 **Marcadores, contraseñas y ajustes no se tocan.** Antes de estrenar la versión nueva se guarda además una copia en
 `/sys/ZUNZUN/POLEN/ANTES`. La versión anterior queda en `FIREFOX.ANT`: **Volver a la…** la recupera. Si se va la luz mientras se
 cambia de una a otra, Firefox sigue en el menú y al abrirlo se acaba el cambio.
@@ -78,7 +82,7 @@ mes: ahora la 153, y después la que venga, cuando Alpine cambie. Lo que puede f
 
 | Funciona | No funciona |
 |---|---|
-| Firefox ESR sin modificar, en español o inglés según el idioma del sistema | Aceleración por la tarjeta gráfica: todo lo dibuja el procesador. Sin WebGL |
+| Firefox ESR sin modificar, en español, inglés o alemán según el idioma del sistema (el alemán se descarga aparte) | Aceleración por la tarjeta gráfica: todo lo dibuja el procesador. Sin WebGL |
 | JavaScript con compilador JIT, WebAssembly, Workers, IndexedDB | Vídeo con protección DRM (Netflix y parecidos) |
 | Vídeo y sonido (probado con H.264/AAC y VP8/Opus) | Compartir la pantalla en una videollamada |
 | **Cámara y micrófono** en las páginas que los piden (videollamadas), con permiso. Probado con aparatos simulados | Elegir entre varios micrófonos: se usa el de la tarjeta de sonido |
@@ -103,8 +107,8 @@ es Firefox y lo que él usa.
 
 ## Abrir archivos propios e imprimir
 
-Con Firefox instalado, un HTML se abre con él al hacer doble clic en Archivos, en el escritorio o en Apps web; con el
-botón derecho → **Abrir con…** se elige otro programa, o Firefox para cualquier otro archivo (un PDF, por ejemplo).
+Con Firefox instalado, un HTML se abre con él al hacer doble clic en Archivos o en el escritorio (en Apps web se abre sin
+navegador desde la 0.9.7: `COROLA.md`); con el botón derecho → **Abrir con…** se elige otro programa, o Firefox para cualquier otro archivo (un PDF, por ejemplo).
 «Abrir siempre con…» cambia el de doble clic para ese tipo de archivo. Desde el Terminal: `polen /ruta/archivo.html` y
 `polen --imprimir /ruta/archivo.html`.
 
@@ -131,13 +135,15 @@ primer día, y se hace aparte, sin parar las ventanas.
 | `/sys/ZUNZUN/POLEN/FIREFOX.DIA` | El diario: lo que ha cambiado desde que se escribió el `.DAT`. **Va siempre con él** |
 | `/sys/ZUNZUN/POLEN/FIREFOX.ANT` y `.ANJ` | El perfil anterior y su diario |
 | `/sys/ZUNZUN/POLEN/FIREFOX.EXT` y `.EXJ` | Listas que Firefox puede volver a descargar, y su diario |
-| `/sys/ZUNZUN/POLEN/FIREFOX.MAL` | Solo si un día el `.DAT` no se pudo leer: se guarda tal cual y se usa el anterior |
+| `/sys/ZUNZUN/POLEN/FIREFOX.MAL` | Solo si un día el `.DAT` no se pudo leer: se guarda tal cual, con su diario (`.MJL`), y se usa el anterior. Si ya había uno, `.MA2` y `.MA3` |
 
 - Cuando más de la mitad de lo que hay en el disco ya no vale, se escribe un `.DAT` nuevo y el viejo pasa a `.ANT`.
 - Cada apunte del diario lleva su suma. Si el equipo se apaga de golpe, el apunte a medias se descarta y queda todo como
   estaba en el guardado anterior: se pierden, como mucho, los últimos 3 minutos.
 - Si el disco da errores al leer el perfil, se pregunta antes de abrir; con Cancelar no se toca nada. Si el perfil sale de
   pronto vacío, no se guarda encima de lo que había.
+- Si falta el disco del sistema (una memoria que se ha soltado), se espera a que vuelva y se pide. Se puede abrir Firefox sin él, y entonces no se
+  guarda nada. Antes de escribir se comprueba que el perfil del disco es el mismo que se leyó.
 - Los perfiles de antes de la 0.8.5 se abren igual y se pasan solos. Al revés no: una versión anterior leería el `.DAT`
   sin el diario, es decir, sin lo último.
 

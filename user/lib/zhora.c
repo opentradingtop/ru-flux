@@ -25,9 +25,12 @@ static int regla(const char *r, long t, int verano) {
 int z_zona_n(void) { return NZ; }
 int z_zona_num(const char *id) { for (int i = 0; i < NZ; i++) if (!strcmp(id, ZT[i].id)) return i; return -1; }
 const char *z_zona_dato(int i, int que) { return que == 0 ? ZT[i].id : que == 1 ? ZT[i].ciudad : que == 2 ? ZT[i].pais : ZT[i].cc; }
-/* "Madrid, España"; en ingles la ciudad sale del nombre internacional */
+/* "Madrid, España"; en ingles y en aleman la ciudad sale del nombre internacional, y en aleman algunas se llaman de otra forma */
+static const char *const CDE[][2] = {{"Vienna", "Wien"}, {"Zurich", "Zürich"}, {"Rome", "Rom"}, {"Lisbon", "Lissabon"}, {"Azores", "Azoren"}, {"Canary", "Kanaren"}, {"Brussels", "Brüssel"}, {"Luxembourg", "Luxemburg"}, {"Copenhagen", "Kopenhagen"},
+    {"Warsaw", "Warschau"}, {"Prague", "Prag"}, {"Belgrade", "Belgrad"}, {"Athens", "Athen"}, {"Nicosia", "Nikosia"}, {"Bucharest", "Bukarest"}, {"Kyiv", "Kiew"}, {"Moscow", "Moskau"}, {"Reykjavik", "Reykjavík"}, {"Mexico City", "Mexiko-Stadt"},
+    {"Havana", "Havanna"}, {"Sao Paulo", "São Paulo"}, {"Algiers", "Algier"}, {"Cairo", "Kairo"}, {"Riyadh", "Riad"}, {"Tehran", "Teheran"}, {"Kolkata", "Kalkutta"}, {"Singapore", "Singapur"}, {"Hong Kong", "Hongkong"}, {"Tokyo", "Tokio"}, {"Taipei", "Taipeh"}};
 void z_zona_nombre(int i, char *o, int cap) {
-    if (!strcmp(ZT[i].id, "UTC")) { snprintf(o, cap, "%s", _("Hora universal")); return; } char c[40]; if (TH.lang) { const char *q = strrchr(ZT[i].id, '/'); strncpy0(c, q ? q + 1 : ZT[i].id, 40); for (char *k = c; *k; k++) if (*k == '_') *k = ' '; } else strncpy0(c, ZT[i].ciudad, 40);
+    if (!strcmp(ZT[i].id, "UTC")) { snprintf(o, cap, "%s", _("Hora universal")); return; } char c[40]; if (TH.lang) { const char *q = strrchr(ZT[i].id, '/'); strncpy0(c, q ? q + 1 : ZT[i].id, 40); for (char *k = c; *k; k++) if (*k == '_') *k = ' '; if (TH.lang == L_DE) for (int k = 0; k < (int)(sizeof CDE / sizeof *CDE); k++) if (!strcmp(c, CDE[k][0])) strcpy(c, CDE[k][1]); } else strncpy0(c, ZT[i].ciudad, 40);
     const char *p = _(ZT[i].pais); if (strcmp(c, p)) snprintf(o, cap, "%s, %s", c, p); else snprintf(o, cap, "%s", c); }
 int z_zona_min_de(int i, long t, int verano) { if (i < 0 || i >= NZ) return 0; if (verano) for (int k = 0; ZX[k].z >= 0; k++) if (ZX[k].z == i && t >= ZX[k].a && t < ZX[k].b) return ZX[k].min; return regla(ZT[i].regla, t, verano); }
 int z_verano(void) { return z_cfg_get("verano", 1); }
@@ -36,8 +39,8 @@ int z_zona_min(const char *zona, long t) { return z_zona_min_de(z_zona_num(zona)
 /* el proximo cambio de hora en algo mas de un ano: el minuto en que pasa, y en antes y desp lo que suma la zona; 0 si no hay */
 long z_zona_cambio(int i, long t, int *antes, int *desp) {
     int a = z_zona_min_de(i, t, 1); for (long d = t; d < t + 400 * 1440L; d += 1440) if (z_zona_min_de(i, d + 1440, 1) != a) { long lo = d, hi = d + 1440; while (hi - lo > 1) { long m = (lo + hi) / 2; if (z_zona_min_de(i, m, 1) == a) lo = m; else hi = m; } *antes = a; *desp = z_zona_min_de(i, hi, 1); return hi; } return 0; }
-/* la zona que se usa; vacia si no se sabe (en ingles, hasta que se elija) */
-void z_zona(char *o, int cap) { z_cfg_gets("zona", o, cap); if (z_zona_num(o) < 0) strncpy0(o, TH.lang ? "" : ZT[0].id, cap); }
+/* la zona que se usa; vacia si no se sabe (en ingles, hasta que se elija; en aleman, la de Berlin) */
+void z_zona(char *o, int cap) { z_cfg_gets("zona", o, cap); if (z_zona_num(o) < 0) strncpy0(o, TH.lang == L_EN ? "" : TH.lang == L_DE ? "Europe/Berlin" : ZT[0].id, cap); }
 
 /* ---------- el reloj de cada equipo ---------- */
 /* "rtc_<equipo>": los minutos que su reloj va por delante de la hora universal (0 si la lleva, como Linux). Con una "s" detras es una suposicion (que
@@ -49,6 +52,7 @@ static void base_pon(int b, int supuesta) { char k[24], v[16]; equipo("rtc_", k)
 int z_reloj_base(int *supuesta) {
     char k[24], v[16], z[48]; if (supuesta) *supuesta = 0; equipo("rtc_", k); z_cfg_gets(k, v, 16); if (v[0]) { if (supuesta) *supuesta = strchr(v, 's') != 0; return atoi(v); }
     equipo("utc_", k); if (z_cfg_get(k, 0) == 1) return 0;   /* como se apuntaba hasta la 0.8.7 */
+    { char m[48] = ""; z_bat_ctl(0, 0, 0); z_bat_ctl(3, (long)m, 0); if (!strncmp(m, "MacBook", 7) || !strncmp(m, "iMac", 4) || !strncmp(m, "Macmini", 7)) { if (supuesta) *supuesta = 1; return 0; } }   /* macOS la pone en hora universal */
     if (supuesta) *supuesta = 1; z_zona(z, 48); return local_de(z_zona_num(z), rtc_seg(), z_verano()); }
 /* pone en el nucleo lo que hay que sumar al reloj del equipo. Se llama al arrancar, al cambiar los ajustes y cada poco, por la hora de verano */
 void z_reloj(void) {

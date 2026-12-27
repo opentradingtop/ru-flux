@@ -6,7 +6,7 @@ Uso: tareas_test.py DIR_SALIDA DIR_WEB "args de qemu" """
 import os, subprocess, sys
 out, web, q = sys.argv[1:4]
 MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
-FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
+FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
 k = [0]
 def M(b, h=500):
     f = [i for i, l in enumerate(FAM) if b in l][0]; L = FAM[f]; i = L.index(b); y0 = max(42, min(42 + f * 28, MH - 6 - len(L) * 28)); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
@@ -17,7 +17,7 @@ s = ['wait:pantalla de inicio', 'wait:vfs: /sys', 'wait:HID puntero', 'wait:red:
 s += ['key:print', 'wait:[prueba] captura', 'sleep:0.8']
 (fx, fy), st = M('files'); pl = fy + 66 + 26 + 2 * 38 + 34 + 28 - 3 + 10
 s += st + [f'click:{fx + 60},{pl}', 'sleep:0.8', f'rclick:{fx + 300},{fy + 66 + 20 + 11}', 'sleep:0.6', f'click:{fx + 340},{fy + 66 + 20 + 11 + 14 + 3 * 26}', 'wait:copiar 1 elementos', 'sleep:0.5']
-(gx, gy), st = M('files'); s += st + [f'rclick:{gx + 500},{gy + 250}', 'sleep:0.6', 'shot:t-menu-pegar', f'click:{gx + 540},{gy + 250 + 15 + 5 * 26}', 'wait:pegar en /sys:', 'sleep:1', 'key:alt-f4', 'sleep:0.5', 'key:alt-f4', 'sleep:0.6']
+(gx, gy), st = M('files'); s += st + [f'rclick:{gx + 500},{gy + 290}', 'sleep:0.6', 'shot:t-menu-pegar', f'click:{gx + 540},{gy + 290 + 15 + 5 * 26}', 'wait:pegar en /sys:', 'sleep:1', 'key:alt-f4', 'sleep:0.5', 'key:alt-f4', 'sleep:0.6']
 s += ['rclick:900,300', 'sleep:0.6', 'click:940,496', 'wait:pegar en /sys/ESCRITORIO', 'sleep:1.5', 'shot:t-escritorio']; k[0] += 1  # Pegar en el escritorio abre una ventana de Archivos
 (bx, by), st = M('browser', 720); addr = f'tclick:{bx + 400},{by + 20}'   # 3 clics: elige toda la direccion
 def go(u): return [addr, 'sleep:0.4', f'type:{u}\\n', 'sleep:3']

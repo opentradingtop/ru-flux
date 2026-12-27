@@ -38,7 +38,7 @@ def pixel(f, x, y):
 def vm(nombre, img, pasos, timeout='400', qemu=''):
     d = os.path.join(out, nombre); r = subprocess.run([sys.executable, '-I', 'tools/vm.py', '--mode', 'bios', '--img', img, '--out', d, '--mem', '3072', '--timeout', timeout, '--port', os.environ.get('PUERTO', '4672')] + (['--qemu=' + qemu] if qemu else []) + pasos, capture_output=True, text=True); open(os.path.join(d, 'vm.txt'), 'w').write(r.stdout + r.stderr)
     return r.returncode, open(os.path.join(d, 'serial-bios.log'), errors='replace').read()
-FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar', 'forense', 'clonar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'polen'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero', 'renueva']]   # Firefox ya esta instalado, y por eso sale tambien Actualizar Firefox
+FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar', 'forense', 'clonar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor', 'polen'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero', 'renueva']]   # Firefox ya esta instalado, y por eso sale tambien Actualizar Firefox
 def M(b):
     f = [i for i, l in enumerate(FAM) if b in l][0]; L = FAM[f]; i = L.index(b); MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; h = len(L) * 28
     y0 = max(2, MH - 6 - h) if MH - 6 - h < 42 else min(42 + f * 28, MH - 6 - h); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
@@ -62,8 +62,8 @@ if __name__ == '__main__':
     ok('la carpeta ZUNZUN (contrasenas) no se puede abrir', not hay('Secreto a la vista')); ok('imprimir un PDF abierto en Firefox', hay('polen: imprimir /rd/tmp/polen/factura', 'pdf abierto /rd/tmp/polen/factura'))
     if rc: mal('vm=%d' % rc); print(log[-1500:])
     ap = M('apps')
-    rc, log = vm('r2', img, INI + TERM + ['type:polen /sys/DOCS/Web apps/Mi app ñ 1.html\n', 'wait:js: abierta', 'sleep:3', 'click:200,782', 'sleep:3', 'type:apps\n', 'sleep:5', 'shot:apps', 'dclick:300,184', 'wait:js: abierta App', 'sleep:2', 'shot:fin'], timeout='240')
-    ok('los datos de la web app siguen tras apagar', hay('js: abierta Mi web app 2')); ok('Apps web abre con Firefox', hay('js: abierta App instalada'))
+    rc, log = vm('r2', img, INI + TERM + ['type:polen /sys/DOCS/Web apps/Mi app ñ 1.html\n', 'wait:js: abierta', 'sleep:3', 'click:200,782', 'sleep:3', 'type:apps\n', 'wait:apps: abierto', 'sleep:1', 'shot:apps', r'clicklog2:apps: abierto, \d+ instaladas, en (\d+),(\d+)|=250,87', 'wait:corola: Instalada abierta', 'sleep:2', 'shot:fin'], timeout='240')
+    ok('los datos de la web app siguen tras apagar', hay('js: abierta Mi web app 2')); ok('Apps web abre los HTML sueltos sin navegador', hay("corola: Instalada abierta") and not hay('js: abierta App instalada'))
     if rc: mal('vm=%d' % rc); print(log[-1500:])
     for x in ('PANICO', 'fallo de pagina', 'excepcion'): x in log and mal(x)
 if __name__ == '__main__': sys.exit(fallo)

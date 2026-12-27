@@ -3,12 +3,12 @@
    NINOS.TXT es una copia, y cambiarla no cambia nada */
 #include "z.h"
 #define F "/sys/ZUNZUN/NINOS.TXT"
-int z_ninos(void) { return (z_sess(0, 0, 0) & 7) == 3; }
+int z_ninos(void) { int m = z_sess(16, 0, 0); return (m < 0 ? (int)z_sess(0, 0, 0) & 7 : m) == 3; }
 static char *lista; static char *campo(char **p) { char *a = *p; if (!a) return (char *)""; char *e = strchr(a, '|'); if (e) *e++ = 0; *p = e; return a; }
 static zninoweb *W; static int nw;
 static void carga(void) {
     if (lista) return; long n; lista = z_readfile("/rd/res/ninos.txt", &n); if (!lista) return; W = malloc(80 * sizeof *W);
-    for (char *p = lista; p && *p && nw < 80;) { char *e = strchr(p, '\n'); if (e) *e++ = 0; if (*p != '#' && strchr(p, '|')) { zninoweb *w = &W[nw++]; w->dominio = campo(&p); w->edad = atoi(campo(&p)); w->materia = campo(&p); w->nombre = campo(&p); w->es = campo(&p); w->en = campo(&p); w->entrada = campo(&p); w->otros = campo(&p); } p = e; } }
+    for (char *p = lista; p && *p && nw < 80;) { char *e = strchr(p, '\n'); if (e) *e++ = 0; if (*p != '#' && strchr(p, '|')) { zninoweb *w = &W[nw++]; w->dominio = campo(&p); w->edad = atoi(campo(&p)); w->materia = campo(&p); w->nombre = campo(&p); w->es = campo(&p); w->en = campo(&p); w->entrada = campo(&p); w->otros = campo(&p); w->de = campo(&p); if (!w->de[0]) w->de = w->en; } p = e; } }
 int z_ninos_webs(const zninoweb **w) { carga(); *w = W; return nw; }
 /* los ajustes. 0 si no hay archivo (se dan los de partida) */
 int z_ninos_lee(znino *a) {
@@ -29,12 +29,12 @@ static const char *color(const char *m) { static const char *const C[] = {"#7c3a
 void z_ninos_inicio(sb_t *b) {
     znino a; z_ninos_lee(&a); carga(); sb_f(b, "<html><head><meta charset=\"utf-8\"><title>%s</title>%s</head><body><h1>%s</h1>", _("Internet para aprender"), EST, _("Internet para aprender"));
     if (!a.web) { sb_f(b, "<p>%s</p></body></html>", _("Ahora mismo Internet está apagado en el modo niños.")); return; }
-    if (!z_ninos_quitada(&a, "es.vikidia.org")) sb_f(b, "<div class=\"c\"><form action=\"https://%s.vikidia.org/w/index.php\" method=\"get\"><b>%s</b> <input type=\"text\" name=\"search\" size=\"40\"> <input type=\"submit\" value=\"%s\"></form></div>", TH.lang ? "en" : "es", _("Busca en la Vikidia:"), _("Buscar"));
+    if (!z_ninos_quitada(&a, "es.vikidia.org")) sb_f(b, "<div class=\"c\"><form action=\"https://%s.vikidia.org/w/index.php\" method=\"get\"><b>%s</b> <input type=\"text\" name=\"search\" size=\"40\"> <input type=\"submit\" value=\"%s\"></form></div>", Z3("es", "en", "de"), _("Busca en la Vikidia:"), _("Buscar"));
     if (a.web == 2) sb_f(b, "<div class=\"c\"><form action=\"https://safe.duckduckgo.com/\" method=\"get\"><b>%s</b> <input type=\"text\" name=\"q\" size=\"40\"> <input type=\"submit\" value=\"%s\"></form></div>", _("Busca en Internet:"), _("Buscar"));
     if (a.ns) { sb_f(b, "<h2 style=\"background:#ca8a04\">%s</h2>", _("Elegidas en casa")); for (int i = 0; i < a.ns; i++) sb_f(b, "<p><a href=\"https://%s/\"><b>%s</b></a></p>", a.sitio[i], a.sitio[i]); }
     for (int i = 0; i < nw; i++) { int antes = 0; for (int k = 0; k < i; k++) antes |= !strcmp(W[k].materia, W[i].materia); if (antes) continue; int t = 0;
         for (int k = i; k < nw; k++) { const zninoweb *w = &W[k]; if (strcmp(w->materia, W[i].materia) || w->edad > a.edad || z_ninos_quitada(&a, w->dominio)) continue; if (!t++) sb_f(b, "<h2 style=\"background:%s\">%s</h2>", color(w->materia), _(w->materia));
-            sb_f(b, "<p><a href=\"%s\"><b>%s</b></a> - %s</p>", w->entrada, w->nombre, TH.lang ? w->en : w->es); } }
+            sb_f(b, "<p><a href=\"%s\"><b>%s</b></a> - %s</p>", w->entrada, w->nombre, Z3(w->es, w->en, w->de)); } }
     sb_s(b, "</body></html>"); }
 void z_ninos_no(sb_t *b, const char *sitio, const char *inicio) {
     znino a; z_ninos_lee(&a); const char *t = a.web == 2 ? _("El filtro familiar no deja abrir esta web") : _("Esta web no está en la lista");

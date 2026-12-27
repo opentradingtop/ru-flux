@@ -1,4 +1,10 @@
-ZunzunOS
+Ru Flux
 
-Escribe "ayuda" en la Terminal para ver las ordenes.
-Lo que guardes en /sys queda en la memoria USB; /rd se borra al apagar.
+Escribe "ayuda" en el Terminal para ver las órdenes.
+Lo que guardes en /sys queda en el disco o en la memoria USB; /rd se borra al apagar.
+
+Type "help" in the Terminal to see the commands.
+What you save in /sys stays on the disk or USB stick; /rd is erased when you shut down.
+
+Tippe "hilfe" im Terminal, um die Befehle zu sehen.
+Was du in /sys speicherst, bleibt auf der Festplatte oder dem USB-Stick; /rd wird beim Ausschalten gelöscht.

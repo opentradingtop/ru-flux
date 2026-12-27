@@ -36,7 +36,7 @@ def intel(k, archivo, orden, version):
     imgfs.put(s2, {'ZUNZUN/FIRMWARE/' + n: open(archivo, 'rb').read()})
     bien, log = run(f'c{k}', ['wait:escritorio listo', 'wait:wifi: prueba del archivo de Intel', 'sleep:1'], img=s1, otro=s2, puerto=4682 + k)
     os.remove(s1); os.remove(s2)
-    return bien, log, [f'no es el archivo de Intel {version}', 'wifi: el programa de la tarjeta est', f'wifi: prueba del archivo de Intel: bien ({os.path.getsize(archivo)} bytes)'], 'C ' + n
+    return bien, log, [f'no es el archivo de Intel {version}', f'wifi: {n} est', f'wifi: prueba del archivo de Intel: bien ({os.path.getsize(archivo)} bytes)'], 'C ' + n
 fw = os.environ.get('RU_FIRMWARE_WIFI', ''); edge = os.path.join(os.path.dirname(fw), 'iwlwifi-1000-5.ucode'); hilos = ThreadPoolExecutor(2)
 otras = [hilos.submit(intel, k, *x) for k, x in enumerate([(fw, 'firmware', '18.168.6.1'), (edge, 'firmware 0084', '39.31.5.1')]) if fw and os.path.exists(x[0])]
 

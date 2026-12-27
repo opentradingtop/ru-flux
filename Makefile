@@ -65,7 +65,10 @@ $(B)/KERNEL.BIN: $(KOBJ) $(KRS) kernel/kernel.ld
 
 $(B)/u/crt0.o: user/lib/crt0.S | $(B)/u
 	$(CC) -target x86_64-unknown-none-elf -c $< -o $@
-$(B)/u/i18n.o: user/lib/i18n_tab.h
+# los textos de cada idioma salen solos del .tsv: un archivo por idioma en /rd/res (y la tabla en C para el escritorio remoto de Linux)
+TEXTOS := $(B)/textos/textos-de.bin
+$(TEXTOS): tools/traducciones.tsv tools/mki18n.py
+	python3 -I tools/mki18n.py $(B)/textos && python3 -I tools/mki18n.py --tabla user/lib/i18n_tab.h
 $(B)/u/%.o: user/lib/%.c user/lib/z.h user/lib/version.h | $(B)/u
 	$(CC) $(UCFLAGS) -c $< -o $@
 $(B)/a/%.o: user/apps/%.c user/lib/z.h user/lib/version.h | $(B)/a
@@ -96,10 +99,23 @@ JSAPPS := jsconsola
 $(patsubst %,$(B)/a/%.o,$(JSAPPS)): UCFLAGS += -Iuser/colibri
 $(patsubst %,$(B)/rd/%,$(JSAPPS)): EXTRA := $(CBOBJ)
 $(patsubst %,$(B)/rd/%,$(JSAPPS)): $(CBOBJ)
+# Corola (apps web como programas del sistema): el motor es de Rust (rust/corola, en rust.mk), JavaScript lo pone Colibri y user/corola une
+# los dos (pega.c, y js/*.js con todo lo que ve la app), con la red, el sonido y los servicios del sistema
+COOBJ := $(patsubst %,$(B)/co/%.o,pega sonido red sis comun marco)
+$(B)/co:
+	mkdir -p $@
+$(B)/co/app_js.h: $(wildcard user/corola/js/*.js) tools/junta_js.py | $(B)/co
+	python3 -I tools/junta_js.py user/corola/js $@ APP_JS
+$(B)/co/pega.o: $(B)/co/app_js.h
+$(B)/co/%.o: user/corola/%.c $(wildcard user/corola/*.h) user/colibri/cb.h user/colibri/cbi.h user/colibri/cbhost.h user/lib/z.h user/lib/version.h | $(B)/co
+	$(CC) $(UCFLAGS) -Wno-unused-function -Iuser/corola -Iuser/colibri -I$(B)/co -c $< -o $@
+$(B)/a/corola.o: UCFLAGS += -Iuser/corola -Iuser/colibri
+$(B)/a/corola.o: $(wildcard user/corola/*.h)
 # Alquimia: el motor esta en user/apps/alquimia/*.c y entra por #include en user/apps/alquimia.c
 $(B)/a/alquimia.o: $(wildcard user/apps/alquimia/*.c) user/lib/zcrypto.h
 # Configuracion: user/apps/config/*.c entra por #include en user/apps/config.c
 $(B)/a/config.o: $(wildcard user/apps/config/*.c)
+$(B)/a/radio.o: $(wildcard user/apps/radio/*.h)
 $(B)/a/term.o: $(wildcard user/apps/term/*.c user/apps/term/*.h)
 # Escritorio remoto: user/apps/remoto/*.c entra por #include en user/apps/remoto.c (lo mismo se compila para Linux)
 $(B)/a/remoto.o: $(wildcard user/apps/remoto/*.c user/apps/remoto/*.h) user/lib/zcrypto.h
@@ -113,8 +129,8 @@ $(B)/a/puente.o: user/apps/nectar/puente.S | $(B)/a
 	$(CC) -target x86_64-unknown-none-elf -c $< -o $@
 $(B)/rd/nectar: $(B)/a/nectar.o $(B)/a/puente.o $(NXLOBJ) user/apps/nectar/nectar.ld | $(B)/rd
 	$(LD) -T user/apps/nectar/nectar.ld --gc-sections --oformat binary -z noexecstack -o $@ $(B)/a/puente.o $(NXLOBJ) $(B)/a/nectar.o
-$(B)/rd/apps: EXTRA := $(WOBJ)
-$(B)/rd/apps: $(WOBJ)
+$(B)/a/apps.o: UCFLAGS += -Iuser/colibri
+$(B)/a/apps.o: user/apps/apps/instala.c $(wildcard user/corola/*.h)
 $(B)/rd/browser: EXTRA := $(WOBJ)
 $(B)/rd/browser: $(WOBJ)
 # programas de prueba (tools/pruebas/nucleos, camara y panel): no van en el sistema
@@ -126,9 +142,9 @@ $(foreach d,nucleos camara panel,$(eval $(call de_prueba,$(d))))
 $(B)/rd/%: $(B)/a/%.o $(LOBJ) user/lib/app.ld | $(B)/rd
 	$(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $@ $(LOBJ) $< $(EXTRA)
 
-$(B)/INITRD.BIN: $(APPS) $(RES) tools/mkinitrd.py $(B)/boot.bin $(B)/BOOTX64.EFI $(B)/KERNEL.BIN
+$(B)/INITRD.BIN: $(APPS) $(RES) $(TEXTOS) tools/mkinitrd.py $(B)/boot.bin $(B)/BOOTX64.EFI $(B)/KERNEL.BIN
 	mkdir -p $(B)/inst && cp $(B)/boot.bin $(B)/BOOTX64.EFI $(B)/KERNEL.BIN docs/LEEME.TXT $(B)/inst/
-	python3 -I tools/mkinitrd.py $@ $(B)/rd user/res $(B)/inst
+	python3 -I tools/mkinitrd.py $@ $(B)/rd user/res $(B)/inst $(B)/textos
 
 $(B)/zunzun.img: $(B)/boot.bin $(B)/BOOTX64.EFI $(B)/KERNEL.BIN $(B)/INITRD.BIN tools/mkimage.py docs/LEEME.TXT
 	python3 -I tools/mkimage.py $(B)/boot.bin $(B)/BOOTX64.EFI $(B)/KERNEL.BIN $(B)/INITRD.BIN docs/LEEME.TXT $@

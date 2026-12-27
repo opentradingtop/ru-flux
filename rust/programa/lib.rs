@@ -132,12 +132,15 @@ pub fn trad(s: &'static CStr) -> &'static CStr {
 pub fn trad_t(s: &'static CStr) -> &'static str {
     trad(s).to_str().unwrap_or("?")
 }
-pub fn en_espanol() -> bool {
+/// El idioma del sistema: 0 español, 1 inglés, 2 alemán.
+pub fn idioma() -> usize {
     // SEGURIDAD: la biblioteca lo rellena antes de `main`; solo se lee.
-    unsafe { (&raw const TH.idioma).read_volatile() == 0 }
+    unsafe { (&raw const TH.idioma).read_volatile() }.clamp(0, 2) as usize
 }
+/// ¿Los decimales van detrás de una coma? En español y en alemán, sí.
+pub fn con_coma() -> bool { idioma() != 1 }
 pub fn tamano(bytes: u64) -> Tamano {
-    Tamano { bytes, coma: en_espanol() }
+    Tamano { bytes, coma: con_coma() }
 }
 pub fn ahora_ms() -> u64 {
     // SEGURIDAD: sin punteros.

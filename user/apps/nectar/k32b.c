@@ -512,29 +512,27 @@ static int WINAPI k_LCMapStringA(u32 lc, u32 fl, const char *s, int n, char *d, 
     if (n < 0) n = strlen(s) + 1; if (!dn) return n; if (dn < n) { nx_setlast(122); return 0; }
     for (int i = 0; i < n; i++) { u32 u = cp_to_uni(nx_acp, s[i]); u = (fl & 0x100) ? nx_wlower(u) : (fl & 0x200) ? nx_wupper(u) : u; d[i] = uni_to_cp(nx_acp, u); } return n;
 }
-/* configuracion regional: espanol de Espana o ingles de EE. UU., segun el idioma de ZunzunOS */
-static int lang_en(void) { return TH.lang != 0; }
-static u32 WINAPI k_GetUserDefaultLCID(void) { return lang_en() ? 0x409 : 0xC0A; }
-static u16 WINAPI k_GetUserDefaultLangID(void) { return lang_en() ? 0x409 : 0xC0A; }
+/* configuracion regional: espanol de Espana, ingles de EE. UU. o aleman de Alemania, segun el idioma del sistema */
+static u32 WINAPI k_GetUserDefaultLCID(void) { return Z3(0xC0A, 0x409, 0x407); }
+static u16 WINAPI k_GetUserDefaultLangID(void) { return Z3(0xC0A, 0x409, 0x407); }
 static BOOL WINAPI k_SetThreadLocale(u32 l) { return 1; }
 static BOOL WINAPI k_IsValidLocale(u32 l, u32 f) { return 1; }
 static const char *locale_str(u32 t) {
-    int en = lang_en();
     switch (t & 0xFFFF) {
-    case 0x01: return en ? "0409" : "0c0a"; case 0x02: return en ? "English (United States)" : "Español (España)"; case 0x03: return en ? "ENU" : "ESN";
-    case 0x04: return en ? "English" : "español"; case 0x05: return en ? "1" : "34"; case 0x06: return en ? "United States" : "España"; case 0x07: return en ? "USA" : "ESP";
-    case 0x0B: return en ? "437" : "850"; case 0x0C: return en ? "," : ";"; case 0x0D: return en ? "1" : "0"; case 0x0E: return en ? "." : ","; case 0x0F: return en ? "," : ".";
-    case 0x10: return "3;0"; case 0x11: return "2"; case 0x14: return en ? "$" : "€"; case 0x15: return en ? "USD" : "EUR"; case 0x16: return en ? "." : ","; case 0x17: return en ? "," : ".";
-    case 0x18: return "3;0"; case 0x19: return "2"; case 0x1A: return "2"; case 0x1B: return en ? "0" : "3"; case 0x1C: return en ? "0" : "8";
-    case 0x1D: return "/"; case 0x1E: return ":"; case 0x1F: return en ? "M/d/yyyy" : "dd/MM/yyyy"; case 0x20: return en ? "dddd, MMMM d, yyyy" : "dddd, d' de 'MMMM' de 'yyyy";
-    case 0x21: return en ? "0" : "1"; case 0x23: return en ? "0" : "1"; case 0x25: return en ? "0" : "1"; case 0x28: return en ? "AM" : ""; case 0x29: return en ? "PM" : "";
-    case 0x1001: return en ? "English" : "Spanish"; case 0x1002: return en ? "United States" : "Spain"; case 0x1003: return en ? "h:mm:ss tt" : "H:mm:ss";
-    case 0x1004: return "1252"; case 0x1009: return en ? "6" : "0"; case 0x100C: return en ? "1" : "0";
-    case 0x59: return en ? "en" : "es"; case 0x5A: return en ? "US" : "ES"; case 0x5C: return en ? "en-US" : "es-ES";
-    case 0x2A: return en ? "Monday" : "lunes"; case 0x2B: return en ? "Tuesday" : "martes"; case 0x2C: return en ? "Wednesday" : "miércoles"; case 0x2D: return en ? "Thursday" : "jueves";
-    case 0x2E: return en ? "Friday" : "viernes"; case 0x2F: return en ? "Saturday" : "sábado"; case 0x30: return en ? "Sunday" : "domingo";
+    case 0x01: return Z3("0c0a", "0409", "0407"); case 0x02: return Z3("Español (España)", "English (United States)", "Deutsch (Deutschland)"); case 0x03: return Z3("ESN", "ENU", "DEU");
+    case 0x04: return Z3("español", "English", "Deutsch"); case 0x05: return Z3("34", "1", "49"); case 0x06: return Z3("España", "United States", "Deutschland"); case 0x07: return Z3("ESP", "USA", "DEU");
+    case 0x0B: return Z3("850", "437", "850"); case 0x0C: return Z3(";", ",", ";"); case 0x0D: return Z3("0", "1", "0"); case 0x0E: return Z3(",", ".", ","); case 0x0F: return Z3(".", ",", ".");
+    case 0x10: return "3;0"; case 0x11: return "2"; case 0x14: return Z3("€", "$", "€"); case 0x15: return Z3("EUR", "USD", "EUR"); case 0x16: return Z3(",", ".", ","); case 0x17: return Z3(".", ",", ".");
+    case 0x18: return "3;0"; case 0x19: return "2"; case 0x1A: return "2"; case 0x1B: return Z3("3", "0", "3"); case 0x1C: return Z3("8", "0", "8");
+    case 0x1D: return "/"; case 0x1E: return ":"; case 0x1F: return Z3("dd/MM/yyyy", "M/d/yyyy", "dd.MM.yyyy"); case 0x20: return Z3("dddd, d' de 'MMMM' de 'yyyy", "dddd, MMMM d, yyyy", "dddd, d. MMMM yyyy");
+    case 0x21: return Z3("1", "0", "1"); case 0x23: return Z3("1", "0", "1"); case 0x25: return Z3("1", "0", "1"); case 0x28: return Z3("", "AM", ""); case 0x29: return Z3("", "PM", "");
+    case 0x1001: return Z3("Spanish", "English", "German"); case 0x1002: return Z3("Spain", "United States", "Germany"); case 0x1003: return Z3("H:mm:ss", "h:mm:ss tt", "HH:mm:ss");
+    case 0x1004: return "1252"; case 0x1009: return Z3("0", "6", "4"); case 0x100C: return Z3("0", "1", "0");
+    case 0x59: return Z3("es", "en", "de"); case 0x5A: return Z3("ES", "US", "DE"); case 0x5C: return Z3("es-ES", "en-US", "de-DE");
+    case 0x2A: return Z3("lunes", "Monday", "Montag"); case 0x2B: return Z3("martes", "Tuesday", "Dienstag"); case 0x2C: return Z3("miércoles", "Wednesday", "Mittwoch"); case 0x2D: return Z3("jueves", "Thursday", "Donnerstag");
+    case 0x2E: return Z3("viernes", "Friday", "Freitag"); case 0x2F: return Z3("sábado", "Saturday", "Samstag"); case 0x30: return Z3("domingo", "Sunday", "Sonntag");
     }
-    if ((t & 0xFFFF) >= 0x38 && (t & 0xFFFF) <= 0x43) { static const char *M[2][12] = {{"enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"},{"January","February","March","April","May","June","July","August","September","October","November","December"}}; return M[en][(t & 0xFFFF) - 0x38]; }
+    if ((t & 0xFFFF) >= 0x38 && (t & 0xFFFF) <= 0x43) { static const char *M[3][12] = {{"enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"},{"January","February","March","April","May","June","July","August","September","October","November","December"},{"Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"}}; return M[TH.lang % 3][(t & 0xFFFF) - 0x38]; }
     return 0;
 }
 static int locale_info(u32 t, void *b, int n, int wide) {
@@ -550,7 +548,7 @@ static u32 WINAPI k_LocaleNameToLCID(const WCHAR *n, u32 f) { return k_GetUserDe
 static int WINAPI k_LCIDToLocaleName(u32 l, WCHAR *b, int n, u32 f) { return locale_info(0x5C, b, n, 1); }
 static BOOL WINAPI k_IsValidLocaleName(const WCHAR *n) { return 1; }
 static int fmt_date(const u16 *st, const char *pic, char *o, int cap, int time) {
-    int en = lang_en(), k = 0; char t[400]; const char *p = pic ? pic : time ? (en ? "h:mm:ss tt" : "H:mm:ss") : (en ? "M/d/yyyy" : "dd/MM/yyyy");
+    int k = 0; char t[400]; const char *p = pic ? pic : time ? (Z3("H:mm:ss", "h:mm:ss tt", "HH:mm:ss")) : (Z3("dd/MM/yyyy", "M/d/yyyy", "dd.MM.yyyy"));
     while (*p && k < 380) {
         if (*p == '\'') { p++; while (*p && *p != '\'') t[k++] = *p++; if (*p) p++; continue; }
         char c = *p; int n = 0; while (p[n] == c) n++; if (!strchr("dMyHhmst", c)) { t[k++] = *p++; continue; }
@@ -559,8 +557,8 @@ static int fmt_date(const u16 *st, const char *pic, char *o, int cap, int time) 
             case 'M': if (n >= 3) str = locale_str(0x38 + st[1] - 1); else v = st[1]; break;
             case 'y': v = n <= 2 ? st[0] % 100 : st[0]; if (n == 1) n = 1; else if (n <= 2) n = 2; else n = 4; break;
             case 'H': v = st[4]; break; case 'h': v = st[4] % 12 ? st[4] % 12 : 12; break; case 'm': v = st[5]; break; case 's': v = st[6]; break;
-            case 't': str = st[4] < 12 ? (en ? "AM" : "") : (en ? "PM" : ""); break; }
-        if (str) { int l = strlen(str); if (c == 'd' && n == 3 && l > 3) l = 3; if (c == 'M' && n == 3 && l > 3) l = 3; if (c == 't' && n == 1 && l > 1) l = 1; memcpy(t + k, str, l); k += l; }
+            case 't': str = st[4] < 12 ? (Z3("", "AM", "")) : (Z3("", "PM", "")); break; }
+        if (str) { int l = strlen(str); if (c == 'd' && n == 3 && l > 3) l = TH.lang == L_DE ? 2 : 3; if (c == 'M' && n == 3 && l > 3) l = 3; if (c == 't' && n == 1 && l > 1) l = 1; memcpy(t + k, str, l); k += l; }
         else k += snprintf(t + k, sizeof t - k, n >= 2 ? (c == 'y' && n == 4 ? "%04d" : "%02d") : "%d", v);
     }
     t[k] = 0; strncpy0(o, t, cap); return k;
@@ -577,17 +575,16 @@ static int WINAPI k_GetNumberFormatA(u32 lc, u32 fl, const char *v, void *f, cha
 static int WINAPI k_GetNumberFormatW(u32 lc, u32 fl, const WCHAR *v, void *f, WCHAR *b, int n) { char u[100]; nx_w2u(v, -1, u, 100); u32 r = ret_str(u, b, n, 1); return r < (u32)n ? (int)r + 1 : (int)r; }
 /* FormatMessage: mensajes del sistema mas comunes y textos con %1 %2... */
 static const char *sys_msg(u32 id) {
-    int en = lang_en();
-    switch (id) { case 0: return en ? "The operation completed successfully." : "La operación se completó correctamente.";
-    case 2: return en ? "The system cannot find the file specified." : "El sistema no puede encontrar el archivo especificado.";
-    case 3: return en ? "The system cannot find the path specified." : "El sistema no puede encontrar la ruta especificada.";
-    case 5: return en ? "Access is denied." : "Acceso denegado."; case 6: return en ? "The handle is invalid." : "Identificador no válido.";
-    case 8: return en ? "Not enough memory resources are available to process this command." : "No hay suficientes recursos de memoria disponibles para procesar este comando.";
-    case 80: return en ? "The file exists." : "El archivo existe."; case 87: return en ? "The parameter is incorrect." : "El parámetro no es correcto.";
-    case 112: return en ? "There is not enough space on the disk." : "No hay espacio suficiente en el disco."; case 120: return en ? "This function is not supported on this system." : "Esta función no se admite en este sistema.";
-    case 122: return en ? "The data area passed to a system call is too small." : "El área de datos transferida a una llamada del sistema es demasiado pequeña.";
-    case 126: return en ? "The specified module could not be found." : "No se puede encontrar el módulo especificado."; case 127: return en ? "The specified procedure could not be found." : "No se encontró el proceso especificado.";
-    case 183: return en ? "Cannot create a file when that file already exists." : "No se puede crear un archivo que ya existe."; }
+    switch (id) { case 0: return Z3("La operación se completó correctamente.", "The operation completed successfully.", "Der Vorgang wurde erfolgreich beendet.");
+    case 2: return Z3("El sistema no puede encontrar el archivo especificado.", "The system cannot find the file specified.", "Das System kann die angegebene Datei nicht finden.");
+    case 3: return Z3("El sistema no puede encontrar la ruta especificada.", "The system cannot find the path specified.", "Das System kann den angegebenen Pfad nicht finden.");
+    case 5: return Z3("Acceso denegado.", "Access is denied.", "Zugriff verweigert."); case 6: return Z3("Identificador no válido.", "The handle is invalid.", "Das Handle ist ungültig.");
+    case 8: return Z3("No hay suficientes recursos de memoria disponibles para procesar este comando.", "Not enough memory resources are available to process this command.", "Für diesen Befehl ist nicht genug Arbeitsspeicher verfügbar.");
+    case 80: return Z3("El archivo existe.", "The file exists.", "Die Datei ist vorhanden."); case 87: return Z3("El parámetro no es correcto.", "The parameter is incorrect.", "Falscher Parameter.");
+    case 112: return Z3("No hay espacio suficiente en el disco.", "There is not enough space on the disk.", "Auf dem Datenträger ist nicht genug Speicherplatz."); case 120: return Z3("Esta función no se admite en este sistema.", "This function is not supported on this system.", "Diese Funktion wird auf diesem System nicht unterstützt.");
+    case 122: return Z3("El área de datos transferida a una llamada del sistema es demasiado pequeña.", "The data area passed to a system call is too small.", "Der an einen Systemaufruf übergebene Datenbereich ist zu klein.");
+    case 126: return Z3("No se puede encontrar el módulo especificado.", "The specified module could not be found.", "Das angegebene Modul wurde nicht gefunden."); case 127: return Z3("No se encontró el proceso especificado.", "The specified procedure could not be found.", "Die angegebene Prozedur wurde nicht gefunden.");
+    case 183: return Z3("No se puede crear un archivo que ya existe.", "Cannot create a file when that file already exists.", "Eine Datei kann nicht erstellt werden, wenn sie bereits vorhanden ist."); }
     return 0;
 }
 static u32 format_msg(u32 fl, const void *src, u32 id, void *buf, u32 n, const u64 *args, int wide) {

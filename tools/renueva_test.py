@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Actualizar Firefox en QEMU, contra un Alpine de mentira (tools/fake_alpine.py). Uso: renueva_test.py CARPETA [mini|firefox|vuelta...]   (por defecto, todas a la vez)
+"""Actualizar Firefox en QEMU, contra un Alpine de mentira (tools/fake_alpine.py). Uso: renueva_test.py CARPETA [mini|firefox|vuelta|aleman...]   (por defecto, todas a la vez)
 mini     con un paquete pequeno: indice firmado por otro, descarga cortada y descarga estropeada, dejarlo a medias, y que el paquete nuevo
          lleve exactamente lo que tiene que llevar
 firefox  con build/polen/FIREFOX.ZPK, si esta: se usa, se rehace entero, se abre el nuevo, tambien al reiniciar, se vuelve al de antes; y los datos siguen
 vuelta   con el mismo: la version nueva no se abre, o el paquete esta estropeado, o se apago el equipo al estrenarla: se abre la que funcionaba
-Con NUCLEOS=1, MODO=uefi o PUERTO=4780 delante se cambia lo que se prueba (usa seis puertos)."""
-import concurrent.futures, hashlib, os, random, re, shutil, subprocess, sys, threading, time
+aleman   con el mismo y el sistema en aleman: Firefox sale en ingles y ofrece su idioma, se descarga suelto y al abrirlo otra vez ya sale en aleman
+Con NUCLEOS=1, MODO=uefi o PUERTO=4780 delante se cambia lo que se prueba (usa ocho puertos)."""
+import concurrent.futures, hashlib, io, os, random, re, shutil, subprocess, sys, threading, time, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); import imgfs; from fake_alpine import Alpine, Clave, tar
-out = os.path.abspath(sys.argv[1]); QUE = sys.argv[2:] or ['mini', 'firefox', 'vuelta']; NUC, MODO, PUERTO = os.environ.get('NUCLEOS', '4'), os.environ.get('MODO', 'bios'), int(os.environ.get('PUERTO', '4780')); PY = [sys.executable, '-I']; fallos = []; DICE = threading.Lock()
+out = os.path.abspath(sys.argv[1]); QUE = sys.argv[2:] or ['mini', 'firefox', 'vuelta', 'aleman']; NUC, MODO, PUERTO = os.environ.get('NUCLEOS', '4'), os.environ.get('MODO', 'bios'), int(os.environ.get('PUERTO', '4780')); PY = [sys.executable, '-I']; fallos = []; DICE = threading.Lock()
 os.makedirs(out, exist_ok=True); ZPK = 'build/polen/FIREFOX.ZPK'; FE = 'usr/lib/firefox-esr/'; XPI = FE + 'browser/extensions/langpack-es-ES@firefox.mozilla.org.xpi'; CAMPO = b'\x48\xC7\x06\0\0\0\0\x41\xF6\x40\x10\x01\x0F\x85'
 def bien(c, t):
     with DICE: print(('ok ' if c else 'FALLO: ') + t, flush=True)
@@ -25,7 +26,7 @@ def dentro(z):   # ruta -> (tipo, suma o a donde apunta)
     return r
 def maquina(n, i, al, zpk, mem, mb, pasos, extra={}):
     d = f'{out}/{n}'; os.makedirs(d, exist_ok=True); img, p = d + '/d.img', PUERTO + 2 * i; res = d + '/res'; shutil.rmtree(res, ignore_errors=True); shutil.copytree('user/res', res); open(res + '/alpine.txt', 'w').write(al.sitios(p + 1)); al.sirve(p + 1)
-    subprocess.run(PY + ['tools/mkinitrd.py', d + '/INITRD.BIN', 'build/rd', res, 'build/inst'], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(PY + ['tools/mkinitrd.py', d + '/INITRD.BIN', 'build/rd', res, 'build/inst', 'build/textos'], check=True, stdout=subprocess.DEVNULL)
     subprocess.run(PY + ['tools/mkimage.py', 'build/boot.bin', 'build/BOOTX64.EFI', 'build/KERNEL.BIN', d + '/INITRD.BIN', 'docs/LEEME.TXT', img, '--disk-bytes', str(mb << 20)], check=True, stdout=subprocess.DEVNULL); os.truncate(img, mb << 20)
     with TURNO: imgfs.put(img, {'PROGRAMAS/FIREFOX.ZPK': open(zpk, 'rb').read(), 'ZUNZUN/POLEN/.x': '', **extra})
     def corre(k, pasos, seg):
@@ -110,5 +111,24 @@ def vuelta():
     t = corre('r3', term(1) + ['wait:red: IP', 'type:renueva\n', 'wait:renueva ya fallo 153.77.0', 'sleep:1', 'shot:4-ya-fallo', 'key:esc', 'sleep:1', 'click:300,480'] + ABRE + ['sleep:3', 'shot:3-pregunta', 'key:ret', 'wait:polen: vuelta a la version de antes: 0'] + listo(1, 4) + ['waitcount:procesos, |1', 'sleep:3', 'type:x'], 130); bien('Firefox 153.9.0, estado 3' in t, 'vuelta: si se apago al estrenarla, se pregunta')
     with TURNO: bien(en() == ['FIREFOX.ZPK'] and igual(), f'vuelta: la que no va se borra a los 40 s de verse que la otra si: {en()}')
     os.remove(img)
-with concurrent.futures.ThreadPoolExecutor(3) as ej: [f.result() for f in [ej.submit(globals()[q]) for q in QUE]]
+def en_aleman(xpi):   # el idioma espanol cambiado de nombre: vale para ver que se pone, no para leerlo
+    a, b = zipfile.ZipFile(io.BytesIO(xpi)), io.BytesIO()
+    with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
+        for n in a.namelist():
+            if n.startswith('META-INF/'): continue
+            d = a.read(n); z.writestr(n.replace('es-ES', 'de'), d.replace(b'es-ES', b'de') if n.endswith(('.json', '.manifest')) else d.replace(b'Nueva ventana', b'Neues Fenster') if n.endswith('.ftl') else d)
+    return b.getvalue()
+def aleman():
+    if not os.path.exists(ZPK): print('se salta aleman: falta ' + ZPK); return
+    d = out + '/de'; shutil.rmtree(d, ignore_errors=True); subprocess.run([H, 'saca', ZPK, XPI, d], check=True); subprocess.run([H, 'saca', ZPK, 'usr/share/licenses/', d], check=True); puestos = [l.split('  ')[:2] for l in open(d + '/usr/share/licenses/PAQUETES.TXT').read().split('\n')[2:] if '  ' in l]
+    al = Alpine(CL); ver = next(b for a, b in puestos if a == 'firefox-esr').rsplit('-', 1)[0]; xpi = open(f'{d}/{XPI}', 'rb').read(); de = en_aleman(xpi); shutil.rmtree(d)
+    for a, b in puestos:
+        if '.xpi' not in a and 'hunspell)' not in a: al.ficha('community' if a == 'firefox-esr' else 'main', a, b)
+    al.idioma(ver, xpi, de); al.indices(); al.rompe.add('de.xpi'); img, corre = maquina('aleman', 3, al, ZPK, 3072, 700, None, {'DOCS/Web apps/uno.html': UNO, 'ZUNZUN/POLEN/DE-150.1.0.XPI': 'el de una version que ya no esta'}); cambia_ajuste(img, 'idioma', 2)
+    t = corre('r1', term(1) + ['wait:red: IP'] + ABRE + ['wait:guardia pregunta: zpk.firefox', 'wait:primera ventana', 'sleep:3', 'click:590,470'] + listo(1) + ['wait:js: idioma ', 'sleep:2', 'shot:1-ingles', 'type:x', 'click:300,480'] + cierra(1) + ['type:renueva\n', 'wait:renueva falta el aleman', 'sleep:1', 'shot:2-falta', 'key:ret',
+        f'wait:renueva aleman de la {ver}: ', 'sleep:1', 'shot:3-estropeado', 'key:ret', 'waitcount:renueva falta el aleman|2', 'sleep:1', 'key:ret', f'wait:renueva aleman de la {ver}: 0', 'sleep:1', 'shot:4-puesto', 'key:esc', 'sleep:1', 'click:300,480'] + ABRE + listo(2) + ['waitcount:js: idioma |2', 'sleep:2', 'shot:5-aleman', 'click:1255,90', 'sleep:2', 'shot:6-menu'], 220)
+    bien(f'aleman para la {ver}: no esta' in t and 'js: idioma en-' in t, 'aleman: sin su idioma sale en ingles'); bien(f'aleman para la {ver}: puesto' in t and re.search(r'js: idioma de\b', t), 'aleman: con el, sale en aleman')
+    with TURNO: q = sorted(x for x in imgfs.ls(img, 'ZUNZUN/POLEN') if x.startswith('DE-')); bien(q == [f'DE-{ver}.XPI'] and imgfs.get(img, 'ZUNZUN/POLEN/' + q[0]) == de, f'aleman: queda el de esta version, entero, y el viejo se va: {q}')
+    os.remove(img)
+with concurrent.futures.ThreadPoolExecutor(4) as ej: [f.result() for f in [ej.submit(globals()[q]) for q in QUE]]
 print('BIEN' if not fallos else 'FALLOS: ' + '; '.join(fallos)); sys.exit(bool(fallos))

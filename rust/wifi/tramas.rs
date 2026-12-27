@@ -8,6 +8,8 @@ pub const EAPOL: u16 = 0x888e;
 /// Las velocidades que se ofrecen (en medios megabits): las de 802.11b y las de 802.11g.
 const TASAS: [u8; 8] = [2, 4, 11, 22, 12, 18, 24, 36];
 const TASAS_MAS: [u8; 4] = [48, 72, 96, 108];
+/// Todas, por el orden en que [`Red`] las apunta.
+pub const VELOCIDADES: [u8; 12] = [2, 4, 11, 22, 12, 18, 24, 36, 48, 72, 96, 108];
 
 /// Tipos de trama de gestión.
 pub mod gestion {
@@ -67,12 +69,16 @@ pub struct Red {
     pub rsn_n: u8,
     /// Las dos letras del país en el que dice estar (802.11d), o ceros.
     pub pais: [u8; 2],
+    /// Las velocidades que entiende el punto de acceso y las que exige a todos: un bit cada una ([`VELOCIDADES`]).
+    pub tasas: u16,
+    pub obligadas: u16,
 }
 impl Default for Red {
     fn default() -> Red {
         Red {
             nombre: [0; 32], largo: 0, bssid: [0; 6], canal: 0, senal: -127, seguridad: Seguridad::Abierta, sirve: false, pega: "",
             intervalo: 100, marca: 0, capacidad: 0, visto: 0, rsn: [0; 48], rsn_n: 0, pais: [0; 2],
+            tasas: 0, obligadas: 0,
         }
     }
 }
@@ -151,6 +157,13 @@ pub fn faro(t: &[u8], canal: u8, senal: i8, ahora: u64) -> Option<Red> {
             0 if n <= 32 => {
                 r.nombre[..n].copy_from_slice(e);
                 r.largo = n as u8;
+            }
+            1 | 50 => {
+                for &b in e {
+                    let bit = VELOCIDADES.iter().position(|&v| v == b & 0x7f).map_or(0, |k| 1 << k);
+                    r.tasas |= bit;
+                    r.obligadas |= if b & 0x80 != 0 { bit } else { 0 };
+                }
             }
             3 if n == 1 => r.canal = e[0],
             7 if n >= 3 && e[..2].iter().all(u8::is_ascii_uppercase) => r.pais = [e[0], e[1]],
@@ -299,6 +312,16 @@ pub fn desautentica(mia: [u8; 6], ap: [u8; 6], razon: u16, o: &mut [u8]) -> usiz
     o[p..p + 2].copy_from_slice(&razon.to_le_bytes());
     p + 2
 }
+/// Una trama sin datos: sirve para decir al punto de acceso que guarde lo que llegue (`me_voy`) o que ya puede mandarlo.
+pub fn nula(mia: [u8; 6], ap: [u8; 6], me_voy: bool, o: &mut [u8]) -> usize {
+    o[..24].fill(0);
+    o[0] = 0x48;
+    o[1] = 1 | if me_voy { 0x10 } else { 0 };
+    o[4..10].copy_from_slice(&ap);
+    o[10..16].copy_from_slice(&mia);
+    o[16..22].copy_from_slice(&ap);
+    24
+}
 /// La respuesta a la autenticación: el estado (0, bien) si es la segunda y abierta.
 pub fn autenticada(t: &[u8]) -> Option<u16> {
     let b = t.get(24..30)?;
@@ -356,6 +379,17 @@ pub fn eapol(claro: &[u8]) -> Option<&[u8]> { (claro.len() > 8 && claro[..6] == 
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    #[test]
+    fn me_voy_y_vuelvo() {
+        let mut o = [9u8; 40];
+        // de la estación al punto de acceso, sin datos: el aviso de que se duerme va en el control de la trama
+        assert_eq!(nula([1; 6], [2; 6], true, &mut o), 24);
+        assert_eq!((o[0], o[1], &o[2..4], &o[4..10], &o[10..16], &o[16..22], &o[22..25]), (0x48, 0x11, &[0, 0][..], &[2; 6][..], &[1; 6][..], &[2; 6][..], &[0, 0, 9][..]));
+        nula([1; 6], [2; 6], false, &mut o);
+        assert_eq!(o[1], 0x01);
+        // no es una trama de datos que haya que leer
+        assert_eq!(cabecera(&o[..24]).map(|c| (c.tipo, c.subtipo)), Some((2, 4)));
+    }
     fn faro_de_prueba(nombre: &[u8], seg: &[u8], privada: bool) -> std::vec::Vec<u8> {
         let mut t = std::vec![0x80, 0, 0, 0];
         t.extend_from_slice(&DIFUSION);
@@ -378,6 +412,9 @@ mod pruebas {
         assert_eq!(r.nombre(), b"Casa");
         assert_eq!((r.canal, r.senal, r.intervalo, r.marca, r.visto), (6, -50, 100, 123456, 7));
         assert_eq!((r.seguridad, r.sirve), (Seguridad::Wpa2, true));
+        // las velocidades: 1, 2, 5,5 y 11 obligadas (0x80), y 6, 54 y una que no es ninguna
+        let r = faro(&faro_de_prueba(b"Casa", &[1, 5, 0x82, 0x84, 0x8b, 0x96, 12, 50, 2, 108, 0xff], false), 0, -50, 7).unwrap();
+        assert_eq!((r.tasas, r.obligadas), (0x81f, 0xf));
         let abierta = faro(&faro_de_prueba(b"Bar", &[], false), 0, -70, 0).unwrap();
         assert_eq!((abierta.seguridad, abierta.sirve), (Seguridad::Abierta, true));
         let wep = faro(&faro_de_prueba(b"Viejo", &[], true), 0, -70, 0).unwrap();

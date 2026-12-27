@@ -46,7 +46,7 @@ static void ident_load(void) {
 #else
     strcpy(my_os, ZZ_SISTEMA);
 #endif
-    if (!my_name[0]) snprintf(my_name, 64, "Equipo-%s", mac_hex + 8);
+    if (!my_name[0]) snprintf(my_name, 64, "%s-%s", Z3("Equipo", "Computer", "Rechner"), mac_hex + 8);
 }
 static void new_password(char *o) { u8 r[8]; zc_random(r, 8); for (int i = 0; i < 8; i++) o[i] = ALFA[r[i] & 31]; o[8] = 0; }
 

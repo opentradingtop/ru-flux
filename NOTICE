@@ -49,6 +49,18 @@ letra-simbolos.ttf of DejaVu Sans: (c) 2003 Bitstream, Inc. (Bitstream Vera),
 (c) 2006 Tavmjong Bah (Arev), DejaVu changes in the public domain. They are
 built by tools/mkletras.py and are not covered by the 0BSD license.
 
+user/res/letra-emoji.ttf es Twemoji Mozilla 0.7.0 sin cambios, con otro nombre de archivo:
+dibujos de Twemoji (c) Twitter, Inc. y colaboradores, bajo CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/); el archivo de letra, (c) Mozilla
+Foundation, bajo la licencia Apache 2.0 (https://github.com/mozilla/twemoji-colr).
+user/res/letra-signos.ttf es dibujo propio (tools/haz_signos.py), con licencia 0BSD.
+
+user/res/letra-emoji.ttf is the unmodified Twemoji Mozilla 0.7.0 under another file
+name: Twemoji artwork (c) Twitter, Inc. and contributors, under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/); the font file (c) Mozilla Foundation,
+under the Apache License 2.0 (https://github.com/mozilla/twemoji-colr).
+user/res/letra-signos.ttf was drawn for this project (tools/haz_signos.py), 0BSD.
+
 -------------------------------------------------------------------------
 Firefox
 
@@ -109,6 +121,68 @@ Ru Flux does not include the Intel firmware loaded into the card
 ZUNZUN/FIRMWARE/, together with its license (LICENCE.iwlwifi-firmware,
 Copyright (c) Intel Corporation), which allows redistribution without
 modification.
+
+-------------------------------------------------------------------------
+WiFi de los MacBook de 2008 a 2010 / WiFi of the 2008 to 2010 MacBooks
+
+El controlador de la tarjeta Broadcom BCM4322 (rust/nucleo/brcm.rs y rust/broadcom)
+es código propio, menos un archivo: rust/broadcom/tablas.rs lleva los números con
+los que Broadcom ajusta su radio, sacados de su controlador brcmsmac y pasados a
+Rust. Son mediciones que no se pueden deducir. Su licencia (ISC) va entera al
+principio de ese archivo: Copyright (c) 2010 Broadcom Corporation.
+Para saber qué hace cada registro y en qué orden se dan los pasos se consultaron
+brcmsmac (Broadcom, licencia ISC) y, de Linux, b43 y ssb (GPL v2). Con los tres se
+comparó lo que este controlador escribe en la tarjeta. De b43 y ssb no se ha
+copiado código, y ninguno de los tres va en el proyecto.
+
+The driver for the Broadcom BCM4322 card (rust/nucleo/brcm.rs and rust/broadcom) is
+original code, except for one file: rust/broadcom/tablas.rs carries the numbers
+Broadcom tunes its radio with, taken from its brcmsmac driver and converted to
+Rust. They are measurements that cannot be worked out. Their license (ISC) is
+reproduced in full at the top of that file: Copyright (c) 2010 Broadcom
+Corporation. To learn what each register does and the order of the steps,
+brcmsmac (Broadcom, ISC license) and, from Linux, b43 and ssb (GPL v2) were
+consulted, and what this driver writes to the card was compared against all
+three. No code was copied from b43 or ssb, and none of the three is included.
+
+Ru Flux no incluye el programa de Broadcom que se carga dentro de la tarjeta
+(ucode16_mimo.fw, n0initvals16.fw y n0bsinitvals16.fw). Es de Broadcom
+Corporation, y no consta que permita repartirlo: quien tenga una de esas
+tarjetas lo saca de su propio Linux o del controlador que publicó Broadcom. El
+programa user/apps/brcm.c lo hace por él si se lo pide: descarga a su equipo ese
+controlador, de donde lo toman OpenWrt y Debian, y guarda los tres archivos en
+ZUNZUN/FIRMWARE/. El que Broadcom sí deja repartir (bcm43xx-0.fw y
+bcm43xx_hdr-0.fw) no vale para esa tarjeta.
+
+Ru Flux does not include the Broadcom firmware loaded into the card
+(ucode16_mimo.fw, n0initvals16.fw and n0bsinitvals16.fw). It belongs to Broadcom
+Corporation, with no known permission to redistribute it: owners of such a card
+take it from their own Linux system or from the driver Broadcom published. The
+program user/apps/brcm.c does it for them on request: it downloads that driver to
+their computer, from where OpenWrt and Debian get it, and saves the three files
+in ZUNZUN/FIRMWARE/. The firmware that Broadcom does allow to be redistributed
+(bcm43xx-0.fw and bcm43xx_hdr-0.fw) does not work with this card.
+
+-------------------------------------------------------------------------
+MacBook
+
+Todo lo de los MacBook (rust/mac, rust/usb/apple.rs, rust/nucleo/mac.rs y
+rust/nucleo/nforce.rs) es código propio. Apple y NVIDIA no publican cómo se
+manejan estas piezas: los números de registros y el orden de los pasos se han
+consultado en los sistemas libres que las conocen. En OpenBSD, nfe
+(sys/dev/pci/if_nfe.c, Copyright (c) 2006, 2007 Damien Bergamini, Copyright (c)
+2005, 2006 Jonathan Gray, licencia ISC); en Linux, forcedeth, bcm5974, applesmc,
+apple-gmux y nouveau; y en FreeBSD, wsp. No se ha copiado su código.
+MacBook, iSight y Retina son marcas de Apple Inc.
+
+Everything for the MacBooks (rust/mac, rust/usb/apple.rs, rust/nucleo/mac.rs and
+rust/nucleo/nforce.rs) is original code. Apple and NVIDIA do not document this
+hardware: register numbers and the order of the steps were looked up in the free
+systems that know it. In OpenBSD, nfe (sys/dev/pci/if_nfe.c, Copyright (c) 2006,
+2007 Damien Bergamini, Copyright (c) 2005, 2006 Jonathan Gray, ISC license); in
+Linux, forcedeth, bcm5974, applesmc, apple-gmux and nouveau; and in FreeBSD, wsp.
+None of their code was copied. MacBook, iSight and Retina are trademarks of
+Apple Inc.
 
 -------------------------------------------------------------------------
 Hora, ajedrez, música, llavero, contactos, niños y Escuela /

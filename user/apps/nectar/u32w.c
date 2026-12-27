@@ -431,7 +431,7 @@ static BOOL WINAPI u_GetKeyboardState(u8 *k) { memcpy(k, keys, 256); return 1; }
 static BOOL WINAPI u_SetKeyboardState(const u8 *k) { memcpy(keys, k, 256); return 1; }
 static u32 WINAPI u_MapVirtualKeyA(u32 c, u32 t) { if (t == 0) return nx_sc_of(c); if (t == 2) return c >= 'A' && c <= 'Z' ? c : c >= 0x30 && c <= 0x39 ? c : 0; return c; }
 static i16 WINAPI u_VkKeyScanA(char c) { u8 u = toupper(c); return (u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') ? (i16)(u | ((c >= 'A' && c <= 'Z') ? 0x100 : 0)) : (i16)u; }
-static u64 WINAPI u_GetKeyboardLayout(u32 t) { return 0x0C0A0C0A; }
+static u64 WINAPI u_GetKeyboardLayout(u32 t) { zsys s; z_sysinfo(&s); return s.layout == 2 ? 0x04070407 : s.layout ? 0x0C0A0C0A : 0x04090409; }
 static int WINAPI u_ToAscii(u32 vk, u32 sc, const u8 *ks, u16 *o, u32 f) { if (vk >= 'A' && vk <= 'Z') { *o = (ks[0x10] & 0x80) ? vk : vk + 32; return 1; } if (vk >= '0' && vk <= '9') { *o = vk; return 1; } if (vk == 0x20) { *o = ' '; return 1; } return 0; }
 static void key_event(zevent *e) {
     u16 vk = nx_vk_of(e->key); int down = e->type == EV_KEY;

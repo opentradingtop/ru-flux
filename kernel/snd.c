@@ -130,6 +130,20 @@ static void unmute(int c, int n) {
     if (w & 4) { u32 a = (w & 8) ? PARAM(c, n, 0x12) : 0; int g = (a >> 8) & 0x7F; if (!(w & 8) || !g) g = 0x7F; verb(c, n, 0x3B000 | g); }
     if (w & 2) { u32 a = (w & 8) ? PARAM(c, n, 0xD) : 0; int g = a & 0x7F; for (int i = 0; i < 8; i++) verb(c, n, 0x37000 | i << 8 | g); }
 }
+/* Los amplificadores de los Mac. En los de Cirrus (2009 en adelante) los encienden unas patillas sueltas del codec: una los altavoces y otra
+   los auriculares, segun el modelo. En los de Realtek, la tension de referencia de unas patillas que parecen de microfono. */
+static void mac_ampli(int c, int g, int ws, int nw) {
+    u32 fab = PARAM(c, 0, 0) >> 16;
+    if (fab == 0x1013) {
+        int n = MIN(PARAM(c, g, 0x11) & 255, 4u), t = (1 << n) - 1; if (!n) return;
+        verb(c, g, 0x71600 | t); verb(c, g, 0x71700 | t); verb(c, g, 0x71500 | t); kprintf("hda: Mac con Cirrus, %d patillas encendidas\n", n);
+    } else if (fab == 0x10EC) {
+        static const u8 P[] = {0x14, 0x15, 0x18, 0x19, 0x1A}; int k = 0;
+        for (int i = 0; i < 5; i++) { int n = P[i]; if (n < ws || n >= ws + nw || (PARAM(c, n, 9) >> 20 & 15) != 4 || !(PARAM(c, n, 0xC) & 1 << 12)) continue;
+            verb(c, n, 0x70700 | (verb(c, n, 0xF0700) & 0xF8) | 4); k++; }
+        kprintf("hda: Mac con Realtek, %d referencias al 80 %%\n", k);
+    }
+}
 static volatile u8 *isd;
 static int find_src(int c, int n, int d, int want_fixed) { u32 w = PARAM(c, n, 9), t = (w >> 20) & 15; path[d] = n; if (t == 4) { u32 cfg = verb(c, n, 0xF1C00), pc = PARAM(c, n, 0xC); int dev = cfg >> 20 & 15, con = cfg >> 30; if (!(pc & 0x20) || (dev != 0xA && dev != 8) || con == 1) return 0; if (want_fixed && con != 2) return 0; pl = d + 1; return 1; } if (d >= 6 || (t != 1 && t != 2 && t != 3)) return 0; int l[16], k = conn_list(c, n, l, 16); for (int i = 0; i < k; i++) if (find_src(c, l[i], d + 1, want_fixed)) { if (t != 2) verb(c, n, 0x70100 | i); return 1; } return 0; }
 static int hda_rcur(void) { return (R32(isd + 4) / PERIOD) % NP; }
@@ -164,7 +178,7 @@ static void hda_init(pci_t *p) {
                 verb(c, n, 0x707C0); unmute(c, n); for (int i = 0; i < pl; i++) unmute(c, path[i]);
                 int dac = path[pl - 1]; verb(c, dac, 0x70610); verb(c, dac, 0x20000 | 0x0011); here++; kprintf("hda: pin %d (tipo %d, cfg %x) -> dac %d\n", n, dev, cfg, dac);
             }
-            if (here) { rbn = 1; hda_input(c, ws, nw, iss); }
+            if (here) { rbn = 1; hda_input(c, ws, nw, iss); if (bi.apple) mac_ampli(c, g, ws, nw); }
         }
         if (rbn) break;
     }

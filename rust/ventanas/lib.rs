@@ -25,6 +25,9 @@ pub const F_EMERGENTE: u32 = 16;
 pub const F_BLOQUEO: u32 = 32;
 /// Emergente que no quita el foco a la de su programa (menús y ayudas de Polen).
 pub const F_SINFOCO: u32 = 64;
+/// Ventana de dentro: un trozo de otra (un marco de una app web). No sale en la pantalla ni en la barra ni coge el foco:
+/// la de fuera, que va en `Pedido::x`, recoge su imagen con `imagen` y le pasa el ratón y las teclas con `manda`.
+pub const F_DENTRO: u32 = 128;
 
 // estado de una ventana (`ST_` en C)
 pub const MIN: u32 = 1;
@@ -71,6 +74,10 @@ pub const E_DEDO: u32 = 17;
 /// Dos dedos deslizan en el panel táctil: micras que baja (`tecla`) y va a la derecha (`letra`) la página; con `boton` 1, se
 /// han levantado. Solo para las ventanas que lo piden (`zw_op` 13); a las demás les llega como la rueda del ratón.
 pub const E_DESLIZA: u32 = 18;
+/// Entre una ventana de dentro y la de fuera. A la de fuera le llega en `x` cuál es la de dentro y en `tecla`, qué pasa: 0 ha
+/// dibujado, `FIN` se ha cerrado, y lo demás, lo que ellas acuerden.
+pub const E_DENTRO: u32 = 19;
+pub const FIN: u32 = u32::MAX;
 /// Micras de deslizar que hacen un paso de rueda.
 pub const MUESCA: i32 = 3500;
 
@@ -204,8 +211,12 @@ pub struct Ventana<M: Medio> {
     fina: bool,
     escritorio: u8,
     fija: bool,
+    /// las de dentro: el número de la de fuera, y si ya sabe que hay algo nuevo dibujado
+    madre: i32,
+    avisada: bool,
 }
 impl<M: Medio> Ventana<M> {
+    fn dentro(&self) -> bool { self.flags & F_DENTRO != 0 }
     fn con_marco(&self) -> bool { self.flags & F_MARCO != 0 && self.estado & COMPLETA == 0 }
     /// Las de los programas: ni fondo, ni barra, ni menús, ni bloqueo.
     fn normal(&self) -> bool { self.flags & (F_FONDO | F_PANEL | F_EMERGENTE | F_BLOQUEO) == 0 }
@@ -303,7 +314,7 @@ impl<M: Medio> Gestor<M> {
         }
     }
     fn visible(&self, i: usize) -> bool {
-        self.v[i].as_ref().is_some_and(|v| v.estado & MIN == 0 && v.esta_en(self.activo))
+        self.v[i].as_ref().is_some_and(|v| v.estado & MIN == 0 && !v.dentro() && v.esta_en(self.activo))
     }
     fn alto_panel(&self) -> i32 {
         self.orden().filter_map(|i| self.v[i].as_ref()).filter(|v| v.flags & F_PANEL != 0).last().map_or(0, |v| v.al)
@@ -491,6 +502,9 @@ impl<M: Medio> Gestor<M> {
     /// Tamaño del lienzo que le toca a una ventana nueva.
     pub fn medida(&self, p: &Pedido) -> (i32, i32) {
         let (aw, ah, pequena) = self.area(p.flags);
+        if p.flags & F_DENTRO != 0 {
+            return Self::tope_dentro(p.an, p.al);
+        }
         if self.no_cabe(p) {
             return (p.an.clamp(1, 1600), p.al.clamp(1, 1200)); // se verá reducida
         }
@@ -522,7 +536,12 @@ impl<M: Medio> Gestor<M> {
             sin_puntero: false, crudas: false, sueltas: false, fina: false,
             escritorio: self.escritorio_para(pid, p.flags),
             fija: pid == 1, // los avisos y menús del propio escritorio se ven en todos
+            madre: if p.flags & F_DENTRO != 0 { p.x } else { 0 }, avisada: false,
         });
+        if p.flags & F_DENTRO != 0 {
+            (x, y) = (0, 0);
+            return self.cambia(i, |v| (v.x, v.y) = (x, y));
+        }
         self.pon_z(i);
         self.ensucia_ventana(i);
         if matches!(self.capa(i), 1 | 3 | 4) && p.flags & F_SINFOCO == 0 && self.visible(i) {
@@ -541,6 +560,10 @@ impl<M: Medio> Gestor<M> {
         self.ensucia_ventana(i);
         self.quita_z(i);
         let v = self.v[i].take()?;
+        if v.dentro() {
+            self.avisa_madre(i, v.madre, FIN, 0);
+            return Some(v.lienzo);
+        }
         if self.agarre == Some(i) { self.agarre = None }
         if self.encima == Some(i) { self.encima = None }
         match self.arrastre {
@@ -562,7 +585,14 @@ impl<M: Medio> Gestor<M> {
     pub fn alguna_de(&self, pid: i32) -> Option<usize> { self.v.iter().position(|v| v.as_ref().is_some_and(|v| v.pid == pid)) }
     /// El programa ha dibujado en esa zona de su ventana.
     pub fn presenta(&mut self, i: usize, x: i32, y: i32, an: i32, al: i32) {
-        let Some(v) = self.v[i].as_ref() else { return };
+        let Some(v) = self.v[i].as_mut() else { return };
+        if v.dentro() {
+            let (m, ya) = (v.madre, core::mem::replace(&mut v.avisada, true));
+            if !ya {
+                self.avisa_madre(i, m, 0, 0);
+            }
+            return;
+        }
         let z = if an <= 0 || v.an != v.can || v.al != v.cal {
             Zona::de(v.x, v.y, v.an, v.al)
         } else {
@@ -581,13 +611,71 @@ impl<M: Medio> Gestor<M> {
         });
         viejo
     }
-    pub fn tope(&self, an: i32, al: i32) -> (i32, i32) { (an.min(self.an), al.min(self.al)) }
+    pub fn tope(&self, i: usize, an: i32, al: i32) -> (i32, i32) {
+        if self.v[i].as_ref().is_some_and(Ventana::dentro) { Self::tope_dentro(an, al) } else { (an.min(self.an), al.min(self.al)) }
+    }
+    /// Las de dentro pueden ser más altas que la pantalla: la de fuera enseña el trozo que toque.
+    fn tope_dentro(an: i32, al: i32) -> (i32, i32) { (an.clamp(1, 4096), al.clamp(1, 4096)) }
+
+    // ---------------------------------------------------------------- ventanas de dentro
+    /// Si `id` puede ser la de fuera de una ventana de dentro. Una dentro de otra, hasta tres.
+    pub fn vale_madre(&self, id: i32) -> bool {
+        let (mut k, mut hondo) = (id, 0);
+        while let Some(v) = self.busca(k).and_then(|i| self.v[i].as_ref()) {
+            if !v.dentro() {
+                return hondo < 3;
+            }
+            (k, hondo) = (v.madre, hondo + 1);
+        }
+        false
+    }
+    fn avisa_madre(&mut self, i: usize, madre: i32, que: u32, letra: u32) {
+        if let Some(m) = self.busca(madre) {
+            self.envia(m, Evento { x: i as i32 + 1, tecla: que, letra, ..Evento::de(E_DENTRO) });
+        }
+    }
+    /// Una ventana de dentro que ya no tiene la de fuera: qué programa hay que cerrar.
+    pub fn huerfana(&self) -> Option<(usize, i32)> { self.v.iter().enumerate().find_map(|(i, v)| v.as_ref().filter(|v| v.dentro() && self.busca(v.madre).is_none()).map(|v| (i, v.pid))) }
+    /// El programa de la ventana donde se ve el marco que lleva el programa `pid`.
+    pub fn madre_de(&self, pid: i32) -> Option<i32> {
+        let v = self.v.iter().flatten().find(|v| v.pid == pid && v.dentro())?;
+        self.v[self.busca(v.madre)?].as_ref().map(|v| v.pid)
+    }
+    /// De la de fuera a la de dentro, lo que sea; de la de dentro a la de fuera, solo recados.
+    pub fn manda(&mut self, id: i32, e: &Evento, pid: i32) -> i32 {
+        let Some(i) = self.busca(id) else { return NO_VALE };
+        let suya = |m: i32| self.busca(m).is_some_and(|k| self.v[k].as_ref().is_some_and(|v| v.pid == pid));
+        if self.v[i].as_ref().is_some_and(|v| v.dentro() && suya(v.madre)) {
+            self.envia(i, *e);
+            return 0;
+        }
+        let hija = self.v.iter().position(|v| v.as_ref().is_some_and(|v| v.dentro() && v.pid == pid && v.madre == id));
+        match hija {
+            Some(h) if e.tipo == E_DENTRO && e.tecla != 0 && e.tecla != FIN => self.avisa_madre(h, id, e.tecla, e.letra),
+            _ => return SIN_PERMISO,
+        }
+        0
+    }
+    /// La imagen de una ventana de dentro, para la de fuera: su lienzo y lo que mide.
+    pub fn imagen(&mut self, id: i32, pid: i32) -> Option<(&M::Lienzo, i32, i32)> {
+        let i = self.busca(id)?;
+        let m = self.busca(self.v[i].as_ref().filter(|v| v.dentro())?.madre)?;
+        self.v[m].as_ref().filter(|v| v.pid == pid)?;
+        let v = self.v[i].as_mut()?;
+        v.avisada = false;
+        Some((&v.lienzo, v.can, v.cal))
+    }
     pub fn pon_titulo(&mut self, i: usize, t: &[u8]) {
         self.cambia(i, |v| v.titulo = corta_titulo(t));
         self.avisa_lista();
     }
     fn ficha(&self, i: usize) -> Option<Info> {
         let v = self.v[i].as_ref()?;
+        if v.dentro() {
+            // dónde está de verdad y si se ve, lo dice la de fuera
+            let m = self.ficha(self.busca(v.madre)?)?;
+            return Some(Info { id: i as u32 + 1, x: m.x + v.x, y: m.y + v.y, an: v.can, al: v.cal, flags: v.flags, estado: m.estado & !(MAX | COMPLETA), lienzo: 0, titulo: v.titulo, pid: v.pid });
+        }
         let mut estado = v.estado | (v.escritorio as u32) << BIT_ESCRITORIO;
         if self.foco == Some(i) { estado |= CON_FOCO }
         if !v.esta_en(self.activo) { estado |= EN_OTRO }
@@ -601,7 +689,7 @@ impl<M: Medio> Gestor<M> {
     pub fn tema(&self) -> &Tema { &self.tema }
     pub fn pon_tema(&mut self, t: &Tema) {
         let n = self.tema.gen_.wrapping_add(1);
-        self.tema = Tema { title_sc: if t.title_sc == 2 { 2 } else { 1 }, gen_: n, ..*t };
+        self.tema = Tema { title_sc: if t.title_sc == 2 { 2 } else { 1 }, text_sc: if t.text_sc == 2 { 2 } else { 1 }, gen_: n, ..*t };
         self.ensucia_todo();
         self.avisa_lista();
         // un aviso a cada programa, aunque tenga varias ventanas
@@ -627,6 +715,15 @@ impl<M: Medio> Gestor<M> {
         }
         let Some(v) = self.v[i].as_mut() else { return NO_VALE };
         let suya = v.pid == pid;
+        if v.dentro() {
+            // solo se coloca (lo hace la de fuera); lo demás lo decide ella
+            let m = v.madre;
+            if op == 3 && self.es_de(m, pid).is_some() {
+                self.cambia(i, |v| (v.x, v.y) = (acota(a), acota(b)));
+                return 0;
+            }
+            return if suya && matches!(op, 6..=8 | 13) { 0 } else { NO_VALE };
+        }
         match op {
             1 => self.activa(i),
             2 => self.minimiza(i),

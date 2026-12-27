@@ -58,7 +58,9 @@ static long lsc(long n, long a, long b, long c, long d, long e, long f_) {
         while (ab[a].p < nd) { char *t = dicho[ab[a].p]; int r = (19 + strlen(t + 1) + 1 + 7) & ~7; if (o + r > c) break; u8 *q = (u8 *)b + o; memset(q, 0, r); *(u16 *)(q + 16) = r; q[18] = t[0]; strcpy((char *)q + 19, t + 1); o += r; ab[a].p++; } return o; }
     printf("llamada %ld sin atender\n", n); abort(); }
 static void (*al_parar)(void); static long SC2(int n, long a, long v) { if (a == 6 && v && al_parar) al_parar(); return 0; }
-static char name[64] = "Firefox"; static int sigo; static int ui_confirm(const char *a, const char *b) { return sigo; }
+static char name[64] = "Firefox"; static int sigo, preguntas; static int sin_disco, dormido, responde[8], nresp; static int hay_disco(void) { return !sin_disco; } static void z_sleep(int ms) { dormido++; }
+static int ui_confirm(const char *a, const char *b) { preguntas++; if (nresp) { int r = responde[0]; memmove(responde, responde + 1, sizeof responde - sizeof *responde); nresp--; if (r == 2) { sin_disco = 0; return 1; } return r; } return sigo; } static int cajas; static void box(const char *m) { cajas++; }
+#define ESPERA_DISCO 3
 #define _(x) (x)
 #define LX_PRUEBA
 #define DIARIO_MIN 60000
@@ -103,6 +105,20 @@ static void estropeada(void) {   /* la base buena se rompe: sale la anterior ent
     if (az(3) == 0) {   /* y si no hay otra: se aprovecha lo que se pueda y la estropeada tampoco se borra */
         guarda(0, 0); guarda(1, 0); fi *e = fb(&disco, "/sys/ZUNZUN/POLEN/FIREFOX.MAL"); if (e) fx(&disco, e); if ((e = fb(&disco, "/sys/ZUNZUN/POLEN/FIREFOX.ANT"))) fx(&disco, e); e = fb(&disco, "/sys/ZUNZUN/POLEN/FIREFOX.DAT"); ft(e, e->l - 1 - az(e->l / 2)); long l = e->l; apaga(); d_load(); cambia(); fw(fc(&mem, "/home/zunzun/.mozilla/zunzun/prefs.js", 0600), 0, "x", 1); guarda(0, 0); e = fb(&disco, "/sys/ZUNZUN/POLEN/FIREFOX.MAL"); C(e && e->l == l, "sin otra copia, la estropeada se pierde"); }
     cambia(); guarda(0, 0); parte(&bueno[0], &mem, 0); apaga(); d_load(); igual_a(0, "despues de recuperarla"); apaga(); fv(&disco); }
+static void falta_el_disco(void) {   /* no esta al abrir, vuelve o no vuelve; y lo que hay en el disco no es lo que se leyo */
+    que = "falta el disco"; al_parar = 0; libre = 1ul << 33; const char *D = "/sys/ZUNZUN/POLEN/FIREFOX.DAT"; for (int i = 0; i < 30; i++) cambia(); fw(fc(&mem, "/home/zunzun/.mozilla/zunzun/prefs.js", 0600), 0, "bueno", 5); guarda(0, 0); guarda(1, 0); for (int i = 0; i < 4; i++) cambia(); guarda(0, 0); guarda(1, 0); for (int k = 0; k < 2; k++) parte(&bueno[k], &mem, k); fs *era = calloc(1, sizeof *era), *q = calloc(1, sizeof *q); fcopia(era, &disco); apaga();
+    char dat[400]; strcpy(dat, datos); sin_disco = 1; responde[0] = responde[1] = 0; nresp = 2; C(d_load() == -1 && !mem.n, "sin el disco se abre"); C(figual(era, &disco), "sin el disco se ha tocado algo");
+    responde[0] = 0; responde[1] = 1; nresp = 2; C(!d_load() && !datos[0], "no deja abrir sin los datos"); sin_disco = 0; cambia(); d_save(); C(figual(era, &disco), "se ha guardado un perfil vacio encima"); strcpy(datos, dat); apaga();
+    sin_disco = 1; responde[0] = 1; responde[1] = 2; nresp = 2; C(!d_load(), "al volver el disco no se abre"); C(!nresp, "no ha preguntado"); igual_a(0, "al volver el disco"); igual_a(1, "al volver el disco"); C(figual(era, &disco), "abrir ha cambiado el disco");
+    /* el disco del sistema se cambia por el mismo con otras cosas dentro: la base que hay no es la que se leyo */
+    fcopia(q, &disco); fi *d = fb(&disco, D); int c = az(4); if (c == 0) ft(d, d->l - 1 - az(d->l / 2)); else if (c == 1) fx(&disco, d); else if (c == 2) d->d[d->l - 1] ^= 3; else { d = fb(&disco, "/sys/ZUNZUN/POLEN/FIREFOX.DIA"); if (d) az(2) ? ft(d, d->l - 1) : fx(&disco, d); } fw(fc(&mem, "/home/zunzun/.mozilla/zunzun/prefs.js", 0600), 0, &semilla, 8); C(!guarda(0, 0), "no se guarda (%d)", c); parte(&bueno[0], &mem, 0); apaga(); C(!d_load(), "no se lee (%d)", c); igual_a(0, "con otra base en el disco"); apaga();
+    /* al abrir no habia nada y al guardar si */
+    fv(&disco); C(!d_load() && !mem.n, "un disco vacio no abre vacio"); cambia(); fw(fc(&mem, "/home/zunzun/.mozilla/zunzun/prefs.js", 0600), 0, "nuevo", 5); fcopia(&disco, q); { fi *l = 0; for (int i = 0; i < disco.n;) if (strstr(disco.f[i].n, ".EX")) { l = &disco.f[i]; fx(&disco, l); } else i++; } fcopia(q, &disco); cajas = 0; d_save(); for (int i = 0; i < disco.n;) if (strstr(disco.f[i].n, ".EX")) fx(&disco, &disco.f[i]); else i++; C(figual(q, &disco) && cajas == 1, "se han tocado unos datos que no estaban al abrir"); apaga();
+    /* falta al guardar: se pide, y al volver se guarda */
+    fcopia(&disco, era); d_load(); fw(fc(&mem, "/home/zunzun/.mozilla/zunzun/prefs.js", 0600), 0, "ultimo", 6); parte(&bueno[0], &mem, 0); lleno = 0; preguntas = 0; responde[0] = 0; nresp = 1; d_save(); lleno = -1; C(preguntas == 1, "no pregunta al no poder guardar"); d_save(); apaga(); d_load(); igual_a(0, "guardado al volver el disco"); apaga();
+    /* lo estropeado no borra lo estropeado de antes */
+    fv(&disco); fw(fc(&disco, "/sys/ZUNZUN/POLEN/FIREFOX.MAL", 0), 0, "primero", 7); for (int i = 0; i < 4; i++) { fw(fc(&mem, "/home/zunzun/.mozilla/zunzun/prefs.js", 0600), 0, "x", 1); fw(fc(&disco, D, 0), 0, "roto", 4); G[0].hay = 0; G[0].vio = 1; guarda(0, 0); } d = fb(&disco, "/sys/ZUNZUN/POLEN/FIREFOX.MA2"); C(d && d->l == 7 && !memcmp(d->d, "primero", 7), "se ha borrado lo que ya estaba apartado");
+    apaga(); fv(&disco); fv(era); fv(q); free(era); free(q); }
 static void raros(void) {
     que = "raros"; al_parar = 0; char n[1100]; for (int i = 0; i < 3000; i++) { snprintf(n, 1100, "%sstorage/default/https+++un-sitio-con-un-nombre-bastante-largo-%d.example.com", R, i); fw(fc(&mem, n, 0600), 0, &i, 4); } snprintf(n, 1100, "%sstorage/default/", R); for (int i = strlen(n); i < 800; i++) n[i] = i % 200 ? 'x' : '/', n[i + 1] = 0; fw(fc(&mem, n, 0600), 0, "a", 1);
     guarda(0, 0); parte(&bueno[0], &mem, 0); roto = 1; guarda(0, 0); roto = 0; apaga(); d_load(); igual_a(0, "3000 archivos en una carpeta"); fs *v = malloc(sizeof *v); v->n = 0; fcopia(v, &mem); fv(&mem); guarda(0, 0); apaga(); d_load(); C(figual(v, &mem), "un perfil vacio ha borrado lo guardado"); fv(v); free(v); apaga(); fv(&disco); }
@@ -112,5 +128,5 @@ static int real(const char *carpeta) {
     callado = 0; int e = d_load(); fs *a = calloc(1, sizeof *a); fcopia(a, &mem); d_save(); apaga(); e |= d_load(); int ok = !e && a->n && figual(a, &mem); printf("%s: %d archivos tras pasarlos al formato nuevo, guardar y volver a abrir\n", ok ? "ok iguales" : "FALLO distintos", mem.n); return !ok; }
 int main(int c, char **v) {
     strcpy(datos, ".mozilla/zunzun .config/gtk-3.0"); if (c > 2 && !strcmp(v[1], "real")) return real(v[2]); long n = c > 1 ? atol(v[1]) : 1500, d = c > 2 ? atol(v[2]) : 1; callado = c < 4; setvbuf(stdout, 0, _IOLBF, 0);
-    for (semilla = d; semilla < d + n && fallos < 10; semilla++) { srand(semilla); sesiones(12); estropeada(); } semilla = 0; raros();
+    for (semilla = d; semilla < d + n && fallos < 10; semilla++) { srand(semilla); sesiones(12); estropeada(); falta_el_disco(); } semilla = 0; raros();
     printf(fallos ? "FALLO: perfil: %d fallos\n" : "ok perfil: %ld historias con cortes de luz, disco lleno y archivos rotos\n", fallos ? (long)fallos : n); return !!fallos; }

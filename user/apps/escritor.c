@@ -8,7 +8,7 @@
 #else
 typedef struct re re;
 typedef struct { int negrita, cursiva, subrayado, tachado, familia, tam10; u32 color, fondo; int alto, estilo, alin, lista, nivel, interlineado, pagina, paginas, palabras, en_tabla, parte, zoom, deshacer, cambiado, seleccion, hoja, objeto, desp, total, enlace; } re_estado_t;   /* igual que ReEstado */
-re *re_crea(void); void re_nuevo(re *); int re_abre(re *, const char *ruta); void re_texto(re *, const char *t, const char *titulo); int re_guarda(re *, const char *ruta);
+re *re_crea(void); void re_idioma(int n); void re_nuevo(re *); int re_abre(re *, const char *ruta); void re_texto(re *, const char *t, const char *titulo); int re_guarda(re *, const char *ruta);
 void re_titulo(re *, char *o, int n); void re_meta(re *, const char *titulo, const char *autor); int re_url(re *, char *o, int n);
 void re_vista(re *, int w, int h, int zoom); void re_pinta(re *, u32 *px, int paso, int w, int h, int cursor); void re_rueda(re *, int d); void re_estado(re *, re_estado_t *);
 int re_tecla(re *, u32 tecla, u32 letra, u32 mods); int re_raton(re *, int tipo, int x, int y, u32 mods, int clics);
@@ -36,7 +36,7 @@ static int dh(void) { return MAX(1, W->h - TOP - PIE); }
 static void vista(void) { re_vista(R, dw(), dh(), zoom); }
 static int acaba(const char *s, const char *e) { int n = strlen(s), m = strlen(e); if (n < m) return 0; for (int i = 0; i < m; i++) if (tolower((u8)s[n - m + i]) != e[i]) return 0; return 1; }
 static const char *nombre_de(const char *p) { const char *b = strrchr(p, '/'); return b ? b + 1 : p; }
-static void titulo_ventana(void) { char t[100], v[140]; if (ruta[0]) strncpy0(t, nombre_de(ruta), sizeof t); else { re_titulo(R, t, sizeof t); if (!t[0]) strcpy(t, _("Documento nuevo")); } snprintf(v, sizeof v, "Escritor - %s", t); zw_title(W->id, v); }
+static void titulo_ventana(void) { char t[100], v[140]; if (ruta[0]) strncpy0(t, nombre_de(ruta), sizeof t); else { re_titulo(R, t, sizeof t); if (!t[0]) strcpy(t, _("Documento nuevo")); } snprintf(v, sizeof v, "%s - %s", tr("Escritor"), t); zw_title(W->id, v); }
 static void prueba(const char *que, const char *p, int r) { char m[400]; snprintf(m, sizeof m, "[prueba] escritor %s %s: %d", que, p, r); z_log(m); }
 
 /* ---------- dialogos ---------- */
@@ -242,7 +242,7 @@ static void inserta_imagen(void) {
     char p[320]; z_docdir(p); if (!z_pick_file("Insertar una imagen", "png,jpg,jpeg,gif", p, sizeof p)) return;
     int r = re_imagen(R, p); prueba("imagen", p, r); if (r) avisa(_("No se pudo leer la imagen"));
 }
-static void fecha(void) { u32 t[6]; z_time(t); char f[80]; if (TH.lang == 1) snprintf(f, sizeof f, "%s %u, %u", z_month(t[4]), t[3], t[5]); else snprintf(f, sizeof f, "%u de %s de %u", t[3], z_month(t[4]), t[5]); re_escribe(R, f); }
+static void fecha(void) { u32 t[6]; z_time(t); char f[80]; if (TH.lang == L_EN) snprintf(f, sizeof f, "%s %u, %u", z_month(t[4]), t[3], t[5]); else snprintf(f, sizeof f, TH.lang == L_DE ? "%u. %s %u" : "%u de %s de %u", t[3], z_month(t[4]), t[5]); re_escribe(R, f); }
 static void simbolo(int sx, int sy) { u32 c = elige_simbolo(sx, sy); if (!c) return; char b[8]; int n = 0; if (c < 0x800) { b[n++] = 0xC0 | c >> 6; b[n++] = 0x80 | (c & 63); } else { b[n++] = 0xE0 | c >> 12; b[n++] = 0x80 | ((c >> 6) & 63); b[n++] = 0x80 | (c & 63); } b[n] = 0; re_escribe(R, b); }
 static void zoom_paso(int d) {
     static const short Z[] = {25, 33, 50, 67, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400}; int z = zoom ? zoom : ES.zoom, i = 0;
@@ -251,7 +251,7 @@ static void zoom_paso(int d) {
 }
 
 /* ---------- menus ---------- */
-static const char *MENUS[] = {"Archivo", "Editar", "Insertar", "Formato", "Tabla", "Ver", "Ayuda"};
+static const char *MENUS[] = {"Archivo", "Editar", "Insertar", "Formato", "Tabla", "Ver (menú)", "Ayuda"};
 #define NM 7
 static int mx[NM + 1];
 static void accion(int a, int sx, int sy);
@@ -321,11 +321,11 @@ static int bx[NB], by0 = M1 + 5, bh = 28;
 static void caja(int x, int y, int w, int h, int on) { g_round(W, x, y, w, h, 3, on ? UI_ACC : UI_LINE); g_round(W, x + 1, y + 1, w - 2, h - 2, 2, on ? UI_ACC2 : UI_WHITE); }
 static void cifra(int x, int y, int d, u32 c) { static const u16 F[] = {0, 0x2C97, 0x73E7, 0x73CF}; for (int j = 0; j < 5; j++) for (int i = 0; i < 3; i++) if (F[d] >> (14 - j * 3 - i) & 1) g_pixel(W, x + i, y + j, c); }
 static void icono(int b, int x, int y, u32 c) {
-    int cx = x + 15, cy = y + 14, en = TH.lang == 1;
+    int cx = x + 15, cy = y + 14;
     switch (b) {
-    case B_NEG: g_textb(W, cx - 4, cy - 8, en ? "B" : "N", c); break;
-    case B_CUR: { const u8 *g = z_glyph(en ? 'I' : 'C'); for (int j = 0; j < 16; j++) for (int i = 0; i < 8; i++) if (g[j] & (0x80 >> i)) g_pixel(W, cx - 4 + i + (15 - j) / 4 - 2, cy - 8 + j, c); break; }
-    case B_SUB: g_text(W, cx - 4, cy - 9, en ? "U" : "S", c); g_rect(W, cx - 5, cy + 7, 10, 1, c); break;
+    case B_NEG: g_textb(W, cx - 4, cy - 8, Z3("N", "B", "F"), c); break;
+    case B_CUR: { const u8 *g = z_glyph(Z3('C', 'I', 'K')); for (int j = 0; j < 16; j++) for (int i = 0; i < 8; i++) if (g[j] & (0x80 >> i)) g_pixel(W, cx - 4 + i + (15 - j) / 4 - 2, cy - 8 + j, c); break; }
+    case B_SUB: g_text(W, cx - 4, cy - 9, TH.lang ? "U" : "S", c); g_rect(W, cx - 5, cy + 7, 10, 1, c); break;
     case B_TACH: g_text(W, cx - 12, cy - 8, "abc", c); g_rect(W, cx - 13, cy, 26, 1, c); break;
     case B_COLOR: g_text(W, cx - 4, cy - 11, "A", c); g_rect(W, cx - 7, cy + 5, 14, 4, ES.color & 0xFFFFFF); break;
     case B_RESALTA: g_rect(W, cx - 9, cy + 5, 18, 4, ES.fondo >> 24 ? 0xFFFF00 : ES.fondo & 0xFFFFFF); g_text(W, cx - 8, cy - 11, "ab", c); break;
@@ -453,13 +453,13 @@ int main(const char *a) {
     int imprimir; a = z_print_arg(a, &imprimir);
     char base[120]; z_docdir(base); snprintf(carpeta, sizeof carpeta, "%s/ESCRITOR", base); z_mkdir(carpeta);
     zsys s; z_sysinfo(&s); W = zw_new("Escritor", -1, 0, MIN(1120, (int)s.scr_w - 40), MIN(780, (int)s.scr_h - 60), WF_DECOR | WF_RESIZE); if (!W) return 1;
-    R = re_crea(); vista(); if (a[0]) abre(a); titulo_ventana(); dibuja(); { int sx, sy; char m[80]; zw_screen(W, 0, 0, &sx, &sy); snprintf(m, sizeof m, "[prueba] escritor listo %d,%d", sx, sy); z_log(m); }
+    re_idioma(TH.lang); R = re_crea(); vista(); if (a[0]) abre(a); titulo_ventana(); dibuja(); { int sx, sy; char m[80]; zw_screen(W, 0, 0, &sx, &sy); snprintf(m, sizeof m, "[prueba] escritor listo %d,%d", sx, sy); z_log(m); }
     if (imprimir) imprime();
     zevent e;
     for (;;) {
         int g = z_event(&e, 530); u64 now = z_ms();
         if (!g) { parp = !parp; autoguarda(now); dibuja(); continue; }
-        if (e.type == EV_REDRAW) { dibuja(); continue; }
+        if (e.type == EV_REDRAW) { re_idioma(TH.lang); dibuja(); continue; }
         if (e.win != (u32)W->id) continue;
         switch (e.type) {
         case EV_CLOSE: if (puede_dejar()) { zw_close(W); return 0; } break;

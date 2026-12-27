@@ -78,6 +78,7 @@ struct cb_obj {
     cb_prop *props; u32 np, pcap; u32 *idx; u32 icap; u32 ndel;
     u8 cls, ext, sealed, fk;     /* fk: tipo de funcion o de matriz tipada */
     u32 n1, n2;                  /* array: longitud y capacidad; typed: desplazamiento y longitud... */
+    u32 filtro;                  /* un bit por cada clave que tiene (segun su hash): si el de una no esta, no hay que buscarla */
     cbv *e;                      /* array: elementos */
     void *p1, *p2;               /* funcion: arbol y entorno; nativo: puntero C; mapa; corrutina... */
     cbv v1, v2, v3;              /* datos de cada clase (this ligado, objeto casa, objetivo de un proxy...) */
@@ -110,6 +111,10 @@ struct cb_rt {
     void *curgen;                         /* generador o funcion async en curso */
     cbv exports;                          /* modulo en curso */
     cbv (*import_hook)(cb_rt *R, const char *spec, const char *base);   /* carga un modulo: devuelve su objeto de exportaciones */
+    cbv (*falta)(cb_rt *R, cbv nombre);   /* una variable global que no existe: su valor, o CB_EMPTY si de verdad no esta */
+    /* objetos que tambien viven por fuera (los nodos de un documento): gc_marca se llama cuando ya esta marcado todo lo demas, las veces que
+       haga falta, y dice si ha marcado algo mas (cb_marca); gc_limpia, justo antes de soltar lo que nadie usa (cb_marcado dice que se salva) */
+    int (*gc_marca)(cb_rt *R); void (*gc_limpia)(cb_rt *R);
 };
 
 /* ---- API ---- */
@@ -146,9 +151,12 @@ int cb_isfunc(cbv v);
 int cb_iserror(cbv v);
 cbv cb_json_str(cb_rt *R, cbv v);                                           /* JSON.stringify(v) o undefined */
 void cb_gc(cb_rt *R);
+int cb_marcado(cb_obj *o); void cb_marca(cb_obj *o);
 void cb_set_stack_top(void *top);
 void cb_root(cbv *p);                                                       /* variable de C (global) que el recolector debe ver */
 void cb_unroot(cbv *p);
 void *cb_opaque(cbv v, int cls);                                            /* objeto de la aplicacion (OC_HOST) */
 cbv cb_new_host(cb_rt *R, cb_obj *proto, void *p);
 cb_obj *cb_new_err(cb_rt *R, int kind, cbv msg);
+u8 *cb_bytes(cbv v, u64 *n);                                                 /* los bytes de un ArrayBuffer, matriz tipada o DataView; 0 si no lo es */
+cbv cb_bytes_new(cb_rt *R, int tipo, u64 n, u8 **p);                        /* tipo -1 ArrayBuffer, 0 Int8, 1 Uint8, 2 Uint8Clamped, 3 Int16, 4 Uint16, 5 Int32, 6 Uint32, 7 Float32, 8 Float64 */

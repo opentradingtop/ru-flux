@@ -69,6 +69,8 @@ impl Pci {
     pub fn sitio(&self) -> (u32, u32, u32) { (self.bus as u32, self.dev as u32, self.func as u32) }
     pub fn pon(&self, r: i32, v: u32) { PUERTOS.coge().escribe(self.bus, self.dev, self.func, r, v) }
     pub fn pon16(&self, r: i32, v: u16) { pci_write16(self, r, v) }
+    /// Solo sus registros: que todavía no pueda escribir en memoria. Los Mac dejan los USB andando, y antes hay que pararlos.
+    pub fn despierta(&self) { pci_enable(self, 1, 0, 0) }
     pub fn enciende(&self, mem: bool, io: bool) { pci_enable(self, mem as i32, io as i32, 1) }
     pub fn lee(&self, r: i32) -> u32 {
         PUERTOS.coge().lee(self.bus, self.dev, self.func, r)

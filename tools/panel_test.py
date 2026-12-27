@@ -11,7 +11,7 @@ ns = {}; src = open('tools/polen_test.py', encoding='utf8').read(); exec(src[src
 def bien(c, t):
     print(('ok ' if c else 'FALLO: ') + t, flush=True); c or fallos.append(t)
 subprocess.run(['make', '-s', 'build/pru/dedos'], check=True, stdout=subprocess.DEVNULL); rd = os.path.join(out, 'rd'); shutil.rmtree(rd, ignore_errors=True); shutil.copytree('build/rd', rd); shutil.copy('build/pru/dedos', rd)
-subprocess.run([sys.executable, '-I', 'tools/mkinitrd.py', out + '/INITRD.BIN', rd, 'user/res', 'build/inst'], check=True, stdout=subprocess.DEVNULL)
+subprocess.run([sys.executable, '-I', 'tools/mkinitrd.py', out + '/INITRD.BIN', rd, 'user/res', 'build/inst', 'build/textos'], check=True, stdout=subprocess.DEVNULL)
 def disco(nombre, mb, docs=None):
     img = os.path.join(out, nombre + '.img'); subprocess.run([sys.executable, '-I', 'tools/mkimage.py', 'build/boot.bin', 'build/BOOTX64.EFI', 'build/KERNEL.BIN', out + '/INITRD.BIN', 'docs/LEEME.TXT', img, '--disk-bytes', str(mb << 20)] + (['--docs', docs] if docs else []), check=True, stdout=subprocess.DEVNULL); os.truncate(img, mb << 20); return img
 def vm(nombre, img, pasos, puerto, mem='1024', timeout='90'):

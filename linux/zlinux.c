@@ -545,8 +545,8 @@ long sc5(long n, long a, long b, long c, long d, long e) {
 
 static void theme(void) {
     static const ztheme T = {0x0F766E, 0x3B4252, 0x111827, 0xFFFFFF, 0xC8CDD6, 0xC0392B, 0x0B3B3C, 0x134E4A, 0x1F2937, 0x111827, 0x0F766E, 0xCCFBF1, 0xF3F4F6, 0xE5E7EB, 0xC4C9D2, 0x1F2937, 0x6B7280, 0xFFFFFF, 1, 1, 0, 0, 1, 1, 1, 0, 0};
-    TH = T; const char *l = getenv("LC_ALL"); if (!l || !*l) l = getenv("LC_MESSAGES"); if (!l || !*l) l = getenv("LANG"); TH.lang = !(l && !strncmp(l, "es", 2));
-    const char *f = getenv("ZZREMOTO_IDIOMA"); if (f) TH.lang = !strcmp(f, "en"); }
+    TH = T; const char *l = getenv("LC_ALL"); if (!l || !*l) l = getenv("LC_MESSAGES"); if (!l || !*l) l = getenv("LANG"); TH.lang = l && !strncmp(l, "es", 2) ? 0 : l && !strncmp(l, "de", 2) ? 2 : 1;
+    const char *f = getenv("ZZREMOTO_IDIOMA"); if (f) TH.lang = !strcmp(f, "en") ? 1 : !strcmp(f, "de") ? 2 : 0; }
 int main(int argc, char **argv) {
     XInitThreads(); signal(SIGPIPE, SIG_IGN); signal(SIGCHLD, SIG_IGN);
     { ssize_t k = readlink("/proc/self/exe", self_exe, sizeof self_exe - 1); self_exe[k > 0 ? k : 0] = 0; }

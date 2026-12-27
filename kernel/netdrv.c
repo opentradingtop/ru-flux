@@ -1,4 +1,4 @@
-/* Drivers de red: e1000/e1000e, RTL8139, RTL8168/8169 y virtio-net */
+/* Drivers de red: e1000/e1000e, RTL8139, RTL8168/8169 y virtio-net. La de los Mac (NVIDIA) esta en Rust */
 #include "kernel.h"
 static int ndev;
 netdev_t *netdrv_new(const char *kind, void *priv);
@@ -192,6 +192,9 @@ void netdrv_init(void) {
         else if (p->vendor == 0x10EC && p->device == 0x8139) r39_init(p);
         else if (p->vendor == 0x10EC && (p->device == 0x8168 || p->device == 0x8169 || p->device == 0x8136)) r69_init(p);
         else if (p->vendor == 0x1AF4 && p->device == 0x1000) vn_init(p);
+#ifdef __x86_64__
+        else if (p->vendor == 0x10DE) { extern int nforce_prueba(pci_t *); nforce_prueba(p); }   /* los Mac de 2009 y 2010: rust/nucleo/nforce.rs */
+#endif
         else if (p->vendor == 0x1969 && p->cls == 2) { extern void atheros_probe(pci_t *); atheros_probe(p); }   /* Asus Eee PC: kernel/atheros.c */
     }
 }

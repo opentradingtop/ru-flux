@@ -59,6 +59,8 @@ typedef struct PACKED {
     u64 kernel_phys, kernel_size, initrd_phys, initrd_size, rsdp, arena_phys, arena_size;
     u32 fb_rgb, boot_serial;
     u16 native_w, native_h;   /* tamano del panel segun el EDID (cargador BIOS); 0 si no se sabe */
+    u64 smbios; u32 apple;   /* solo con UEFI: donde esta la tabla del equipo, y si es un Mac */
+    u32 leido; u64 t[4];     /* solo con UEFI: como ha leido el sistema (1 del disco, 2 con el firmware, 3 solo el nucleo), y el TSC al empezar, al encontrarlo, al leerlo y al salir */
 } bootinfo_t;
 typedef struct PACKED { u64 base, len; u32 type, acpi; } mment_t;
 extern bootinfo_t bi;
@@ -180,7 +182,8 @@ u16 pci_read16(const pci_t *, int); void pci_write16(const pci_t *, int, u16);
 /* --- acpi --- */
 void acpi_init(void); void acpi_poweroff(void); void acpi_reboot(void); int acpi_battery(int *o); void ec_con_sonido(void); void acpi_usb_interno(void); int acpi_camara(int a); long acpi_guarda(const char *); long acpi_bat_ctl(int op, long a, long b);
 int ps2_dedo(int si, int pid);   /* panel Synaptics en "modo dedo" para firmar (rust/nucleo/entrada.rs) */
-long ps2_panel(int op, u64 v);   /* panel Synaptics: 0 que hay, 1 gustos, 2 paquete de mentira (rust/nucleo/entrada.rs) */
+long ps2_panel(int op, u64 v);   /* panel tactil: 0 que hay, 1 gustos, 2 paquete de mentira, 3 gustos del teclado de Apple, 4 su luz (rust/nucleo/entrada.rs) */
+void mac_init(void); int mac_bateria(int *o); int mac_brillo_busca(void); int mac_brillo(int p); void mac_pantalla(int si);   /* los MacBook: SMC y brillo (rust/nucleo/mac.rs, solo 64 bits) */
 
 /* --- bloques --- */
 typedef struct blkdev {
@@ -189,11 +192,14 @@ typedef struct blkdev {
     int removable;
     char model[41]; mutex_t lock; int present; u8 *bounce; u32 maxsect; int (*flush)(struct blkdev *);
     u64 wcount;   /* escrituras en el disco entero (el clonador comprueba que el origen no cambia) */
+    /* un disco USB que se va sin avisar y con cosas abiertas se espera un rato (blk.c): lo que dice blk_falta, desde y hasta cuando, el que ha ocupado su sitio al
+       volver, lo que distingue a un disco de otro, y las escrituras que ya estan guardadas de verdad */
+    volatile int ausente; u32 firma; u64 ido, hasta, limpio; struct blkdev *es;
 } blkdev_t;
 #define MAXBLK 32
 extern blkdev_t *blkdevs[MAXBLK]; extern int blk_count;
 blkdev_t *blk_new(const char *prefix); void blk_register(blkdev_t *); int blk_read(blkdev_t *, u64, u32, void *); int blk_write(blkdev_t *, u64, u32, const void *);
-void blk_remove(blkdev_t *); int blk_eject(const char *); void blk_sync(void); blkdev_t *blk_find(const char *); int blk_rescan(blkdev_t *); int blk_add_part(blkdev_t *, u64, u64);
+void blk_remove(blkdev_t *); int blk_falta(const blkdev_t *); long blk_espera_sys(int, char *); int blk_eject(const char *); void blk_sync(void); blkdev_t *blk_find(const char *); int blk_rescan(blkdev_t *); int blk_add_part(blkdev_t *, u64, u64);
 void ata_init(void); void ahci_init(void); void nvme_init(void); void sdhci_init(void);
 
 /* --- vfs --- */
@@ -218,9 +224,9 @@ typedef struct fsops {
     int (*mkdir)(struct mount *, const char *); int (*unlink)(struct mount *, const char *);
     int (*rename)(struct mount *, const char *, const char *); void (*sync)(struct mount *); int (*contig)(struct mount *, const char *, u64, u64 *);
 } fsops_t;
-typedef struct mount { char name[16]; const fsops_t *ops; void *priv; blkdev_t *dev; char fstype[8]; char label[16]; u64 total, free_b; volatile i64 *free_src; u32 free_mul; int dead, ro, frozen; } mount_t;
+typedef struct mount { char name[16]; const fsops_t *ops; void *priv; blkdev_t *dev; char fstype[8]; char label[16]; u64 total, free_b; volatile i64 *free_src; u32 free_mul; int dead, ro, frozen, escrito; mutex_t lock; int abiertos, ejecuta; } mount_t;   /* ejecuta: de aqui se ha abierto un paquete de programas de Linux */
 void vfs_init(void); int vfs_mount(const char *, const fsops_t *, void *, blkdev_t *, const char *, const char *);
-void vfs_umount_dev(blkdev_t *); int vfs_freeze(blkdev_t *, int on); void fs_probe(blkdev_t *);
+void vfs_umount_dev(blkdev_t *); int vfs_uso(blkdev_t *); int vfs_hay(const char *); int vfs_freeze(blkdev_t *, int on); void fs_probe(blkdev_t *);
 int vfs_open(const char *, int, file_t **); i64 vfs_read(file_t *, void *, u64); i64 vfs_write(file_t *, const void *, u64);
 i64 vfs_seek(file_t *, i64, int); void vfs_close(file_t *); int vfs_stat(const char *, zdirent_t *);
 int vfs_readdir(const char *, int, zdirent_t *); int vfs_mkdir(const char *); int vfs_unlink(const char *); int vfs_rename(const char *, const char *);
@@ -253,7 +259,7 @@ int input_pop(inev_t *); u32 key_translate(u8 usage, int mods); u32 key_char(u8 
 /* --- ventanas --- */
 typedef struct { u32 acc, inact, border, ttxt, ttxt2, close, d1, d2, panel1, panel2, ui_acc, ui_acc2, ui_bg, ui_panel, ui_line, ui_text, ui_muted, ui_white; u32 title_sc, text_sc, panel_top, menu_grid, icon_sc, show_icons, motif, lang, gen; } ztheme_t;
 void wm_theme_get(ztheme_t *); void wm_theme_set(const ztheme_t *);
-void wm_init(void); int wm_ready(void);
+void wm_init(void); int wm_ready(void); void wm_carga(u32 va, u32 de, const char *mal); int vfs_pon_rd(u8 *, u64);
 typedef struct { i32 x, y, w, h; u32 flags; u64 title; } zwincfg_t;
 typedef struct { u32 id; i32 x, y, w, h; u32 flags, state; u64 canvas; char title[64]; int pid; } zwininfo_t;
 int wm_create(const zwincfg_t *, const char *title); int wm_destroy(int id); void wm_proc_gone(proc_t *);
@@ -263,7 +269,7 @@ extern u32 scr_w, scr_h;
 void fb_early_panic(const char *);
 
 /* --- usb --- */
-void xhci_init(void); void ehci_init(void); void uhci_init(void);
+void xhci_init(void); void ehci_init(void); void uhci_init(void); void ohci_init(void);
 
 /* --- red --- */
 typedef struct netdev {
@@ -273,13 +279,14 @@ typedef struct netdev {
     u64 rxp, txp, rxb, txb;
 } netdev_t;
 void net_register(netdev_t *); void netdrv_init(void); void net_init(void);
-void wifi_init(void);   /* WiFi Intel 6205, 1000, 6200 y 6300 (rust/nucleo/wifi.rs, solo 64 bits) */
+void wifi_init(void);   /* WiFi Intel 6205, 1000, 6200 y 6300, y Broadcom BCM4322 (rust/nucleo/wifi.rs, solo 64 bits) */
+void wifi_apaga(void);  /* deja la tarjeta parada antes de apagar o reiniciar */
 typedef struct { u8 mac[6]; u8 up, dhcp, local; u32 ip, mask, gw, dns; u64 rxp, txp, rxb, txb; char name[8]; char kind[16]; } znet_t;
 /* guardia de red (guardia.c) */
 typedef struct { u64 t, t0; u32 seq, ip; u16 port; u8 proto, verdict; u32 count; char app[24]; char host[48]; u64 tx, rx; } gl_t;   /* verdict: 1 permitido, 2 bloqueado, 3 red local */
 typedef struct { char name[24]; u32 pol; } zrule_t;
 typedef struct { u32 id; int pid; char name[24], host[48]; u32 ip; u32 port; } zask_t;
-int guard_check(u32 ip, int port, int proto, const char *host, u32 *seq); void guard_bytes(u32 seq, u64 tx, u64 rx); int guard_aparato(int que); int rec_hay(void); long guard_syscall(int op, u64 a, u64 b); int guard_admin(void);
+int guard_check(u32 ip, int port, int proto, const char *host, u32 *seq); void guard_bytes(u32 seq, u64 tx, u64 rx); int guard_aparato(int que); int rec_hay(void); long guard_syscall(int op, u64 a, u64 b); int guard_admin(void); int guard_instala(const char *n);
 /* SHA-256 (sesion.c) y cifrado de datos (cifrado.c) */
 typedef struct { u32 h[8]; u64 len; u8 buf[64]; int n; } sha_t;
 void sha256(const void *d, long n, u8 *o); void sha_blk(sha_t *c, const u8 *p); void sha_init(sha_t *c); void sha_up(sha_t *c, const void *d, long n); void sha_end(sha_t *c, u8 *o);

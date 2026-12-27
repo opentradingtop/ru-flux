@@ -96,8 +96,14 @@ impl Lienzo {
 /// Dónde ve cada programa el lienzo de su ventana `i`.
 fn direccion(i: usize) -> u64 { c::LIENZOS + i as u64 * c::LIENZO_PASO }
 
-/// La memoria de vídeo.
-struct Video { mem: NonNull<u8>, paso: usize, bpp: u32, rgb: bool }
+/// La memoria de vídeo. `doble`: en las pantallas de puntos muy pequeños (los Mac con Retina) cada punto de la imagen son cuatro.
+struct Video { mem: NonNull<u8>, paso: usize, bpp: u32, rgb: bool, doble: bool }
+/// Cuándo se dobla: solo en los Mac, y desde 2304x1440, que es la Retina más pequeña. En un PC, una pantalla así suele ser un monitor grande.
+fn se_dobla(an: u32, al: u32, bpp: u32) -> bool {
+    // SEGURIDAD: lo pone el cargador y no cambia.
+    let mac = unsafe { c::bi.apple != 0 };
+    mac && bpp == 32 && an >= 2200 && al >= 1400
+}
 impl Video {
     /// Copia la zona `z` de la imagen a la pantalla, con el brillo que toque.
     fn vuelca(&self, px: &[u32], z: Zona) {
@@ -108,7 +114,7 @@ impl Video {
         }
         for y in z.y0.max(0) as usize..(z.y1.max(0) as usize).min(al) {
             let fila = &px[y * an + x0..y * an + x1];
-            if luz >= 256 && self.bpp == 32 && !self.rgb {
+            if luz >= 256 && self.bpp == 32 && !self.rgb && !self.doble {
                 self.escribe(x0, y, fila);
                 continue;
             }
@@ -118,14 +124,26 @@ impl Video {
                     let v = if luz < 256 { ((v & 0xFF00FF) * luz >> 8 & 0xFF00FF) | ((v & 0xFF00) * luz >> 8 & 0xFF00) } else { *v };
                     *o = if self.rgb && self.bpp == 32 { (v & 0xFF00) | (v >> 16 & 0xFF) | (v & 0xFF) << 16 } else { v };
                 }
-                self.escribe(x0 + k * t.len(), y, &t[..trozo.len()]);
+                let x = x0 + k * t.len();
+                if self.doble {
+                    let mut d = [0u32; 512];
+                    for (o, v) in d.chunks_exact_mut(2).zip(&t[..trozo.len()]) {
+                        o.fill(*v);
+                    }
+                    let d = &d[..trozo.len() * 2];
+                    self.escribe(x * 2, y * 2, d);
+                    self.escribe(x * 2, y * 2 + 1, d);
+                } else {
+                    self.escribe(x, y, &t[..trozo.len()]);
+                }
             }
         }
     }
     /// Escribe una fila que ya se sabe que cabe en la pantalla.
     fn escribe(&self, x: usize, y: usize, v: &[u32]) {
         let bytes = self.bpp as usize / 8;
-        // SEGURIDAD: `x + v.len()` no pasa del ancho ni `y` del alto, y `mem` abarca `paso * alto` bytes.
+        // SEGURIDAD: `x + v.len()` no pasa del ancho ni `y` del alto (si se dobla, la imagen mide la mitad), y `mem` abarca
+        // `paso * alto` bytes.
         unsafe {
             let o = self.mem.as_ptr().add(y * self.paso + x * bytes);
             if bytes == 4 {
@@ -225,14 +243,17 @@ extern "C" fn wm_init() {
         c::fb_fit_panel();
         (c::bi.fb, c::bi.fb_an, c::bi.fb_al, c::bi.fb_paso, c::bi.fb_bpp, c::bi.fb_rgb != 0)
     };
+    let doble = se_dobla(an, al, bpp);
+    let (fan, fal) = (an, al); // lo que mide la memoria de vídeo; desde aquí, `an` y `al` son los de la imagen
+    let (an, al) = if doble { (an / 2, al / 2) } else { (an, al) };
     let puntos = an as usize * al as usize;
     // la zona de vídeo que dio el cargador, y memoria nueva para la imagen
-    let (mem, px) = (memoria::ioremap_wc(fb, paso as u64 * al as u64).cast::<u8>(), memoria::kmalloc(puntos * 4).cast::<u32>());
+    let (mem, px) = (memoria::ioremap_wc(fb, paso as u64 * fal as u64).cast::<u8>(), memoria::kmalloc(puntos * 4).cast::<u32>());
     let (Some(mem), false) = (NonNull::new(mem), px.is_null()) else {
         registro!("wm: sin memoria");
         return;
     };
-    if an == 0 || al == 0 || an > 8192 || al > 8192 || !matches!(bpp, 24 | 32) || (paso as usize) < an as usize * (bpp as usize / 8) {
+    if an == 0 || al == 0 || an > 8192 || al > 8192 || !matches!(bpp, 24 | 32) || (paso as usize) < fan as usize * (bpp as usize / 8) {
         registro!("wm: modo de pantalla no admitido: {an}x{al} {bpp}bpp paso {paso}");
         return;
     }
@@ -247,10 +268,10 @@ extern "C" fn wm_init() {
     scr_h.store(al, Relaxed);
     let mut w = W.coge();
     w.px = px;
-    w.v = Some(Video { mem, paso: paso as usize, bpp, rgb });
+    w.v = Some(Video { mem, paso: paso as usize, bpp, rgb, doble });
     w.g.pantalla(an as i32, al as i32);
     drop(w);
-    registro!("wm: {an}x{al} {bpp}bpp pitch={paso} rgb={} (ventanas en Rust)", rgb as u8);
+    registro!("wm: {an}x{al} {bpp}bpp pitch={paso} rgb={}{} (ventanas en Rust)", rgb as u8, if doble { ", panel del doble" } else { "" });
     LISTO.store(true, Relaxed);
     // SEGURIDAD: la tarea del gestor, que no termina nunca.
     unsafe { tareas::kthread(c"wm".as_ptr(), hilo, null_mut()) };
@@ -269,6 +290,9 @@ unsafe extern "C" fn wm_create(p: *const Pedido, titulo: *const c_char) -> i32 {
     }
     let mut w = W.coge();
     let Some(i) = w.g.hueco() else { return SIN_MEMORIA };
+    if p.flags & ru_ventanas::F_DENTRO != 0 && !w.g.vale_madre(p.x) {
+        return NO_VALE;
+    }
     let (an, al) = w.g.medida(&p);
     let Some(l) = Lienzo::nuevo(an, al) else { return SIN_MEMORIA };
     if !l.ensena(yo, i) {
@@ -283,6 +307,10 @@ fn cierra(w: &mut Pantalla, i: usize, p: &Proceso) {
     if let Some(l) = w.g.cierra(i) {
         l.esconde(p, i);
         l.libera();
+    }
+    // sin la de fuera, los marcos no pintan nada: se cierra su programa (y al irse él, su ventana)
+    if let Some((_, pid)) = w.g.huerfana() && pid != p.pid {
+        procesos::proc_kill(pid);
     }
 }
 #[unsafe(no_mangle)]
@@ -308,7 +336,7 @@ unsafe extern "C" fn wm_proc_gone(p: *const Proceso) {
 extern "C" fn wm_resize(id: i32, an: i32, al: i32) -> i32 {
     let (yo, mut w) = (proceso(), W.coge());
     let Some(i) = w.g.es_de(id, yo.pid).filter(|_| an > 0 && al > 0) else { return NO_VALE };
-    let (an, al) = w.g.tope(an, al);
+    let (an, al) = w.g.tope(i, an, al);
     let Some(l) = Lienzo::nuevo(an, al) else { return SIN_MEMORIA };
     // el viejo se quita antes de poner el nuevo, que va en el mismo sitio; las dos cosas, sin soltar el turno
     let (fisica, paginas) = (l.fisica, l.paginas);
@@ -337,6 +365,28 @@ extern "C" fn wm_present(id: i32, x: i32, y: i32, an: i32, al: i32) -> i32 {
     }
     0
 }
+/// Un suceso de una ventana de dentro a la de fuera, o al revés.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn wm_manda(id: i32, e: *const Evento) -> i32 {
+    // SEGURIDAD: `syscall.c` lo copia antes a memoria del núcleo.
+    let e = unsafe { *e };
+    W.coge().g.manda(id, &e, proceso().pid)
+}
+/// La imagen de una ventana de dentro. Da lo que mide: ancho en los 16 bits altos y alto en los bajos.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn wm_imagen(id: i32, o: *mut u32, max: u64) -> i32 {
+    let mut w = W.coge();
+    let Some((l, an, al)) = w.g.imagen(id, proceso().pid) else { return NO_VALE };
+    let n = an as usize * al as usize;
+    if n <= l.puntos && n as u64 <= max {
+        // SEGURIDAD: `syscall.c` ha comprobado que ahí caben `max` puntos, y el lienzo tiene `puntos`.
+        unsafe { core::ptr::copy_nonoverlapping(l.px, o, n) };
+    }
+    an << 16 | al
+}
+/// Para la guardia: el programa de la ventana donde se ve el marco de `pid`. 0 si `pid` no lleva ningún marco.
+#[unsafe(no_mangle)]
+extern "C" fn wm_madre(pid: i32) -> i32 { W.coge().g.madre_de(pid).unwrap_or(0) }
 fn con_direccion(i: Info) -> Info { Info { lienzo: direccion(i.id as usize - 1), ..i } }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn wm_info(id: i32, o: *mut Info) -> i32 {
@@ -416,6 +466,47 @@ extern "C" fn wm_blank(si: i32) { pon_luz(if si != 0 { 0 } else { 256 }) }
 #[unsafe(no_mangle)]
 extern "C" fn wm_set_dim(p: i32) { pon_luz(if p >= 100 { 256 } else { 40 + p.max(0) * 216 / 100 }) }
 
+/// Mientras el núcleo lee el resto del sistema (`espera_sistema`, `kernel/main.c`): el nombre y la barra que ya enseñaba el cargador, que sigue
+/// donde iba, y, si la memoria no aparece, qué hacer. Todavía no se sabe el idioma: va en los tres.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn wm_carga(va: u32, de: u32, mal: *const c_char) {
+    const LETRAS: [[u8; 7]; 5] = [[30, 17, 17, 30, 20, 18, 17], [17, 17, 17, 17, 17, 17, 14], [31, 16, 16, 30, 16, 16, 16], [16, 16, 16, 16, 16, 16, 31], [17, 17, 10, 4, 10, 17, 17]];
+    const RU_FLUX: [usize; 7] = [0, 1, 9, 2, 3, 1, 4];
+    const AVISO: [&str; 6] = [
+        "No se encuentra la memoria USB con la que se ha arrancado. Sácala y vuelve a ponerla.",
+        "Si sigue igual: apaga, enciende y pulsa la T varias veces mientras se ve la barra.",
+        "The USB drive this computer started from was not found. Unplug it and plug it back in.",
+        "If that does not help: turn off, turn on and press T several times while the bar shows.",
+        "Der USB-Stick, von dem gestartet wurde, wurde nicht gefunden. Zieh ihn ab und steck ihn neu ein.",
+        "Hilft das nicht: ausschalten, einschalten und mehrmals T drücken, solange der Balken zu sehen ist.",
+    ];
+    let mut w = W.coge();
+    let w = &mut *w;
+    let (an, al) = (scr_w.load(Relaxed) as i32, scr_h.load(Relaxed) as i32);
+    let Some(v) = &w.v else { return };
+    let e = al / 130 + 1;
+    let (x, y) = ((an - 41 * e) / 2, al / 2 - 9 * e);
+    let z = if va == 0 { Zona::de(0, 0, an, al) } else { Zona::de(0, y, an, 12 * e) }; // al avanzar, solo la barra
+    let mut p = Pincel::nuevo(w.px, an, z);
+    p.rect(z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0, 0);
+    for (i, l) in RU_FLUX.iter().enumerate().filter_map(|(i, &n)| LETRAS.get(n).map(|l| (i as i32, l))) {
+        for (f, r) in l.iter().enumerate() {
+            (0..5).filter(|c| r >> (4 - c) & 1 != 0).for_each(|c| p.rect(x + (i * 6 + c) * e, y + f as i32 * e, e, e, 0xE8ECF0));
+        }
+    }
+    // el núcleo es la vigésima parte de lo que se lee
+    let hecho = (41 * e) * (5 + (u64::from(va) * 95 / u64::from(de.max(1))) as i32) / 100;
+    p.rect(x, y + 11 * e, 41 * e, e, 0x303840);
+    p.rect(x, y + 11 * e, hecho, e, 0x4C9AFF);
+    if !mal.is_null() {
+        for (i, t) in AVISO.iter().enumerate() {
+            let i = i as i32;
+            p.texto((an - t.chars().count() as i32 * 8) / 2, y + 18 * e + i * 20 + i / 2 * 12, t, if i % 2 == 0 { 0xFFFFFF } else { 0x9CA3AF }, an, 1);
+        }
+    }
+    v.vuelca(w.px, z);
+}
+
 /// Error fatal: un aviso rojo arriba. El sistema se para después, así que no espera a nadie.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn fb_early_panic(m: *const c_char) {
@@ -428,7 +519,7 @@ unsafe extern "C" fn fb_early_panic(m: *const c_char) {
     // SEGURIDAD: con las interrupciones cortadas y el sistema parándose, nadie más vuelve a usar la imagen; y el texto y los datos
     // del cargador siguen ahí.
     let (px, m, v) = unsafe {
-        (core::slice::from_raw_parts_mut(px, an * ALTO), texto(m), Video { mem, paso: c::bi.fb_paso as usize, bpp: c::bi.fb_bpp, rgb: c::bi.fb_rgb != 0 })
+        (core::slice::from_raw_parts_mut(px, an * ALTO), texto(m), Video { mem, paso: c::bi.fb_paso as usize, bpp: c::bi.fb_bpp, rgb: c::bi.fb_rgb != 0, doble: se_dobla(c::bi.fb_an, c::bi.fb_al, c::bi.fb_bpp) })
     };
     let z = Zona::de(0, 0, an as i32, ALTO as i32);
     let mut p = Pincel::nuevo(px, an as i32, z);

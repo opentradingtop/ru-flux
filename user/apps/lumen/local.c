@@ -15,7 +15,7 @@ typedef struct { char n[140], sha[65]; mo_pide p; mo_juicio j; } ha_t; static ha
 static mo_equipo EQ; static int lt, lo_top, lo_cur; static char lo_dir[40], lo_disco[24], lo_abierto[128]; static u64 lo_uso, lo_libre;
 enum { B_LTAB0 = 5000, B_LTAB1, B_LBUSCA, B_LOTRO, B_LDISCO, B_LATRAS, B_LPIENSA, B_LELIGE, B_LROW = 5100, B_LDEL = 5200, B_HROW = 5300, B_HFILE = 5400 };
 
-static const char *gb(u64 b, char *o) { u64 m = b / 1000000; if (m < 1000) snprintf(o, 24, "%lu MB", m); else snprintf(o, 24, "%lu%c%lu GB", m / 1000, TH.lang ? '.' : ',', m % 1000 / 100); return o; }
+static const char *gb(u64 b, char *o) { u64 m = b / 1000000; if (m < 1000) snprintf(o, 24, "%lu MB", m); else snprintf(o, 24, "%lu%c%lu GB", m / 1000, COMA, m % 1000 / 100); return o; }
 static const char *gm(u32 mb, char *o) { return gb((u64)mb << 20, o); }
 /* lo que tiene el equipo: memoria, sitio en el disco elegido y a que velocidad hace las cuentas (se mide una vez, medio segundo) */
 static void lo_equipo(void) {
@@ -26,7 +26,7 @@ static void lo_equipo(void) {
 static void lo_otro_disco(void) { zmount m[24]; int n = z_mounts(m, 24), v = 0; for (int p = 0; p < 2; p++) for (int i = 0; i < n; i++) { const char *r = m[i].name + (m[i].name[0] == '/'); if (m[i].ro || !strcmp(r, "rd")) continue; if (v) { strncpy0(C.disco, r, 16); lo_equipo(); return; } if (!strcmp(r, lo_disco)) v = 1; } }
 /* que decirle al usuario de cada modelo, y de que color */
 static u32 lo_frase(const mo_juicio *j, const mo_pide *p, char *o, int cap) {
-    char a[24], b[24], v[60] = ""; if (j->decimas >= 100) snprintf(v, 60, tr("unos %u tokens por segundo"), j->decimas / 10); else if (j->decimas) snprintf(v, 60, tr("unos %u%c%u tokens por segundo"), j->decimas / 10, TH.lang ? '.' : ',', j->decimas % 10);
+    char a[24], b[24], v[60] = ""; if (j->decimas >= 100) snprintf(v, 60, tr("unos %u tokens por segundo"), j->decimas / 10); else if (j->decimas) snprintf(v, 60, tr("unos %u%c%u tokens por segundo"), j->decimas / 10, COMA, j->decimas % 10);
     switch (j->cabe) {
     case CABE_BIEN: snprintf(o, cap, "%s%s%s", tr("Va bien en este equipo"), v[0] ? ": " : "", v); return 0x16A34A;
     case CABE_JUSTO: snprintf(o, cap, "%s%s%s", tr("Cabe justo de memoria"), v[0] ? ": " : "", v); return 0xB45309;

@@ -24,3 +24,4 @@ static inline void strncpy0(char *d, const char *s, size_t n) { if (!n) return; 
 static inline void z_time(u32 *t) { t[0]=0;t[1]=30;t[2]=12;t[3]=22;t[4]=11;t[5]=2026; }
 static inline u64 z_ms(void) { return 12345; }
 typedef struct { int lang; } ztheme_t; static ztheme_t TH;
+enum { L_ES, L_EN, L_DE, L_N };

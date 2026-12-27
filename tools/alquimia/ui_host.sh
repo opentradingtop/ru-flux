@@ -10,7 +10,7 @@ CF="-ffunction-sections -fdata-sections -O1 -w -fno-builtin -fno-strict-aliasing
 cc $CF -c "$R/tools/alquimia/ui_host.c" -o "$B/ui.o"
 for f in office extra zjson zcrypto zmp3 zmp3d zvideo $P; do cc $CF "-DZP_LETRAS=\"$R/user/res/\"" -c "$B/$f.c" -o "$B/$f.o"; done
 cc $CF -Dzw_new=zw_new_g -Dzw_close=zw_close_g -Dzw_present=zw_present_g -Dzw_present_rect=zw_present_rect_g -Dzw_resized=zw_resized_g -Dui_confirm=ui_confirm_g -c "$B/gfx.c" -o "$B/gfx.o"
-cc $CF -Dtrl=trl_i18n -c "$B/i18n.c" -o "$B/i18n.o"
+cc $CF -DZ_LINUX -Dtrl=trl_i18n -c "$B/i18n.c" -o "$B/i18n.o"
 cc -O2 -w -DUI_HOST -c "$R/tools/alquimia/shim.c" -o "$B/shim.o"
 if [ "$(uname)" = Darwin ]; then LF="-Wl,-dead_strip"; else LF="-no-pie -Wl,--gc-sections"; fi
 cc $LF -o "$B/ui" "$B"/*.o -lm

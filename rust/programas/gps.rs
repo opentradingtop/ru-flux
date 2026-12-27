@@ -12,13 +12,17 @@ const VERDE: u32 = 0x22C55E;
 const AMBAR: u32 = 0xF59E0B;
 const GRIS: u32 = 0x9CA3AF;
 
+/// Los rumbos en cada idioma. Ojo: la O es el oeste en español y el este en alemán (Ost).
+const ROSA: [[&str; 8]; 3] = [["N", "NE", "E", "SE", "S", "SO", "O", "NO"], ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], ["N", "NO", "O", "SO", "S", "SW", "W", "NW"]];
+const ESTE_OESTE: [[char; 2]; 3] = [['E', 'O'], ['E', 'W'], ['O', 'W']];
+
 /// Un número con `dec` decimales y la coma del idioma.
 struct Num(f32, usize);
 impl core::fmt::Display for Num {
     fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
         let mut t = Cadena::<24>::nueva();
         let _ = write!(t, "{:.*}", self.1, self.0);
-        t.texto().chars().try_for_each(|c| f.write_char(if c == '.' && en_espanol() { ',' } else { c }))
+        t.texto().chars().try_for_each(|c| f.write_char(if c == '.' && con_coma() { ',' } else { c }))
     }
 }
 fn color(r: Red) -> u32 {
@@ -26,8 +30,8 @@ fn color(r: Red) -> u32 {
 }
 /// La posición de las dos maneras que se usan: para leerla y para pegarla en un mapa.
 fn escribe(e: &Estado) -> (Cadena<80>, Cadena<48>) {
-    let (mut a, mut b, coma) = (Cadena::nueva(), Cadena::nueva(), en_espanol());
-    let _ = write!(a, "{}   {}", Grados { v: e.lat, letras: ['N', 'S'], coma }, Grados { v: e.lon, letras: ['E', if coma { 'O' } else { 'W' }], coma });
+    let (mut a, mut b, coma) = (Cadena::nueva(), Cadena::nueva(), con_coma());
+    let _ = write!(a, "{}   {}", Grados { v: e.lat, letras: ['N', 'S'], coma }, Grados { v: e.lon, letras: ESTE_OESTE[idioma()], coma });
     let _ = write!(b, "{:.6}, {:.6}", e.lat, e.lon);
     (a, b)
 }
@@ -57,8 +61,8 @@ impl Pantalla {
         let y = ALTO_CABECERA + 22;
         let hay_lugar = hay && e.fijo != Fijo::No;
         if hay_lugar {
-            let coma = en_espanol();
-            for (k, g) in [Grados { v: e.lat, letras: ['N', 'S'], coma }, Grados { v: e.lon, letras: ['E', if coma { 'O' } else { 'W' }], coma }].iter().enumerate() {
+            let coma = con_coma();
+            for (k, g) in [Grados { v: e.lat, letras: ['N', 'S'], coma }, Grados { v: e.lon, letras: ESTE_OESTE[idioma()], coma }].iter().enumerate() {
                 let mut t = Cadena::<40>::nueva();
                 let _ = write!(t, "{g}");
                 self.v.grande(24, y + k as i32 * 38, t.c(), c.acc, 2);
@@ -81,7 +85,7 @@ impl Pantalla {
         };
         let v = &mut self.v;
         let vel = e.velocidad.filter(|_| hay_lugar);
-        let rosa = ["N", "NE", "E", "SE", "S", if en_espanol() { "SO" } else { "SW" }, if en_espanol() { "O" } else { "W" }, if en_espanol() { "NO" } else { "NW" }];
+        let rosa = ROSA[idioma()];
         fila(v, c"Velocidad", vel.is_some(), format_args!("{} km/h  ·  {} {}", Num(vel.unwrap_or(0.0) * 3.6, 1), Num(vel.unwrap_or(0.0) * 3600.0 / 1852.0, 1), trad_t(c"nudos")));
         // parado, el rumbo no significa nada
         let rumbo = e.rumbo.filter(|_| vel.is_some_and(|v| v > 0.3));
@@ -113,8 +117,8 @@ impl Pantalla {
         }
         v.linea(x - r, y, x + r, y, linea);
         v.linea(x, y - r, x, y + r, linea);
-        let oeste = if en_espanol() { c"O" } else { c"W" };
-        for (t, a, b) in [(c"N", x - 4, y - r - 29), (c"S", x - 4, y + r + 14), (c"E", x + r + 16, y - 8), (oeste, x - r - 24, y - 8)] {
+        let [este, oeste] = [[c"E", c"O"], [c"E", c"W"], [c"O", c"W"]][idioma()];
+        for (t, a, b) in [(c"N", x - 4, y - r - 29), (c"S", x - 4, y + r + 14), (este, x + r + 16, y - 8), (oeste, x - r - 24, y - 8)] {
             v.negrita(a, b, t, apagado);
         }
         if !hay {

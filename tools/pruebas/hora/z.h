@@ -7,6 +7,7 @@
 #include <stdarg.h>
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned u32; typedef int i32; typedef long i64; typedef unsigned long u64;
 #define _(s) (s)
+enum { L_ES, L_EN, L_DE, L_N };
 typedef struct { u8 hwmac[6]; } zsys; static struct { int lang; } TH;
 static long rtc; static int desfase, puestas; static u64 reloj_ms = 1000; static u8 wifi[128];
 static inline void z_sysinfo(zsys *s) { memset(s, 0, sizeof *s); s->hwmac[5] = 7; }
@@ -25,3 +26,4 @@ static inline int z_wifi(int op, void *p, long n, const void *q) { memcpy(p, wif
 int z_parse_ip(const char *s, u32 *ip); int z_dns(const char *h, u32 *ip); long z_sendto(int s, u32 ip, int port, const void *b, long n); long z_recvfrom(int s, void *b, long n, int to, u32 *from);
 static inline int z_socket(int t) { return 1; }
 static inline int z_close(int s) { return 0; }
+static inline long z_bat_ctl(int op, long a, long b) { return 0; }   /* no es un Mac */

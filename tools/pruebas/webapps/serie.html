@@ -1,0 +1,5 @@
+<!DOCTYPE html><html><head><title>Serie</title><style>button{min-height:70px;width:200px;font-size:16px}#b2{height:70px}</style></head><body><button id=a>ALTO MIN</button> <button id=b2>ALTO FIJO</button> <button id=c style="min-height:0">NORMAL</button><pre id=o></pre>
+<script>const o=document.getElementById('o'),d=t=>{o.textContent+=t+'\n';console.log('SERIE '+t)};let n=0;
+async function lee(p){try{await p.open({baudRate:9600})}catch(e){d('abre '+e.name);return}d('abierto');try{const r=p.readable.getReader();while(true){const{value,done}=await r.read();if(done)break;n+=value.length;if(n>200&&!lee.y){lee.y=1;d('lee '+new TextDecoder().decode(value).includes('$G'))}}}catch(e){d('fin '+e.name);lee.y=0;n=0}}
+navigator.serial.addEventListener('connect',e=>{d('connect '+(e.target instanceof SerialPort));lee(e.target)});navigator.serial.addEventListener('disconnect',e=>d('disconnect '+(e.target instanceof SerialPort)));
+navigator.serial.getPorts().then(v=>d('antes '+v.length));document.getElementById('a').onclick=async()=>{const p=await navigator.serial.requestPort();d('despues '+(await navigator.serial.getPorts()).length);lee(p)}</script></body></html>

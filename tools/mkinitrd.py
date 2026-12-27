@@ -3,7 +3,7 @@
 import os, struct, sys
 out, *dirs = sys.argv[1:]
 files = []
-prefixes = ['bin', 'res', 'inst']
+prefixes = ['bin', 'res', 'inst', 'res']   # la cuarta: los textos de cada idioma (tools/mki18n.py)
 for d, pre in zip(dirs, prefixes):
     if not os.path.isdir(d):
         continue
@@ -14,6 +14,10 @@ for d, pre in zip(dirs, prefixes):
 # la Escuela es un solo programa con seis nombres: cada uno, una materia por la que empezar
 ESCUELA = ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos']
 files = [f for f in files if f[0] != 'bin/escuela'] + [(f'bin/{n}', d) for p, d in files if p == 'bin/escuela' for n in ESCUELA]
+# el conversor es una app web que viene con el sistema (res/CONVERSOR.HTML): el programa que la abre es corola, con otro nombre. En 32 bits
+# y en la Pi no hay corola, y tampoco conversor
+corola = [d for p, d in files if p == 'bin/corola']
+files = files + [('bin/conversor', d) for d in corola] if corola else [f for f in files if f[0] != 'res/CONVERSOR.HTML']
 hdr_size = 16 + 64 * len(files)
 off = hdr_size
 body = bytearray()

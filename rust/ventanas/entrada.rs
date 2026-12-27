@@ -17,7 +17,7 @@ const AL_CAPTURA: u32 = 0x105;
 const AL_CAPTURA_VENTANA: u32 = 0x106;
 
 /// No se repiten los modificadores ni Esc, Bloq Mayús, Impr Pant, Bloq Despl, Pausa, Bloq Num y silencio.
-fn se_repite(u: u8) -> bool { (4..0xE0).contains(&u) && !matches!(u, 0x29 | 0x39 | 0x46 | 0x47 | 0x48 | 0x53 | 0x7F | 0xB0..=0xB3) }
+fn se_repite(u: u8) -> bool { (4..0xE0).contains(&u) && !matches!(u, 0x29 | 0x39 | 0x46 | 0x47 | 0x48 | 0x53 | 0x7F | 0xB0..=0xB3 | 0xB6 | 0xB7) }
 
 fn modificador(u: u8) -> u32 {
     match u {
@@ -318,9 +318,14 @@ impl<M: Medio> Gestor<M> {
 
     fn reparte(&mut self, u: u8, baja: bool, repe: bool) {
         // las de volumen y las de la música son del equipo que se tiene delante, también con la pantalla bloqueada o en el escritorio remoto
-        if matches!(u, 0x7F..=0x81 | 0xB0..=0xB3) {
-            if baja {
-                self.atajo(u as u32);
+        if matches!(u, 0x7F..=0x81 | 0xB0..=0xB9) {
+            // en los Mac, además, el brillo y la luz del teclado; y dos que con la pantalla bloqueada no hacen nada
+            match u {
+                _ if !baja => {}
+                0xB6 | 0xB7 if self.bloqueo().is_some() => {}
+                0xB6 => self.ver_escritorio(),
+                0xB7 => self.atajo(AL_INICIO),
+                _ => self.atajo(u as u32),
             }
             return;
         }
@@ -417,7 +422,7 @@ impl<M: Medio> Gestor<M> {
     fn ver_escritorio(&mut self) {
         let hay = self.orden().any(|i| self.capa(i) == 1 && self.visible(i));
         for i in 0..MAXV {
-            if self.capa(i) == 1 && let Some(v) = self.v[i].as_mut() && v.esta_en(self.activo) {
+            if self.capa(i) == 1 && let Some(v) = self.v[i].as_mut() && !v.dentro() && v.esta_en(self.activo) {
                 if hay { v.estado |= MIN } else { v.estado &= !MIN }
             }
         }

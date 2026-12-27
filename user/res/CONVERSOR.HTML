@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversor a HTML</title>
+<style>
+  :root {
+    --bg: #0b0f16;
+    --panel: #151b26;
+    --panel-2: #1b2331;
+    --border: #2a3342;
+    --text: #e6edf7;
+    --muted: #93a1b5;
+    --accent: #4f9cf9;
+    --danger: #f87171;
+    --radius: 12px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #16233a 0%, rgba(11, 15, 22, 0) 60%) no-repeat,
+      var(--bg);
+    color: var(--text);
+  }
+
+  /* ---------- Cabecera ---------- */
+  .app-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(13, 17, 23, .88);
+  }
+
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+  .brand-mark {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    background: linear-gradient(145deg, #2b7ef0, #1a4fa0);
+    color: #fff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -1px;
+  }
+
+  .brand h1 { margin: 0; font-size: 15px; line-height: 1.2; }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+  .meta-fields { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+
+  .field input {
+    background: #0f1520;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 9px;
+    font: inherit;
+    font-size: 13px;
+    min-width: 170px;
+  }
+
+  .field input:focus {
+    outline: 2px solid rgba(79, 156, 249, .5);
+    outline-offset: 1px;
+    border-color: var(--accent);
+  }
+
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+
+  /* ---------- Botones ---------- */
+  .btn {
+    appearance: none;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #1a2231;
+    color: var(--text);
+    transition: background .15s ease, border-color .15s ease, transform .05s ease;
+  }
+
+  .btn:hover { background: #222c3e; border-color: #3a4658; }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #2b7ef0, #1f63c9);
+    border-color: #2b7ef0;
+    font-weight: 600;
+  }
+  .btn-primary:hover { background: linear-gradient(180deg, #3b8bf5, #2570d8); }
+
+  .btn-small { padding: 4px 9px; font-size: 12px; }
+
+  /* ---------- Layout principal ---------- */
+  .app-main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    gap: 10px;
+    padding: 10px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .editor-panel { grid-row: 1 / span 2; }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel-2);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .panel-header .title { font-weight: 600; color: var(--text); }
+
+  .preview-status {
+    margin-left: auto;
+    max-width: 55%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    color: var(--danger);
+  }
+
+  .stats { margin-left: auto; font-size: 11px; color: var(--muted); }
+
+  /* ---------- Pestañas ---------- */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel-2);
+  }
+
+  .tab {
+    appearance: none;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .tab:hover { color: var(--text); background: #212b3b; }
+  .tab.is-active { background: #0f1520; color: var(--text); border-color: var(--border); }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* ---------- Editores ---------- */
+  .editor-wrap { flex: 1; min-height: 0; display: flex; }
+
+  .editor {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    resize: none;
+    border: 0;
+    outline: none;
+    padding: 12px;
+    background: #0d131d;
+    color: #d8e3f3;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    tab-size: 2;
+    white-space: pre;
+    overflow: auto;
+  }
+
+  .editor:focus-visible { outline: 2px solid rgba(79, 156, 249, .35); outline-offset: -2px; }
+  .editor[hidden] { display: none; }
+  .editor::placeholder { color: #4c5a70; }
+
+  .output { background: #0a0f17; color: #cfe0f5; }
+
+  /* ---------- Vista previa ---------- */
+  .preview {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    border: 0;
+    background: #ffffff;
+  }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    z-index: 50;
+    max-width: min(90vw, 540px);
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #1c2636;
+    color: var(--text);
+    font-size: 13px;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, .5);
+  }
+
+  .toast.is-error { background: #2a1a1c; border-color: #7f2a2a; color: #ffd7d7; }
+  .toast[hidden] { display: none; }
+  .btn[hidden] { display: none; }
+
+  .noscript {
+    padding: 12px 16px;
+    background: #3a1d1d;
+    color: #ffd7d7;
+    font-size: 13px;
+    border-bottom: 1px solid #7f2a2a;
+  }
+
+  /* la vista previa, a toda la ventana */
+  .app-main.solo-vista { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .app-main.solo-vista > .panel:not(.vista) { display: none; }
+  .app-main.solo-vista > .vista { grid-column: 1; grid-row: 1; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 980px) {
+    .app-main {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
+      overflow: auto;
+    }
+    .editor-panel { grid-row: auto; height: 58vh; min-height: 320px; }
+    .panel { min-height: 300px; }
+    .actions { margin-left: 0; }
+    .field input { min-width: 140px; }
+  }
+</style>
+</head>
+<body>
+
+<noscript>
+  <div class="noscript">Esta aplicación necesita JavaScript activado para funcionar.</div>
+</noscript>
+
+<header class="app-header">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">{ }</span>
+    <div>
+      <h1 data-en="Code to HTML converter" data-de="Code-zu-HTML-Umwandler">Conversor de código a HTML único</h1>
+      <p data-en="Paste your code, or a whole AI answer, and get one self-contained .html" data-de="Füge deinen Code oder eine ganze KI-Antwort ein und erhalte eine einzige .html">Pega tu código, o la respuesta entera de una IA, y sale un solo .html</p>
+    </div>
+  </div>
+
+  <div class="meta-fields">
+    <label class="field" for="input-title">
+      <span data-en="Document title" data-de="Dokumenttitel">Título del documento</span>
+      <input id="input-title" type="text" value="Documento" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="field" for="input-filename">
+      <span data-en="File name" data-de="Dateiname">Nombre del archivo</span>
+      <input id="input-filename" type="text" value="index.html" autocomplete="off" spellcheck="false">
+    </label>
+  </div>
+
+  <div class="actions">
+    <button id="btn-paste" class="btn btn-primary" type="button" data-en="Paste code" data-de="Code einfügen">Pegar código</button>
+    <button id="btn-example" class="btn" type="button" data-en="Load example" data-de="Beispiel laden">Cargar ejemplo</button>
+    <button id="btn-clear" class="btn" type="button" data-en="Clear" data-de="Leeren">Limpiar</button>
+    <button id="btn-copy" class="btn" type="button" data-en="Copy code" data-de="Code kopieren">Copiar código</button>
+    <button id="btn-download" class="btn" type="button" data-en="Download .html" data-de=".html speichern">Descargar .html</button>
+    <button id="btn-browser" class="btn" type="button" hidden data-en="Open in Firefox" data-de="In Firefox öffnen">Abrir en Firefox</button>
+    <button id="btn-install" class="btn btn-primary" type="button" hidden data-en="Install" data-de="Installieren">Instalar</button>
+  </div>
+</header>
+
+<main class="app-main">
+  <!-- Editores -->
+  <section class="panel editor-panel" aria-label="Editores de código">
+    <div class="tabs" role="tablist" aria-label="Lenguajes">
+      <button class="tab is-active" type="button" role="tab" id="tab-html"
+              data-editor="html" aria-selected="true" aria-controls="editor-html">HTML</button>
+      <button class="tab" type="button" role="tab" id="tab-css"
+              data-editor="css" aria-selected="false" aria-controls="editor-css" tabindex="-1">CSS</button>
+      <button class="tab" type="button" role="tab" id="tab-js"
+              data-editor="js" aria-selected="false" aria-controls="editor-js" tabindex="-1">JavaScript</button>
+    </div>
+    <div class="editor-wrap">
+      <textarea id="editor-html" class="editor" role="tabpanel" aria-labelledby="tab-html"
+                spellcheck="false" wrap="off" placeholder="&lt;h1&gt;Hola, mundo&lt;/h1&gt;"></textarea>
+      <textarea id="editor-css" class="editor" role="tabpanel" aria-labelledby="tab-css"
+                spellcheck="false" wrap="off" hidden placeholder="body { font-family: system-ui; }"></textarea>
+      <textarea id="editor-js" class="editor" role="tabpanel" aria-labelledby="tab-js"
+                spellcheck="false" wrap="off" hidden placeholder="console.log('Hola');"></textarea>
+    </div>
+  </section>
+
+  <!-- Vista previa -->
+  <section class="panel vista" aria-label="Vista previa del documento">
+    <div class="panel-header">
+      <span class="title" data-en="Preview" data-de="Vorschau">Vista previa</span>
+      <span id="preview-status" class="preview-status" role="status"></span>
+      <button id="btn-big" class="btn btn-small" type="button" aria-pressed="false">Ampliar</button>
+      <button id="btn-refresh" class="btn btn-small" type="button" data-en="Refresh" data-de="Aktualisieren">Actualizar</button>
+    </div>
+    <iframe id="preview" class="preview" title="Vista previa del documento generado"
+            sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
+  </section>
+
+  <!-- Salida -->
+  <section class="panel" aria-label="Archivo generado">
+    <div class="panel-header">
+      <span class="title" data-en="Generated file" data-de="Erzeugte Datei">Archivo generado</span>
+      <span id="output-stats" class="stats"></span>
+    </div>
+    <textarea id="output" class="editor output" readonly wrap="off" spellcheck="false"
+              aria-label="Código del archivo HTML generado"></textarea>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     Constantes y estado
+     ===================================================================== */
+
+  var STORAGE_KEY = 'conversor-html-unico:v1';
+  var RENDER_DELAY_MS = 600;
+  var TOAST_DURATION_MS = 3200;
+
+  /* Dentro de Ru Flux el sistema pone "ruflux": instalar, abrir en Firefox y el idioma.
+     Abierto en un navegador cualquiera no está, y esos botones no salen. */
+  var SISTEMA = window.ruflux || null;
+  var LENGUA = SISTEMA ? SISTEMA.lengua : 0;   // 0 español, 1 inglés, 2 alemán
+  function tr(es, en, de) { return [es, en, de][LENGUA] || en; }
+
+  /* Puente de errores que se inyecta SOLO en la vista previa (nunca en el
+     archivo generado). Se coloca en <head> para capturar también los errores
+     producidos al ejecutarse el JS del usuario. */
+  var ERROR_BRIDGE = [
+    '<script>',
+    '(function () {',
+    '  "use strict";',
+    '  function enviar(tipo, mensaje) {',
+    '    try {',
+    '      parent.postMessage({ origen: "vista-previa", tipo: tipo, mensaje: mensaje }, "*");',
+    '    } catch (error) { /* el padre no está disponible */ }',
+    '  }',
+    '  window.addEventListener("error", function (evento) {',
+    '    var detalle = evento.message || "' + tr('Error desconocido', 'Unknown error', 'Unbekannter Fehler') + '";',
+    '    enviar("error", detalle);',
+    '  });',
+    '  window.addEventListener("unhandledrejection", function (evento) {',
+    '    enviar("error", "' + tr('Promesa rechazada', 'Unhandled rejection', 'Abgelehntes Promise') + ': " + String(evento.reason));',
+    '  });',
+    '})();',
+    '<\/script>'
+  ].join('\n');
+
+  var EXAMPLE = {
+    title: tr('Demo del conversor', 'Converter demo', 'Beispiel des Umwandlers'),
+    filename: 'demo.html',
+    html: [
+      '<main class="tarjeta">',
+      '  <h1>' + tr('¡Hola, mundo!', 'Hello, world!', 'Hallo, Welt!') + '</h1>',
+      '  <p>' + tr('Este archivo .html es totalmente autocontenido.', 'This .html file is fully self-contained.', 'Diese .html-Datei enthält alles, was sie braucht.') + '</p>',
+      '  <button id="boton" type="button">' + tr('Púlsame', 'Press me', 'Drück mich') + '</button>',
+      '  <p id="salida" class="salida">' + tr('Todavía no has pulsado el botón.', 'You have not pressed the button yet.', 'Du hast den Knopf noch nicht gedrückt.') + '</p>',
+      '</main>'
+    ].join('\n'),
+    css: [
+      ':root { color-scheme: light; }',
+      '* { box-sizing: border-box; }',
+      'body {',
+      '  margin: 0;',
+      '  min-height: 100vh;',
+      '  display: grid;',
+      '  place-items: center;',
+      '  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;',
+      '  background: linear-gradient(135deg, #eef4ff, #dfe9ff);',
+      '  color: #16233a;',
+      '}',
+      '.tarjeta {',
+      '  max-width: 420px;',
+      '  padding: 32px;',
+      '  border-radius: 16px;',
+      '  background: #ffffff;',
+      '  box-shadow: 0 18px 40px rgba(22, 35, 58, 0.16);',
+      '  text-align: center;',
+      '}',
+      'h1 { margin: 0 0 8px; font-size: 1.6rem; }',
+      'button {',
+      '  margin-top: 12px;',
+      '  padding: 10px 18px;',
+      '  border: 0;',
+      '  border-radius: 999px;',
+      '  background: #2b7ef0;',
+      '  color: #ffffff;',
+      '  font-size: 1rem;',
+      '  cursor: pointer;',
+      '}',
+      'button:hover { background: #1f63c9; }',
+      '.salida { margin: 14px 0 0; font-size: 0.95rem; color: #3c4a63; }'
+    ].join('\n'),
+    js: [
+      'const boton = document.getElementById("boton");',
+      'const salida = document.getElementById("salida");',
+      'let pulsaciones = 0;',
+      '',
+      'boton.addEventListener("click", () => {',
+      '  pulsaciones += 1;',
+      '  const veces = pulsaciones === 1 ? ' + tr('"vez" : "veces"', '"time" : "times"', '"Mal" : "Mal"') + ';',
+      '  salida.textContent = ' + tr('"Has pulsado el botón "', '"You have pressed the button "', '"Knopf gedrückt: "') + ' + pulsaciones + " " + veces + ".";',
+      '});'
+    ].join('\n')
+  };
+
+  /* =====================================================================
+     Referencias del DOM
+     ===================================================================== */
+
+  var els = {
+    editorHtml: document.getElementById('editor-html'),
+    editorCss: document.getElementById('editor-css'),
+    editorJs: document.getElementById('editor-js'),
+    inputTitle: document.getElementById('input-title'),
+    inputFilename: document.getElementById('input-filename'),
+    output: document.getElementById('output'),
+    outputStats: document.getElementById('output-stats'),
+    preview: document.getElementById('preview'),
+    previewStatus: document.getElementById('preview-status'),
+    toast: document.getElementById('toast'),
+    main: document.querySelector('.app-main'),
+    btnPaste: document.getElementById('btn-paste'),
+    btnBig: document.getElementById('btn-big'),
+    btnBrowser: document.getElementById('btn-browser'),
+    btnInstall: document.getElementById('btn-install'),
+    btnExample: document.getElementById('btn-example'),
+    btnClear: document.getElementById('btn-clear'),
+    btnCopy: document.getElementById('btn-copy'),
+    btnDownload: document.getElementById('btn-download'),
+    btnRefresh: document.getElementById('btn-refresh')
+  };
+
+  var editors = {
+    html: els.editorHtml,
+    css: els.editorCss,
+    js: els.editorJs
+  };
+
+  var tabButtons = {};
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (boton) {
+    tabButtons[boton.getAttribute('data-editor')] = boton;
+  });
+
+  var activeTab = 'html';
+  var renderTimer = null;
+  var toastTimer = null;
+
+  /* =====================================================================
+     Utilidades
+     ===================================================================== */
+
+  function escapeHtml(texto) {
+    return String(texto)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  /* Evita que el código del usuario cierre prematuramente la etiqueta <script>. */
+  function sanitizeForScriptTag(codigo) {
+    return String(codigo).replace(/<\/script/gi, '<\\/script');
+  }
+
+  /* Evita que el CSS del usuario cierre prematuramente la etiqueta <style>. */
+  function sanitizeForStyleTag(codigo) {
+    return String(codigo).replace(/<\/style/gi, '<\\/style');
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) { return bytes + ' B'; }
+    if (bytes < 1024 * 1024) { return (bytes / 1024).toFixed(1).replace('.', ',') + ' KB'; }
+    return (bytes / (1024 * 1024)).toFixed(2).replace('.', ',') + ' MB';
+  }
+
+  function normalizeFilename(valor) {
+    var nombre = String(valor == null ? '' : valor).trim();
+    nombre = nombre.replace(/[\\/:*?"<>|]/g, '-');
+    nombre = nombre.replace(/\s+/g, ' ');
+    if (!nombre) { nombre = 'documento'; }
+    if (!/\.html?$/i.test(nombre)) { nombre += '.html'; }
+    return nombre;
+  }
+
+  function showStatus(mensaje, esError) {
+    els.toast.textContent = mensaje;
+    els.toast.classList.toggle('is-error', Boolean(esError));
+    els.toast.hidden = false;
+    if (toastTimer !== null) { clearTimeout(toastTimer); }
+    toastTimer = setTimeout(function () {
+      toastTimer = null;
+      els.toast.hidden = true;
+    }, TOAST_DURATION_MS);
+  }
+
+  /* =====================================================================
+     Entender lo que se pega: un documento entero o la respuesta de una IA
+     ===================================================================== */
+
+  function esDocumento(html) { return /<!doctype\s+html|<html[\s>]|<body[\s>]/i.test(html); }
+
+  function lenguajeDe(etiqueta, codigo) {
+    var e = String(etiqueta || '').trim().toLowerCase().split(/[\s,:{]/)[0];
+    if (/^(html?|xhtml|svg|vue)$/.test(e)) { return 'html'; }
+    if (/^(css|scss|less)$/.test(e)) { return 'css'; }
+    if (/^(js|javascript|mjs|jsx|es6)$/.test(e)) { return 'js'; }
+    if (e && !/\.(html?|css|m?js)$/.test(e)) { return ''; }        // bash, python, json...: no es de la página
+    if (/\.html?$/.test(e)) { return 'html'; }
+    if (/\.css$/.test(e)) { return 'css'; }
+    if (/\.m?js$/.test(e)) { return 'js'; }
+    if (/^\s*</.test(codigo)) { return 'html'; }
+    if (/\b(function|const|let|var|document|window|console)\b|=>/.test(codigo)) { return 'js'; }
+    return /[^{}]+\{[^{}]*:[^{}]*\}/.test(codigo) ? 'css' : '';
+  }
+
+  /* {html, css, js} si el texto trae bloques de código (```) o es un documento entero; si no, null */
+  function entiende(texto) {
+    var t = String(texto).replace(/\r\n?/g, '\n').replace(/^\ufeff/, '');
+    var partes = { html: [], css: [], js: [] }, hay = 0;
+    var re = /^[ \t]*(`{3,}|~{3,})([^\n`]*)\n([\s\S]*?)(?:^[ \t]*\1[`~]*[ \t]*$|(?![\s\S]))/gm, m;
+    if (/^[ \t]*(```|~~~)/m.test(t) && !/^\s*<(!doctype|html)/i.test(t)) {
+      while ((m = re.exec(t)) !== null) {
+        var codigo = m[3].replace(/\s+$/, ''), l = lenguajeDe(m[2], codigo);
+        if (l && codigo) { partes[l].push(codigo); hay++; }
+        if (re.lastIndex === m.index) { re.lastIndex++; }
+      }
+    }
+    if (hay) {
+      // si dan varias versiones del documento entero, vale la última
+      var enteros = partes.html.filter(esDocumento);
+      return { html: enteros.length ? enteros[enteros.length - 1] : partes.html.join('\n'), css: partes.css.join('\n\n'), js: partes.js.join('\n\n') };
+    }
+    return esDocumento(t) && /<\/?[a-z][^>]*>/i.test(t) ? { html: t.trim(), css: '', js: '' } : null;
+  }
+
+  function tituloDe(html) {
+    var m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
+    if (!m) { return ''; }
+    var caja = document.createElement('textarea');
+    caja.innerHTML = m[1].replace(/<[^>]*>/g, ' ');
+    return caja.value.replace(/\s+/g, ' ').trim().slice(0, 80);
+  }
+
+  function hayCodigo() {
+    return els.editorHtml.value.trim() !== '' || els.editorCss.value.trim() !== '' || els.editorJs.value.trim() !== '';
+  }
+
+  /* reparte lo entendido por los editores, con su título y su nombre de archivo */
+  function reparte(partes) {
+    var falta = partes.html && !partes.css && !partes.js && els.editorHtml.value.trim() === '';      // solo faltaba el HTML: lo demás se queda
+    if (!falta && hayCodigo() && !window.confirm(tr('¿Cambiar lo que hay por lo que acabas de pegar?', 'Replace what is here with what you just pasted?', 'Das Vorhandene durch das gerade Eingefügte ersetzen?'))) { return false; }
+    els.editorHtml.value = partes.html;
+    if (!falta) { els.editorCss.value = partes.css; els.editorJs.value = partes.js; }
+    var titulo = tituloDe(partes.html);
+    els.inputTitle.value = titulo || tr('Documento', 'Document', 'Dokument');
+    els.inputFilename.value = titulo ? normalizeFilename(titulo) : 'index.html';
+    setActiveTab(partes.html ? 'html' : partes.js ? 'js' : 'css', false);
+    renderNow();
+    showStatus(tr('Código colocado: ', 'Code placed: ', 'Code eingeordnet: ') + ['html', 'css', 'js'].filter(function (k) { return partes[k]; }).map(function (k) { return k.toUpperCase(); }).join(', ') + '.');
+    return true;
+  }
+
+  function alPegar(evento) {
+    var texto = evento.clipboardData ? evento.clipboardData.getData('text/plain') : '';
+    var partes = entiende(texto);
+    if (partes) { evento.preventDefault(); reparte(partes); return; }
+    // un trozo suelto se pega donde está el cursor; si el editor está vacío y el código es de otra pestaña, en la suya
+    var suya = pestanaDe(texto);
+    if (suya && editors[suya] !== evento.target && evento.target.value.trim() === '') { evento.preventDefault(); ponEnSuPestana(suya, texto); }
+  }
+
+  /* de qué pestaña es un trozo de código suelto; '' si no está claro */
+  function pestanaDe(texto) {
+    return /^\s*<[a-z!]/i.test(texto) || /[;{}]/.test(texto) && /[({:]/.test(texto) ? lenguajeDe('', texto) : '';
+  }
+
+  /* las IA dan a veces cada parte por separado y se copian una a una: cada una a su sitio, detrás de lo que ya hubiera */
+  function ponEnSuPestana(cual, texto) {
+    var area = editors[cual], antes = area.value.replace(/\s+$/, '');
+    area.value = (antes ? antes + '\n\n' : '') + String(texto).replace(/\r\n?/g, '\n').trim();
+    setActiveTab(cual, false);
+    renderNow();
+    showStatus(tr('Pegado en la pestaña ', 'Pasted in the tab ', 'Eingefügt in den Tab ') + tabButtons[cual].textContent + '.');
+  }
+
+  function pasteCode() {
+    var lee = navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject(new Error(''));
+    lee.then(function (texto) {
+      if (!texto || !texto.trim()) { showStatus(tr('No hay ningún texto copiado.', 'There is no copied text.', 'Es ist kein Text kopiert.'), true); return; }
+      var partes = entiende(texto);
+      if (partes) { reparte(partes); return; }
+      var suya = pestanaDe(texto);
+      if (suya && suya !== activeTab) { ponEnSuPestana(suya, texto); return; }
+      var area = editors[activeTab];
+      area.focus();
+      area.setRangeText(texto, area.selectionStart, area.selectionEnd, 'end');
+      renderNow();
+      showStatus(tr('Pegado en la pestaña ', 'Pasted in the tab ', 'Eingefügt in den Tab ') + tabButtons[activeTab].textContent + '.');
+    }).catch(function () {
+      showStatus(tr('Pulsa dentro del editor y pega con Ctrl+V.', 'Click inside the editor and paste with Ctrl+V.', 'Klicke in den Editor und füge mit Strg+V ein.'), true);
+    });
+  }
+
+  /* =====================================================================
+     Generador del documento
+     ===================================================================== */
+
+  /* el código ya es un documento entero: se deja como está y solo se le mete dentro lo que venga aparte */
+  function completaDocumento(opts) {
+    var html = String(opts.html).trim(), css = sanitizeForStyleTag(opts.css || ''), js = sanitizeForScriptTag(opts.js || '');
+    var pon = function (antes, texto, alPrincipio) {      // delante de una etiqueta de cierre; si falta, al principio o al final
+      var i = html.toLowerCase().lastIndexOf(antes);
+      if (i >= 0) { html = html.slice(0, i) + texto + '\n' + html.slice(i); } else if (alPrincipio) { enCabeza(texto); } else { html += '\n' + texto; }
+    };
+    var enCabeza = function (texto) {
+      var m = /<head(\s[^>]*)?>/i.exec(html) || /<html(\s[^>]*)?>/i.exec(html) || /<!doctype[^>]*>/i.exec(html), i = m ? m.index + m[0].length : 0;
+      html = html.slice(0, i) + (i ? '\n' : '') + texto + html.slice(i);
+    };
+    // los archivos aparte que pedía y que ahora van dentro
+    if (css.trim()) { html = html.replace(/[ \t]*<link\b[^>]*\bhref\s*=\s*["']?(?!https?:|\/\/|data:)[^"'>\s]+\.css\b[^>]*>[ \t]*\n?/gi, ''); pon('</head>', '<style>\n' + css + '\n<\/style>', true); }
+    if (js.trim()) {
+      var modulo = false;
+      html = html.replace(/[ \t]*<script\b[^>]*\bsrc\s*=\s*["']?(?!https?:|\/\/|data:)[^"'>\s]+\.m?js\b[^>]*>\s*<\/script>[ \t]*\n?/gi, function (x) { modulo = modulo || /type\s*=\s*["']?module/i.test(x); return ''; });
+      pon('</body>', '<script' + (modulo ? ' type="module"' : '') + '>\n' + js + '\n<\/script>', false);
+    }
+    var titulo = String(opts.title || '').trim(), puesto = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+    if (titulo && titulo !== tr('Documento', 'Document', 'Dokument')) {
+      if (!puesto) { enCabeza('<title>' + escapeHtml(titulo) + '</title>\n'); }
+      else if (tituloDe(puesto[0]) !== titulo) { html = html.slice(0, puesto.index) + '<title>' + escapeHtml(titulo) + '</title>' + html.slice(puesto.index + puesto[0].length); }
+    }
+    if (!/<meta[^>]+charset/i.test(html)) { enCabeza('<meta charset="utf-8">\n'); }
+    if (opts.includeErrorBridge) { enCabeza(ERROR_BRIDGE); }
+    if (!/^\s*(<!--[\s\S]*?-->\s*)*<!doctype/i.test(html)) { html = '<!DOCTYPE html>\n' + html; }
+    return html + '\n';
+  }
+
+  function buildDocument(options) {
+    var opts = options || {};
+    if (esDocumento(String(opts.html || ''))) { return completaDocumento(opts); }
+    var titulo = escapeHtml(opts.title || tr('Documento', 'Document', 'Dokument'));
+    var css = sanitizeForStyleTag(opts.css || '');
+    var js = sanitizeForScriptTag(opts.js || '');
+    var html = String(opts.html || '');
+    var partes = [];
+
+    partes.push('<!DOCTYPE html>');
+    partes.push('<html lang="' + tr('es', 'en', 'de') + '">');
+    partes.push('<head>');
+    partes.push('<meta charset="utf-8">');
+    partes.push('<meta name="viewport" content="width=device-width, initial-scale=1">');
+    partes.push('<title>' + titulo + '</title>');
+    if (css.trim() !== '') {
+      partes.push('<style>');
+      partes.push(css);
+      partes.push('<\/style>');
+    }
+    if (opts.includeErrorBridge) {
+      partes.push(ERROR_BRIDGE);
+    }
+    partes.push('</head>');
+    partes.push('<body>');
+    if (html.trim() !== '') {
+      partes.push(html);
+    }
+    if (js.trim() !== '') {
+      partes.push('<script>');
+      partes.push(js);
+      partes.push('<\/script>');
+    }
+    partes.push('</body>');
+    partes.push('</html>');
+
+    return partes.join('\n') + '\n';
+  }
+
+  /* =====================================================================
+     Render
+     ===================================================================== */
+
+  var ultimaVista = null;
+
+  function renderNow(repite) {
+    if (renderTimer !== null) {
+      clearTimeout(renderTimer);
+      renderTimer = null;
+    }
+
+    var datos = {
+      title: els.inputTitle.value,
+      html: els.editorHtml.value,
+      css: els.editorCss.value,
+      js: els.editorJs.value
+    };
+
+    var documento = buildDocument({
+      title: datos.title,
+      html: datos.html,
+      css: datos.css,
+      js: datos.js,
+      includeErrorBridge: false
+    });
+
+    els.output.value = documento;
+
+    var bytes = new Blob([documento]).size;
+    var lineas = documento.split('\n').length;
+    els.outputStats.textContent = lineas + tr(' líneas · ', ' lines · ', ' Zeilen · ') + formatBytes(bytes);
+
+    var vista = buildDocument({
+      title: datos.title,
+      html: datos.html,
+      css: datos.css,
+      js: datos.js,
+      includeErrorBridge: true
+    });
+    if (vista !== ultimaVista || repite) {         // la vista previa arranca de cero: solo cuando algo ha cambiado
+      ultimaVista = vista;
+      els.previewStatus.textContent = '';
+      els.preview.srcdoc = vista;
+    }
+
+    saveState();
+  }
+
+  function scheduleRender() {
+    if (renderTimer !== null) {
+      clearTimeout(renderTimer);
+    }
+    renderTimer = setTimeout(function () {
+      renderTimer = null;
+      renderNow();
+    }, RENDER_DELAY_MS);
+  }
+
+  /* =====================================================================
+     Persistencia (tolerante a fallos en file:// y modo privado)
+     ===================================================================== */
+
+  function saveState() {
+    try {
+      var datos = {
+        html: els.editorHtml.value,
+        css: els.editorCss.value,
+        js: els.editorJs.value,
+        title: els.inputTitle.value,
+        filename: els.inputFilename.value,
+        activeTab: activeTab
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(datos));
+    } catch (error) {
+      /* Almacenamiento no disponible: la app sigue funcionando sin persistencia. */
+    }
+  }
+
+  function loadState() {
+    try {
+      var crudo = localStorage.getItem(STORAGE_KEY);
+      if (!crudo) { return null; }
+      var datos = JSON.parse(crudo);
+      if (!datos || typeof datos !== 'object') { return null; }
+      return datos;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /* =====================================================================
+     Pestañas y edición
+     ===================================================================== */
+
+  function setActiveTab(nombre, enfocar) {
+    if (!Object.prototype.hasOwnProperty.call(editors, nombre)) { return; }
+    activeTab = nombre;
+
+    Object.keys(editors).forEach(function (clave) {
+      var esActiva = clave === nombre;
+      editors[clave].hidden = !esActiva;
+      var boton = tabButtons[clave];
+      if (boton) {
+        boton.classList.toggle('is-active', esActiva);
+        boton.setAttribute('aria-selected', esActiva ? 'true' : 'false');
+        boton.tabIndex = esActiva ? 0 : -1;
+      }
+    });
+
+    if (enfocar) { editors[nombre].focus(); }
+    saveState();
+  }
+
+  function insertTab(evento) {
+    if (evento.key !== 'Tab' || evento.shiftKey || evento.ctrlKey || evento.altKey || evento.metaKey) {
+      return;
+    }
+    var area = evento.target;
+    if (!area || typeof area.setRangeText !== 'function') { return; }
+    evento.preventDefault();
+    area.setRangeText('  ', area.selectionStart, area.selectionEnd, 'end');
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  /* =====================================================================
+     Acciones: copiar y descargar
+     ===================================================================== */
+
+  function fallbackCopy(texto) {
+    var area = null;
+    try {
+      area = document.createElement('textarea');
+      area.value = texto;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '-1000px';
+      area.style.left = '-1000px';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      area.setSelectionRange(0, area.value.length);
+      var exito = document.execCommand('copy');
+      return exito;
+    } catch (error) {
+      return false;
+    } finally {
+      if (area && area.parentNode) {
+        area.parentNode.removeChild(area);
+      }
+    }
+  }
+
+  function copyOutput() {
+    var texto = els.output.value;
+    if (!texto) {
+      showStatus(tr('No hay nada que copiar todavía.', 'Nothing to copy yet.', 'Es gibt noch nichts zu kopieren.'), true);
+      return;
+    }
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(texto).then(function () {
+        showStatus(tr('Código copiado al portapapeles.', 'Code copied to the clipboard.', 'Code in die Zwischenablage kopiert.'));
+      }, function () {
+        var ok = fallbackCopy(texto);
+        showStatus(
+          ok ? tr('Código copiado al portapapeles.', 'Code copied to the clipboard.', 'Code in die Zwischenablage kopiert.') : tr('No se pudo copiar. Selecciona el texto y usa Ctrl+C.', 'Could not copy. Select the text and use Ctrl+C.', 'Kopieren fehlgeschlagen. Markiere den Text und drücke Strg+C.'),
+          !ok
+        );
+      });
+      return;
+    }
+
+    var exito = fallbackCopy(texto);
+    showStatus(
+      exito ? tr('Código copiado al portapapeles.', 'Code copied to the clipboard.', 'Code in die Zwischenablage kopiert.') : tr('No se pudo copiar. Selecciona el texto y usa Ctrl+C.', 'Could not copy. Select the text and use Ctrl+C.', 'Kopieren fehlgeschlagen. Markiere den Text und drücke Strg+C.'),
+      !exito
+    );
+  }
+
+  /**
+   * Descarga el HTML generado como archivo.
+   *
+   * Claves para que funcione de forma fiable en navegadores locales (file://):
+   *  1. Se fuerza un render síncrono para no descargar contenido obsoleto.
+   *  2. El ancla <a download> se mantiene en el DOM durante ~1,2 s: Firefox y
+   *     Safari procesan el click de forma asíncrona y eliminar el nodo
+   *     inmediatamente cancela la descarga.
+   *  3. El ObjectURL se revoca solo tras ese margen, para no invalidar la
+   *     descarga en curso.
+   *  4. Cualquier excepción se reporta con su mensaje real y se limpia el URL.
+   */
+  function downloadFile() {
+    try {
+      renderNow();
+    } catch (errorPrevio) {
+      showStatus(tr('No se pudo preparar el archivo: ', 'The file could not be prepared: ', 'Die Datei konnte nicht erstellt werden: ') + String(errorPrevio && errorPrevio.message || errorPrevio), true);
+      return;
+    }
+
+    var documento = els.output.value;
+    if (!documento) {
+      showStatus(tr('El archivo está vacío: añade algo de código primero.', 'The file is empty: add some code first.', 'Die Datei ist leer: Füge zuerst Code hinzu.'), true);
+      return;
+    }
+
+    var nombre = normalizeFilename(els.inputFilename.value);
+    var url = null;
+
+    try {
+      var blob = new Blob([documento], { type: 'text/html;charset=utf-8' });
+      url = URL.createObjectURL(blob);
+
+      var enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = nombre;
+      enlace.rel = 'noopener';
+      enlace.style.display = 'none';
+      document.body.appendChild(enlace);
+      enlace.click();
+
+      // No quitar el ancla ni revocar el URL hasta pasado un margen de
+      // seguridad: eliminar el nodo inmediatamente rompe la descarga en
+      // Firefox y Safari. 1200 ms es holgado para cualquier motor.
+      setTimeout(function () {
+        try {
+          if (enlace.parentNode) { enlace.parentNode.removeChild(enlace); }
+        } catch (e) { /* nodo ya eliminado */ }
+        if (url) {
+          try { URL.revokeObjectURL(url); } catch (e) { /* URL ya revocada */ }
+        }
+      }, 1200);
+
+      if (!SISTEMA) { showStatus('Iniciando descarga de "' + nombre + '"…'); }   // en Ru Flux lo dice el sistema, con el sitio
+    } catch (error) {
+      if (url) {
+        try { URL.revokeObjectURL(url); } catch (e) { /* ignorar */ }
+      }
+      showStatus(
+        tr('No se pudo iniciar la descarga: ', 'The download could not start: ', 'Der Download konnte nicht starten: ') + String(error && error.message || error),
+        true
+      );
+    }
+  }
+
+  /* =====================================================================
+     Acciones de Ru Flux: instalar y abrir en el navegador
+     ===================================================================== */
+
+  function amplia(si) {
+    els.main.classList.toggle('solo-vista', si);
+    els.btnBig.textContent = si ? tr('Reducir', 'Smaller', 'Verkleinern') : tr('Ampliar', 'Enlarge', 'Vergrößern');
+    els.btnBig.setAttribute('aria-pressed', String(si));
+  }
+
+  /* con qué nombre se va a ver en el menú: si nadie se lo ha puesto, se pregunta */
+  function conNombre() {
+    var t = els.inputTitle.value.trim(), dentro = tituloDe(els.editorHtml.value);
+    if (!t || t === tr('Documento', 'Document', 'Dokument')) {
+      t = window.prompt(tr('¿Cómo se llama tu app?', 'What is your app called?', 'Wie heißt deine App?'), dentro);
+      if (t === null) { return false; }
+      t = t.trim();
+      if (!t) { return false; }
+      els.inputTitle.value = t.slice(0, 80);
+      if (els.inputFilename.value.trim() === 'index.html') { els.inputFilename.value = normalizeFilename(t); }
+    }
+    return true;
+  }
+
+  function installApp() {
+    if (!hayCodigo()) { showStatus(tr('Pega primero el código de tu app.', 'Paste the code of your app first.', 'Füge zuerst den Code deiner App ein.'), true); return; }
+    if (!conNombre()) { return; }
+    renderNow();
+    if (SISTEMA.instala(normalizeFilename(els.inputFilename.value), els.output.value)) { showStatus(tr('Termina de instalarla en la ventana de Apps web.', 'Finish installing it in the Web apps window.', 'Schließe die Installation im Fenster „Web-Apps“ ab.')); }
+    else { showStatus(tr('Aquí no se pueden instalar apps. Puedes descargarla.', 'Apps cannot be installed here. You can download it.', 'Hier lassen sich keine Apps installieren. Du kannst sie herunterladen.'), true); }
+  }
+
+  function openOutside() {
+    if (!hayCodigo()) { showStatus(tr('Pega primero el código de tu app.', 'Paste the code of your app first.', 'Füge zuerst den Code deiner App ein.'), true); return; }
+    renderNow();
+    if (SISTEMA.abre(normalizeFilename(els.inputFilename.value), els.output.value)) { showStatus(tr('Abriendo Firefox…', 'Opening Firefox…', 'Firefox wird geöffnet…')); }
+    else { showStatus(tr('No se ha podido abrir Firefox.', 'Firefox could not be opened.', 'Firefox konnte nicht geöffnet werden.'), true); }
+  }
+
+  /* =====================================================================
+     Acciones: ejemplo y limpieza
+     ===================================================================== */
+
+  function loadExample() {
+    if (hayCodigo() && els.editorHtml.value !== EXAMPLE.html && !window.confirm(tr('¿Cambiar lo que hay por el ejemplo?', 'Replace what is here with the example?', 'Das Vorhandene durch das Beispiel ersetzen?'))) { return; }
+    els.editorHtml.value = EXAMPLE.html;
+    els.editorCss.value = EXAMPLE.css;
+    els.editorJs.value = EXAMPLE.js;
+    els.inputTitle.value = EXAMPLE.title;
+    els.inputFilename.value = EXAMPLE.filename;
+    renderNow();
+    setActiveTab('html', false);
+    showStatus(tr('Ejemplo cargado.', 'Example loaded.', 'Beispiel geladen.'));
+  }
+
+  function clearAll() {
+    var hayContenido = hayCodigo();
+
+    if (hayContenido) {
+      var confirmado = window.confirm(tr('¿Vaciar los tres editores y el nombre del archivo?', 'Clear the three editors and the file name?', 'Die drei Editoren und den Dateinamen leeren?'));
+      if (!confirmado) { return; }
+    }
+
+    els.editorHtml.value = '';
+    els.editorCss.value = '';
+    els.editorJs.value = '';
+    els.inputTitle.value = tr('Documento', 'Document', 'Dokument');
+    els.inputFilename.value = 'index.html';
+    renderNow();
+    showStatus(tr('Editores vaciados.', 'Editors cleared.', 'Editoren geleert.'));
+  }
+
+  /* =====================================================================
+     Eventos
+     ===================================================================== */
+
+  function bindEvents() {
+    [els.editorHtml, els.editorCss, els.editorJs, els.inputTitle, els.inputFilename].forEach(function (elemento) {
+      elemento.addEventListener('input', scheduleRender);
+    });
+
+    [els.editorHtml, els.editorCss, els.editorJs].forEach(function (area) {
+      area.addEventListener('keydown', insertTab);
+    });
+
+    Object.keys(tabButtons).forEach(function (clave) {
+      tabButtons[clave].addEventListener('click', function () {
+        setActiveTab(clave, true);
+      });
+    });
+
+    els.btnExample.addEventListener('click', loadExample);
+    els.btnClear.addEventListener('click', clearAll);
+    els.btnCopy.addEventListener('click', copyOutput);
+    els.btnDownload.addEventListener('click', downloadFile);
+    els.btnRefresh.addEventListener('click', function () { renderNow(true); });
+    els.btnPaste.addEventListener('click', pasteCode);
+    els.btnBig.addEventListener('click', function () { amplia(!els.main.classList.contains('solo-vista')); });
+    els.btnBrowser.addEventListener('click', openOutside);
+    els.btnInstall.addEventListener('click', installApp);
+    [els.editorHtml, els.editorCss, els.editorJs].forEach(function (area) { area.addEventListener('paste', alPegar); });
+
+    document.addEventListener('keydown', function (evento) {
+      var conCtrl = evento.ctrlKey || evento.metaKey;
+      if (!conCtrl) { return; }
+
+      if (evento.key === 's' || evento.key === 'S') {
+        evento.preventDefault();
+        downloadFile();
+      } else if (evento.key === 'Enter') {
+        evento.preventDefault();
+        renderNow(true);
+      }
+    });
+
+    window.addEventListener('message', function (evento) {
+      // Aceptar únicamente mensajes procedentes del iframe de vista previa.
+      if (evento.source !== els.preview.contentWindow) { return; }
+      var datos = evento.data;
+      if (!datos || datos.origen !== 'vista-previa' || datos.tipo !== 'error') { return; }
+      els.previewStatus.textContent = '⚠ ' + datos.mensaje;
+    });
+  }
+
+  /* =====================================================================
+     Arranque
+     ===================================================================== */
+
+  function init() {
+    if (LENGUA) {
+      els.editorHtml.placeholder = '<h1>' + tr('', 'Hello, world', 'Hallo, Welt') + '</h1>';
+      document.documentElement.lang = tr('es', 'en', 'de');
+      document.title = tr('Conversor a HTML', 'HTML converter', 'HTML-Umwandler');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-en]'), function (e) { e.textContent = e.getAttribute(LENGUA === 2 ? 'data-de' : 'data-en'); });
+      els.btnBig.textContent = tr('Ampliar', 'Enlarge', 'Vergrößern');
+    }
+    if (SISTEMA) {
+      els.btnInstall.hidden = false;
+      els.btnBrowser.hidden = !SISTEMA.firefox;       // el Navegador sencillo no ejecuta el código: para probarla sin Firefox está la vista previa
+    } else {
+      els.btnDownload.classList.add('btn-primary');
+    }
+    var guardado = loadState();
+
+    if (guardado) {
+      els.editorHtml.value = typeof guardado.html === 'string' ? guardado.html : '';
+      els.editorCss.value = typeof guardado.css === 'string' ? guardado.css : '';
+      els.editorJs.value = typeof guardado.js === 'string' ? guardado.js : '';
+      els.inputTitle.value = typeof guardado.title === 'string' && guardado.title !== ''
+        ? guardado.title : tr('Documento', 'Document', 'Dokument');
+      els.inputFilename.value = typeof guardado.filename === 'string' && guardado.filename !== ''
+        ? guardado.filename : 'index.html';
+      setActiveTab(
+        Object.prototype.hasOwnProperty.call(editors, guardado.activeTab) ? guardado.activeTab : 'html',
+        false
+      );
+    } else {
+      els.inputTitle.value = tr('Documento', 'Document', 'Dokument');
+      els.inputFilename.value = 'index.html';
+      setActiveTab('html', false);
+    }
+
+    bindEvents();
+    renderNow();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

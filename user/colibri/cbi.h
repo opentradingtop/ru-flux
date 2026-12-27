@@ -65,6 +65,9 @@ struct scope {                    /* un ambito con nombres */
     scope *up; fninfo *fn; int kind;   /* 0 funcion, 1 bloque, 2 global, 3 catch, 4 clase */
     cbv *names; u8 *nkind; node **funcs; int n, cap, nf, capf;
     int env;                      /* crea entorno en tiempo de ejecucion */
+    int capturado;                /* alguna funcion de dentro usa sus variables: necesita entorno propio */
+    scope *casa; int base, lejos; /* si no: sus variables van en el entorno de la funcion (casa), desde base, a tantos saltos */
+    int extra, extra_max;         /* funcion o programa: huecos para los bloques de dentro */
 };
 struct fninfo {
     u32 flags; cbv name; node *params; node *body; scope *sc; int nparams, simple, uses_args, uses_this, has_eval;
@@ -72,6 +75,7 @@ struct fninfo {
     const char *src; u32 src_start, src_end; const char *file;
     node *fields;                 /* clases: campos de instancia (N_MEMBERDEF) */
     int length;                   /* parametros antes del primero con valor por defecto */
+    int dentro;                   /* crea funciones o clases: su entorno puede sobrevivirle */
 };
 node *cb_parse(cb_rt *R, const char *src, long len, const char *file, int module, char *err, int ecap);
 

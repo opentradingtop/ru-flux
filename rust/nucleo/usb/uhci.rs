@@ -32,7 +32,7 @@ const fn td(i: usize) -> usize { 4096 + i * 16 }
 const AVISOS: u16 = 0x000A;
 const INTOCABLE: u16 = 0xE00A;
 
-pub struct Uhci { nombre: &'static str, io: u16, tomas: usize, avisos: Turno<Cola>, resto: Turno<Cola>, _marcos: Dma, pub dirs: super::Dirs }
+pub struct Uhci { nombre: &'static str, io: u16, tomas: usize, avisos: Turno<Cola>, resto: Turno<Cola>, _marcos: Dma, pub dirs: super::Dirs, pub sitio: (u32, u32, u32) }
 /// `desde..hasta`: los paquetes que están en marcha. En una orden, primero la orden y los datos, y luego el cierre.
 #[derive(Clone, Copy, Default)]
 struct Pedido { desde: usize, hasta: usize, control: bool, hecho: usize, impar: bool }
@@ -41,6 +41,8 @@ pub struct Canal { m: &'static Uhci, q: Comun<Dma>, dir: u8, lento: bool, punto:
 impl Uhci {
     pub fn nombre(&self) -> &'static str { self.nombre }
     pub fn tomas(&self) -> usize { self.tomas }
+    pub fn apaga(&self, i: usize) { let r = 0x10 + i as u16 * 2; self.pon(r, self.lee(r) & !INTOCABLE & !4) }
+    pub fn estado(&self, i: usize) -> u32 { self.lee(0x10 + i as u16 * 2) as u32 }
     // SEGURIDAD de las dos: los puertos de este controlador, que solo tocamos aquí.
     fn lee(&self, r: u16) -> u16 { unsafe { lee16(self.io + r) } }
     fn pon(&self, r: u16, v: u16) { unsafe { escribe16(self.io + r, v) } }
@@ -154,6 +156,11 @@ impl Canal {
             }
             let (van, pedia) = (e.wrapping_add(1) & 0x7FF, (t >> 21).wrapping_add(1) & 0x7FF);
             let cierre = i + 1 == p.hasta;
+            // El controlador apunta primero que el paquete ha ido y después pasa al siguiente. Con el último hay que esperar a lo segundo: si se le
+            // diera ya otra cosa que hacer, la borraría al pasar.
+            if cierre && van >= pedia && self.q.lee32(QH_AHORA) & FIN == 0 {
+                return None;
+            }
             if !p.control || i != 0 && !cierre {
                 p.hecho += van as usize;
             }
@@ -247,5 +254,5 @@ pub fn arranca(p: &Pci) -> Option<Uhci> {
     }
     // el bit 7 de una toma siempre está a 1
     let tomas = match (0..8).take_while(|i| { let v = lee(0x10 + i * 2); v != 0xFFFF && v & 0x80 != 0 }).count() { 0 => 2, n => n };
-    Some(Uhci { nombre, io, tomas, avisos: Turno::nuevo(avisos), resto: Turno::nuevo(resto), _marcos: marcos, dirs: super::Dirs::nuevas() })
+    Some(Uhci { nombre, io, tomas, avisos: Turno::nuevo(avisos), resto: Turno::nuevo(resto), _marcos: marcos, dirs: super::Dirs::nuevas(), sitio: p.sitio() })
 }

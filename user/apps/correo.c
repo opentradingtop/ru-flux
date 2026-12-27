@@ -36,7 +36,7 @@ static long now_num(void) { u32 t[6]; z_time(t); return (long)t[5] * 10000000000
 static int cn_tls(cn_t *c, const char *host) {
     if (!roots) { roots = (u8 *)z_readfile("/rd/res/raices.bin", &nroots); if (roots) tls_set_roots(roots, nroots); }
     ztls *t = calloc(1, sizeof(ztls)); t->io = &c->s; t->snd = io_snd; t->rcv = io_rcv; t->alloc = io_alloc; t->free_ = free;
-    if (tls_handshake(t, host, now_num())) { snprintf(c->err, 120, "TLS: %s", t->err); free(t); return -1; }
+    if (tls_handshake(t, host, now_num())) { snprintf(c->err, 120, "TLS: %s", tr(t->err)); free(t); return -1; }
     if (t->cert_status) { snprintf(c->err, 120, "%s", _("El certificado del servidor no es de confianza")); free(t); return -1; }
     c->t = t; c->bn = c->bp = 0; return 0; }
 static void cn_close(cn_t *c) { if (c->s > 0) z_close(c->s); free(c->t); c->t = 0; c->s = 0; }
@@ -150,7 +150,7 @@ static int att_save(int k, int open) {
     char lg[500]; snprintf(lg, 500, "[prueba] correo adjunto %s %s %ld bytes: %d", open ? "abierto" : "guardado", p, RA[k].n, e); z_log(lg);
     if (e) { snprintf(msg, 200, "%s: %s", _("No se pudo guardar el adjunto"), z_errstr(e)); return -1; }
     if (open) { if (z_open_path(p) < 0) snprintf(msg, 200, "%s", _("No hay ningún programa para abrir ese archivo")); else msg[0] = 0; }
-    else snprintf(msg, 200, "%s %s", _("Guardado en"), p);
+    else snprintf(msg, 200, "%s %s", _("Guardado en"), z_ruta(p));
     return 0; }
 
 /* ---------- envio (SMTP) ---------- */
@@ -274,7 +274,7 @@ static int fx_(int j) { int x = W->w - 8; for (int k = 2; k >= j; k--) x -= fw_(
 #define LH 20
 static int list_h(void) { return MIN(nitems(), 12) * LH + 24; }
 /* los errores de conexion tambien van al registro (DIAGNOST.TXT), sin la contrasena */
-static void log_err(void) { static char last[200]; if (!msg[0] || !strcmp(msg, last)) return; strcpy(last, msg); if (strstr(msg, "IMAP") || strstr(msg, "SMTP") || strstr(msg, "TLS") || strstr(msg, _("No se")) || strstr(msg, _("El servidor")) || strstr(msg, _("El certificado"))) { char m[260]; snprintf(m, 260, "[prueba] correo error: %s", msg); z_log(m); } }
+static void log_err(void) { static char last[200]; if (!msg[0] || !strcmp(msg, last)) return; strcpy(last, msg); if (strstr(msg, "IMAP") || strstr(msg, "SMTP") || strstr(msg, "TLS") || strstr(msg, Z3("No se", "ot ", "nicht")) || strstr(msg, Z3("El servidor", "erver", "erver")) || strstr(msg, Z3("El certificado", "ertificate", "ertifikat"))) { char m[260]; snprintf(m, 260, "[prueba] correo error: %s", msg); z_log(m); } }
 void draw(void) { log_err(); zwin *w = W; g_clear(w, UI_WHITE); zs_area(w, 0, 0, 0, 0, 0); g_rect(w, 0, 0, w->w, TB, UI_PANEL); for (int i = 0; i < 7; i++) ui_button(w, bx(i), 7, g_textw(_(BT[i])) + 14, 26, BT[i], i == 1 ? 2 : 0);
     if (fx_(0) > bx(7)) for (int j = 0; j < 3; j++) ui_button(w, fx_(j), 7, fw_(j), 26, FN_[j], folder == j ? 2 : 0);
     { static int logged; if (!logged) { logged = 1; char lg[160]; int p[6]; for (int j = 0; j < 3; j++) zw_screen(w, fx_(j) + fw_(j) / 2, 20, &p[2 * j], &p[2 * j + 1]); snprintf(lg, 160, "[prueba] correo carpetas: entrada %d,%d borradores %d,%d enviados %d,%d", p[0], p[1], p[2], p[3], p[4], p[5]); z_log(lg); } }

@@ -121,6 +121,7 @@ pub struct Arranque {
     pub mapa: u64, pub tramos: u32, pub modo: u32,
     pub nucleo: u64, nucleo_n: u64, pub initrd: u64, pub initrd_n: u64, rsdp: u64, pub arena: u64, pub arena_n: u64,
     pub fb_rgb: u32, serie: u32, panel: [u16; 2],
+    smbios: u64, pub apple: u32, leido: u32, tics: [u64; 4],
 }
 
 const _: () = assert!(offset_of!(Tarea, nombre) == 16 && offset_of!(Tarea, proceso) == 48 && offset_of!(Tarea, fx) == 608 && offset_of!(Tarea, ev_lee) == 4720);
@@ -146,7 +147,7 @@ const _: () = assert!(offset_of!(Montado, total) == 40 && offset_of!(Montado, ap
 const _: () = assert!(size_of::<MutexC>() == 16 && size_of::<Entrada>() == 20 && size_of::<Evento>() == 32 && size_of::<Pedido>() == 32);
 const _: () = assert!(size_of::<Info>() == 112 && offset_of!(Info, lienzo) == 32 && offset_of!(Info, titulo) == 40 && offset_of!(Info, pid) == 104);
 const _: () = assert!(size_of::<Tema>() == 108 && offset_of!(Pedido, titulo) == 24);
-const _: () = assert!(offset_of!(Arranque, fb) == 8 && offset_of!(Arranque, fb_bpp) == 28 && offset_of!(Arranque, fb_rgb) == 104 && offset_of!(Arranque, mapa) == 32 && offset_of!(Arranque, arena) == 88 && size_of::<Arranque>() == 116);
+const _: () = assert!(offset_of!(Arranque, fb) == 8 && offset_of!(Arranque, fb_bpp) == 28 && offset_of!(Arranque, fb_rgb) == 104 && offset_of!(Arranque, mapa) == 32 && offset_of!(Arranque, arena) == 88 && offset_of!(Arranque, apple) == 124 && offset_of!(Arranque, tics) == 132 && size_of::<Arranque>() == 164);
 
 /// `blkdev_t`: un disco o una parte de él.
 #[repr(C)]
@@ -170,6 +171,8 @@ pub struct Bloque {
     pub maximo: u32,
     pub vacia: Option<unsafe extern "C" fn(*mut Bloque) -> i32>,
     escrituras: u64,
+    /// Lo de esperar a un disco que se ha ido: es cosa de `kernel/blk.c`.
+    ausente: i32, firma: u32, ido: u64, hasta: u64, limpio: u64, es: *mut Bloque,
 }
 /// `netdev_t`: una tarjeta de red.
 #[repr(C)]
@@ -187,7 +190,7 @@ pub struct TarjetaRed {
     pub ido: *const i32,
     pub cuentas: [u64; 4],
 }
-const _: () = assert!(offset_of!(Bloque, sectores) == 24 && offset_of!(Bloque, lee) == 56 && offset_of!(Bloque, modelo) == 76 && offset_of!(Bloque, cerrojo) == 120 && offset_of!(Bloque, vacia) == 160 && size_of::<Bloque>() == 176);
+const _: () = assert!(offset_of!(Bloque, sectores) == 24 && offset_of!(Bloque, lee) == 56 && offset_of!(Bloque, modelo) == 76 && offset_of!(Bloque, cerrojo) == 120 && offset_of!(Bloque, vacia) == 160 && offset_of!(Bloque, ausente) == 176 && size_of::<Bloque>() == 216);
 const _: () = assert!(offset_of!(TarjetaRed, mio) == 16 && offset_of!(TarjetaRed, tipo) == 32 && offset_of!(TarjetaRed, ido) == 72 && size_of::<TarjetaRed>() == 112);
 pub const E_NOENT: i64 = -2;
 pub const E_AGAIN: i64 = -11;
@@ -269,6 +272,7 @@ unsafe extern "C" {
     pub fn net_info(o: *mut Znet) -> i32;
     pub fn net_register(n: *mut TarjetaRed);
     pub fn sess_wifi_guarda(d: *const u8, n: u64) -> i32;
+    pub fn sess_modo() -> i32;
     pub fn sha256(d: *const u8, n: i64, o: *mut u8);
     pub fn vfs_mounts(o: *mut Montado, max: i32) -> i32;
 

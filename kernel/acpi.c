@@ -55,6 +55,9 @@ void acpi_init(void) {
     kprintf("acpi: PM1a=%x S5=%d reset=%d\n", pm1a, have_s5, reset_space);
 }
 void acpi_poweroff(void) {
+#ifdef __x86_64__
+    wifi_apaga();
+#endif
     vfs_sync(); blk_sync();
     __asm__("cli");
     if (have_s5 && pm1a) {
@@ -68,6 +71,9 @@ void acpi_poweroff(void) {
     for (;;) __asm__("hlt");
 }
 void acpi_reboot(void) {
+#ifdef __x86_64__
+    wifi_apaga();
+#endif
     vfs_sync(); blk_sync();
     __asm__("cli");
     if (reset_space == 1) outb(reset_addr, reset_val);
@@ -121,6 +127,9 @@ static int sim = -1, sim_ac, sim_lo, sim_hi = 100;   /* bateria simulada para la
 int acpi_battery(int *o) {
     static u64 last; static int cache[5], ok;
     if (sim >= 0) { o[0] = 1; o[1] = sim; o[3] = sim_ac; o[2] = sim_ac && sim < sim_hi; o[4] = !sim_ac; return 0; }
+#ifdef __x86_64__
+    if (bi.apple) return mac_bateria(o) ? 0 : E_NOENT;
+#endif
     if (bat_state < 0) bat_scan(); if (bat_state != 1) return E_NOENT;
     if (ok && ticks - last < 5 * HZ) { memcpy(o, cache, sizeof cache); return 0; }
     u64 f = irq_save(); int st = ec_field(F_HB0S), at = ECF[F_HB0A].bits ? ec_field(F_HB0A) : 1, ac = ECF[F_HPAC].bits ? ec_field(F_HPAC) : -1, rc = -1, fc = -1;
@@ -276,16 +285,16 @@ static int smb_str(u8 *t, u8 *end, int idx, char *o, int cap) {   /* cadena nume
     u8 *p = t + t[1]; o[0] = 0; if (!idx) return -1;
     for (int k = 1; p < end && *p; k++) { int n = 0; while (p + n < end && p[n]) n++; if (k == idx) { int m = MIN(n, cap - 1); memcpy(o, p, m); o[m] = 0; while (m && o[m - 1] == ' ') o[--m] = 0; return 0; } p += n + 1; }
     return -1; }
-/* SMBIOS: el punto de entrada (_SM_ o _SM3_) esta en 0xF0000-0xFFFFF con BIOS y casi siempre tambien con UEFI */
+/* SMBIOS: el punto de entrada (_SM_ o _SM3_) lo dice el cargador con UEFI; si no, esta en 0xF0000-0xFFFFF */
 static void smbios_model(char *o, int cap) {
     o[0] = 0; u64 tab = 0; u32 len = 0;
-    for (u64 a = 0xF0000; a < 0x100000 && !tab; a += 16) { u8 *e = P2V(a);
+    for (u64 a = bi.smbios ? 0xEFFF0 : 0xF0000; a < 0x100000 && !tab; a += 16) { u8 *e = a < 0xF0000 ? ioremap(bi.smbios, 32) : P2V(a);
         if (!memcmp(e, "_SM3_", 5) && e[6] >= 24 && e[6] <= 32) { u8 sum = 0; for (int i = 0; i < e[6]; i++) sum += e[i]; if (!sum) { tab = *(u64 *)(e + 16); len = *(u32 *)(e + 12); } }
         else if (!memcmp(e, "_SM_", 4) && e[5] >= 31 && e[5] <= 32 && !memcmp(e + 16, "_DMI_", 5)) { u8 sum = 0; for (int i = 0; i < e[5]; i++) sum += e[i]; if (!sum) { tab = *(u32 *)(e + 24); len = *(u16 *)(e + 22); } } }
     if (!tab || !len || len > (1u << 20)) return;
     u8 *t = ioremap(tab, len), *end = t + len; char man[24] = "", ver[48] = "";
     while (t + 4 <= end && t[1] >= 4) { u8 *nx = t + t[1]; while (nx + 1 < end && (nx[0] || nx[1])) nx++; nx += 2;
-        if (t[0] == 1 && t[1] >= 8) { smb_str(t, end, t[4], man, 24); smb_str(t, end, t[6], ver, 48); break; }
+        if (t[0] == 1 && t[1] >= 8) { smb_str(t, end, t[4], man, 24); smb_str(t, end, t[strncmp(man, "Apple", 5) ? 6 : 5], ver, 48); if (!strncmp(man, "Apple", 5)) man[0] = 0; break; }
         if (t[0] == 127) break; t = nx; }
     if (ver[0]) snprintf(o, cap, "%s%s%s", strncmp(ver, "ThinkPad", 8) && man[0] ? man : "", strncmp(ver, "ThinkPad", 8) && man[0] ? " " : "", ver); }
 static int has_sub(const char *h, const char *n) { int l = strlen(n); for (; *h; h++) if (!strncmp(h, n, l)) return 1; return 0; }
@@ -308,7 +317,7 @@ long acpi_bat_ctl(int op, long a, long b) {
     if (thr_state < 0) thr_scan();
     if (op == 0) {
         if (sim >= 0) return 1 | 2 | 4 | sim_lo << 8 | sim_hi << 16;
-        int st = (bat_state == 1) | (thr_state == 1) << 1, lo = 255, hi = 255;
+        int hay[5] = {0}, st = (bat_state == 1 || (bi.apple && !acpi_battery(hay) && hay[0])) | (thr_state == 1) << 1, lo = 255, hi = 255;
         if (thr_state == 1) { u64 f = irq_save(); lo = thr_get(0); hi = thr_get(1); irq_restore(f); if (lo < 0) lo = 255; if (hi < 0) hi = 255; }
         return st | lo << 8 | hi << 16; }
     if (op == 1) {

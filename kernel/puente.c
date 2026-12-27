@@ -9,8 +9,8 @@ EN(proc_t, pid, 0); EN(proc_t, name, 4); EN(proc_t, cr3, 40); EN(proc_t, fds, 80
 MIDE(regs_t, 176); MIDE(zproc_t, 56);
 MIDE(mutex_t, 16); MIDE(inev_t, 20); MIDE(zevent_t, 32); MIDE(zwincfg_t, 32); MIDE(zwininfo_t, 112); MIDE(ztheme_t, 108);
 EN(zwininfo_t, canvas, 32); EN(zwininfo_t, title, 40); EN(zwininfo_t, pid, 104); EN(zwincfg_t, title, 24);
-EN(bootinfo_t, fb_addr, 8); EN(bootinfo_t, fb_bpp, 28); EN(bootinfo_t, fb_rgb, 104); EN(bootinfo_t, mmap, 32); EN(bootinfo_t, arena_phys, 88); MIDE(bootinfo_t, 116); MIDE(mment_t, 24);
+EN(bootinfo_t, fb_addr, 8); EN(bootinfo_t, fb_bpp, 28); EN(bootinfo_t, fb_rgb, 104); EN(bootinfo_t, mmap, 32); EN(bootinfo_t, arena_phys, 88); EN(bootinfo_t, apple, 124); EN(bootinfo_t, t, 132); MIDE(bootinfo_t, 164); MIDE(mment_t, 24);
 MIDE(pci_t, 36); EN(pci_t, bar, 12);
-EN(blkdev_t, sectors, 24); EN(blkdev_t, read, 56); EN(blkdev_t, model, 76); EN(blkdev_t, lock, 120); EN(blkdev_t, flush, 160); MIDE(blkdev_t, 176);
+EN(blkdev_t, sectors, 24); EN(blkdev_t, read, 56); EN(blkdev_t, model, 76); EN(blkdev_t, lock, 120); EN(blkdev_t, flush, 160); EN(blkdev_t, ausente, 176); MIDE(blkdev_t, 216);
 EN(netdev_t, priv, 16); EN(netdev_t, kind, 32); EN(netdev_t, gone, 72); MIDE(netdev_t, 112);
 #endif

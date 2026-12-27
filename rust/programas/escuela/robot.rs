@@ -54,7 +54,7 @@ impl ElRobot {
         self.anda = Some((v, a, 0, ahora_ms()));
     }
     fn nombre(b: Bloque, m: &Mando) -> String {
-        match b { Bloque::Avanza => m.di("Avanza", "Forward").into(), Bloque::Izquierda => m.di("Gira a la izquierda", "Turn left").into(), Bloque::Derecha => m.di("Gira a la derecha", "Turn right").into(), Bloque::Repite(n) => if m.es { format!("Repite {n} veces") } else { format!("Repeat {n} times") }, Bloque::Mientras => m.di("Mientras haya camino", "While the way is clear").into(), Bloque::Fin => m.di("fin", "end").into() }
+        match b { Bloque::Avanza => m.di("Avanza", "Forward", "Vorwärts").into(), Bloque::Izquierda => m.di("Gira a la izquierda", "Turn left", "Nach links drehen").into(), Bloque::Derecha => m.di("Gira a la derecha", "Turn right", "Nach rechts drehen").into(), Bloque::Repite(n) => match m.idi { Habla::Es => format!("Repite {n} veces"), Habla::En => format!("Repeat {n} times"), Habla::De => format!("Wiederhole {n}-mal") }, Bloque::Mientras => m.di("Mientras haya camino", "While the way is clear", "Solange der Weg frei ist").into(), Bloque::Fin => m.di("fin", "end", "Ende").into() }
     }
 }
 fn color_de(b: Bloque) -> u32 { match b { Bloque::Avanza => 0x2563EB, Bloque::Izquierda | Bloque::Derecha => 0x7C3AED, Bloque::Repite(_) | Bloque::Mientras => 0xC2570C, Bloque::Fin => 0x94A3B8 } }
@@ -84,7 +84,7 @@ impl Juega for ElRobot {
         // el tablero
         let (tx, ty, tw, th) = (14, 96, w * 46 / 100, h - 110);
         l.tarjeta(tx, ty, tw, th, None);
-        let yb = l.parrafo(tx + 14, ty + 10, tw - 28, if m.es { nv.es } else { nv.en }, 15, TINTA, 0, true) + 4;
+        let yb = l.parrafo(tx + 14, ty + 10, tw - 28, nv.dice[m.idi as usize], 15, TINTA, 0, true) + 4;
         let pie = 62;
         let c = ((tw - 24) / nv.ancho()).min((ty + th - pie - yb) / nv.alto()).clamp(18, 74);
         let (ox, oy) = (tx + (tw - c * nv.ancho()) / 2, yb + ((ty + th - pie - yb - c * nv.alto()) / 2).max(0));
@@ -107,42 +107,42 @@ impl Juega for ElRobot {
         robot(l, (ox + r.x * c + c / 2) as f32, (oy + r.y * c + c / 2) as f32, c as f32 * 0.42, r.mira, 0x0891B2);
         if let Some(a) = self.dice {
             let ultimo = self.k + 1 == NIVELES.len();
-            let (t, k) = match a { Acaba::Llega if ultimo => (m.di("¡Has terminado todos los niveles!", "You have finished every level!"), VERDE), Acaba::Llega => (m.di("¡Lo ha conseguido!", "It did it!"), VERDE), Acaba::Choca => (m.di("Se ha chocado con un muro. Mira dónde.", "It bumped into a wall. See where."), ROJO), Acaba::NoLlega => (m.di("El programa se ha acabado antes de llegar o faltan estrellas.", "The program ended too soon, or some stars are missing."), ROJO), Acaba::Eterno => (m.di("El robot da vueltas sin parar.", "The robot goes round for ever."), ROJO), Acaba::MalEscrito => (m.di("Falta cerrar un bloque.", "A block is not closed."), ROJO) };
+            let (t, k) = match a { Acaba::Llega if ultimo => (m.di("¡Has terminado todos los niveles!", "You have finished every level!", "Du hast alle Stufen geschafft!"), VERDE), Acaba::Llega => (m.di("¡Lo ha conseguido!", "It did it!", "Er hat es geschafft!"), VERDE), Acaba::Choca => (m.di("Se ha chocado con un muro. Mira dónde.", "It bumped into a wall. See where.", "Er ist gegen eine Wand gestoßen. Schau, wo."), ROJO), Acaba::NoLlega => (m.di("El programa se ha acabado antes de llegar o faltan estrellas.", "The program ended too soon, or some stars are missing.", "Das Programm war zu früh zu Ende, oder es fehlen Sterne."), ROJO), Acaba::Eterno => (m.di("El robot da vueltas sin parar.", "The robot goes round for ever.", "Der Roboter läuft endlos im Kreis."), ROJO), Acaba::MalEscrito => (m.di("Falta cerrar un bloque.", "A block is not closed.", "Ein Block ist nicht geschlossen."), ROJO) };
             let sigue = a == Acaba::Llega && !ultimo;
             let py = ty + th - pie + 6;
             l.cuadro(tx + 8, py, tw - 16, 48, 9, mezcla(0xFFFFFF, k, 32));
             let aw = tw - 32 - if sigue { 124 } else { 0 };
             let v = l.renglones(t, 14, 1, aw);
             for (i, r) in v.iter().take(2).enumerate() { l.v.rotulo(tx + 18, py + if v.len() > 1 { 6 } else { 15 } + i as i32 * 18, r, 14, k, 1); }
-            if sigue { l.boton_lleno(tx + tw - 132, py + 7, 116, 34, m.di("Siguiente", "Next"), 15, VERDE, A_SIGUIENTE); }
+            if sigue { l.boton_lleno(tx + tw - 132, py + 7, 116, 34, m.di("Siguiente", "Next", "Weiter"), 15, VERDE, A_SIGUIENTE); }
         }
         // los bloques que hay
         let (bx, bw) = (tx + tw + 12, (w * 19 / 100).clamp(118, 180));
-        l.v.rotulo(bx, 98, m.di("Bloques", "Blocks"), 15, SUAVE, 1);
+        l.v.rotulo(bx, 98, m.di("Bloques", "Blocks", "Blöcke"), 15, SUAVE, 1);
         let lleno = cuantos(&self.p) >= nv.limite;
         let hay = [(Bloque::Avanza, 0), (Bloque::Izquierda, 0), (Bloque::Derecha, 0), (Bloque::Repite(3), 1), (Bloque::Mientras, 2)];
         let mut y = 120;
         for (i, (b, desde)) in hay.iter().enumerate() {
             if *desde > nv.bloques { continue; }
-            let t = match b { Bloque::Avanza => m.di("↑ Avanza", "↑ Forward"), Bloque::Izquierda => m.di("← Gira", "← Turn"), Bloque::Derecha => m.di("Gira →", "Turn →"), Bloque::Repite(_) => m.di("Repite", "Repeat"), _ => m.di("Mientras haya camino", "While clear") };
+            let t = match b { Bloque::Avanza => m.di("↑ Avanza", "↑ Forward", "↑ Vorwärts"), Bloque::Izquierda => m.di("← Gira", "← Turn", "← Drehen"), Bloque::Derecha => m.di("Gira →", "Turn →", "Drehen →"), Bloque::Repite(_) => m.di("Repite", "Repeat", "Wiederhole"), _ => m.di("Mientras haya camino", "While clear", "Solange frei") };
             let k = if lleno { 0xB9C4D3 } else { color_de(*b) };
             l.boton_lleno(bx, y, bw, 36, t, 15, k, if lleno { -1 } else { A_PON + i as i32 });
             y += 42;
         }
         y += 8;
-        l.boton(bx, y, bw, 30, m.di("Quitar bloque", "Remove block"), 13, GRIS, A_QUITA);
-        l.boton(bx, y + 35, bw, 30, m.di("Empezar de nuevo", "Start again"), 13, GRIS, A_VACIA);
-        l.boton_lleno(bx, h - 14 - 46, bw, 46, if self.anda.is_some() { m.di("Parar", "Stop") } else { m.di("En marcha", "Go") }, 18, if self.anda.is_some() { ROJO } else { VERDE }, A_ANDA);
+        l.boton(bx, y, bw, 30, m.di("Quitar bloque", "Remove block", "Block entfernen"), 13, GRIS, A_QUITA);
+        l.boton(bx, y + 35, bw, 30, m.di("Empezar de nuevo", "Start again", "Neu anfangen"), 13, GRIS, A_VACIA);
+        l.boton_lleno(bx, h - 14 - 46, bw, 46, if self.anda.is_some() { m.di("Parar", "Stop", "Stopp") } else { m.di("En marcha", "Go", "Los") }, 18, if self.anda.is_some() { ROJO } else { VERDE }, A_ANDA);
         // el programa
         let (px, pw) = (bx + bw + 12, w - 14 - bx - bw - 12);
-        l.v.rotulo(px, 98, m.di("Tu programa", "Your program"), 15, SUAVE, 1);
+        l.v.rotulo(px, 98, m.di("Tu programa", "Your program", "Dein Programm"), 15, SUAVE, 1);
         let t = format!("{} / {}", cuantos(&self.p), nv.limite);
         l.v.rotulo(px + pw - ancho_rotulo(&t, 15, 1), 98, &t, 15, if lleno { ROJO } else { SUAVE }, 1);
         l.marco(px, 120, pw, h - 134, 10, 0xFFFFFF, RAYA);
         let alto = ((h - 134 - 20) / (self.p.len().max(1) as i32)).min(30);
         let mut den = 0;
         let ahora = cuadro.map_or(usize::MAX, |q| q.bloque);
-        if self.p.is_empty() { l.parrafo(px + 10, 134, pw - 20, m.di("Pulsa los bloques en el orden en que el robot los tiene que hacer.", "Click the blocks in the order the robot has to do them."), 14, SUAVE, 0, false); }
+        if self.p.is_empty() { l.parrafo(px + 10, 134, pw - 20, m.di("Pulsa los bloques en el orden en que el robot los tiene que hacer.", "Click the blocks in the order the robot has to do them.", "Klicke die Blöcke in der Reihenfolge an, in der der Roboter sie ausführen soll."), 14, SUAVE, 0, false); }
         for (i, b) in self.p.iter().enumerate() {
             if *b == Bloque::Fin { den -= 1; }
             let (x, y) = (px + 10 + den * 16, 128 + i as i32 * alto);

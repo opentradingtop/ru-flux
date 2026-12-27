@@ -57,7 +57,7 @@ int x509_chain(zcert *cs, int n, const char *host, long now) {
         if (!nx || verify_with(cur, &nx->key)) return TLS_EUNTRUSTED; if (now > 20240101000000LL && (now < nx->nb || now > nx->na)) return TLS_EEXPIRED; cur = nx; } return TLS_EUNTRUSTED; }
 /* ===================== registros ===================== */
 static int rd_full(ztls *t, u8 *b, long n) { long o = 0; while (o < n) { long r = t->rcv(t->io, b + o, n - o, 15000); if (r <= 0) return -1; o += r; } return 0; }
-static int wr_rec(ztls *t, int type, const u8 *d, long n) { u8 h[5 + 16384 + 256]; h[0] = type; h[1] = 3; h[2] = type == 22 && !t->enc && !t->v12 ? 1 : 3;
+static int wr_rec(ztls *t, int type, const u8 *d, long n) { u8 h[5 + 16384 + 256]; h[0] = type; h[1] = 3; h[2] = type == 22 && !t->enc && !t->v12 && !t->otra ? 1 : 3;   /* 3.1 solo en el primer saludo: en el repetido hay servidores que no lo admiten */
     if (t->enc && t->v12) { u8 iv[12], aad[13]; cpy(iv, t->wiv, 4); for (int i = 0; i < 8; i++) { iv[4 + i] = (u8)(t->wseq >> (56 - 8 * i)); aad[i] = iv[4 + i]; } aad[8] = type; aad[9] = 3; aad[10] = 3; aad[11] = n >> 8; aad[12] = n; t->wseq++; long cl = 8 + n + 16; h[3] = cl >> 8; h[4] = cl; cpy(h + 5, iv + 4, 8); gcm_seal(&t->wk, iv, aad, 13, d, n, h + 13, h + 13 + n); return t->snd(t->io, h, 5 + cl) == 5 + cl ? 0 : -1; }
     if (!t->enc) { h[3] = n >> 8; h[4] = n; cpy(h + 5, d, n); return t->snd(t->io, h, 5 + n) == 5 + n ? 0 : -1; }
     long cl = n + 1 + 16; h[0] = 23; h[3] = cl >> 8; h[4] = cl; u8 pt[16384 + 1], iv[12]; cpy(pt, d, n); pt[n] = type; cpy(iv, t->wiv, 12); for (int i = 0; i < 8; i++) iv[4 + i] ^= (u8)(t->wseq >> (56 - 8 * i)); t->wseq++;
@@ -116,26 +116,36 @@ static int hs12(ztls *t, const char *host, long now, int cs, int ems, const u8 *
     t->cert_status = x509_chain(cert, ncert, host, now); r = 0;
 out: t->free_(hb); t->free_(cert); if (certbuf) t->free_(certbuf); t->free_(t->tr); t->tr = 0; t->trl = t->trcap = 0; return r; }
 int tls_handshake(ztls *t, const char *host, long now) {
-    u8 ch[1024], xpriv[32], xpub[32], ppriv[32], ppub[65]; int n = 0, hl = slen(host); zc_random(xpriv, 32); x25519_base(xpub, xpriv); zc_random(ppriv, 32); ppriv[0] &= 0x7F; ecdh_p256_pub(ppub, ppriv);
+    u8 ch[2048], xpriv[32], xpub[32], ppriv[32], ppub[65], qpriv[48]; int n = 0, hl = slen(host); t->otra = 0; zc_random(xpriv, 32); x25519_base(xpub, xpriv); zc_random(ppriv, 32); ppriv[0] &= 0x7F; ecdh_p256_pub(ppub, ppriv);
     ch[n++] = 1; n += 3; ch[n++] = 3; ch[n++] = 3; zc_random(ch + n, 32); n += 32; ch[n++] = 32; zc_random(ch + n, 32); n += 32; put16(ch + n, 12); n += 2; { static const u16 su[6] = {0x1301, 0x1302, 0xC02B, 0xC02F, 0xC02C, 0xC030}; for (int i = 0; i < 6; i++) { put16(ch + n, su[i]); n += 2; } } ch[n++] = 1; ch[n++] = 0;
     int el = n; n += 2;
     if (hl) { put16(ch + n, 0); put16(ch + n + 2, hl + 5); put16(ch + n + 4, hl + 3); ch[n + 6] = 0; put16(ch + n + 7, hl); cpy(ch + n + 9, host, hl); n += 9 + hl; }   /* SNI (el iPhone no lleva nombre) */
     static const u8 fixed[] = {0x00,0x2b,0x00,0x05,0x04,0x03,0x04,0x03,0x03, 0x00,0x0b,0x00,0x02,0x01,0x00, 0x00,0x17,0x00,0x00, 0xff,0x01,0x00,0x01,0x00, 0x00,0x0a,0x00,0x08,0x00,0x06,0x00,0x1d,0x00,0x17,0x00,0x18, 0x00,0x0d,0x00,0x12,0x00,0x10,0x04,0x03,0x05,0x03,0x08,0x04,0x08,0x05,0x08,0x06,0x04,0x01,0x05,0x01,0x06,0x01, 0x00,0x2d,0x00,0x02,0x01,0x01, 0x00,0x10,0x00,0x0b,0x00,0x09,0x08,'h','t','t','p','/','1','.','1'};
     cpy(ch + n, fixed, sizeof fixed); n += sizeof fixed;
-    put16(ch + n, 0x33); put16(ch + n + 2, 2 + 4 + 32 + 4 + 65); put16(ch + n + 4, 4 + 32 + 4 + 65); n += 6; put16(ch + n, 0x1d); put16(ch + n + 2, 32); cpy(ch + n + 4, xpub, 32); n += 36; put16(ch + n, 0x17); put16(ch + n + 2, 65); cpy(ch + n + 4, ppub, 65); n += 69;
+    int kp = n; put16(ch + n, 0x33); put16(ch + n + 2, 2 + 4 + 32 + 4 + 65); put16(ch + n + 4, 4 + 32 + 4 + 65); n += 6; put16(ch + n, 0x1d); put16(ch + n + 2, 32); cpy(ch + n + 4, xpub, 32); n += 36; put16(ch + n, 0x17); put16(ch + n + 2, 65); cpy(ch + n + 4, ppub, 65); n += 69;
     put16(ch + el, n - el - 2); ch[1] = (n - 4) >> 16; ch[2] = (n - 4) >> 8; ch[3] = n - 4;
     t->trl = 0; tr_add(t, ch, n); if (wr_rec(t, 22, ch, n)) { serr(t, "no se pudo enviar el saludo"); return -1; }
     /* ServerHello */
-    int ty = rd_rec(t); if (ty == 21) { serr(t, "el servidor rechazo la conexion (alerta)"); return -1; } if (ty < 0) { serr(t, ty == -2 ? "fallo al descifrar el saludo" : "el servidor no contesta al saludo o cierra la conexion"); return -1; } if (ty != 22 || t->recl < 40 || t->rec[0] != 2) { char m[64] = "respuesta no valida del servidor "; int k = 32; m[k++] = '0' + (ty & 255) / 10 % 10; m[k++] = '0' + (ty & 255) % 10; m[k++] = '/'; m[k++] = '0' + t->rec[0] / 10 % 10; m[k++] = '0' + t->rec[0] % 10; m[k] = 0; serr(t, m); return -1; }
-    u8 *s = t->rec; long sl = (s[1] << 16 | s[2] << 8 | s[3]) + 4; if (sl > t->recl) { serr(t, "ServerHello partido"); return -1; } tr_add(t, s, sl);
-    static const u8 HRR[32] = {0xCF,0x21,0xAD,0x74,0xE5,0x9A,0x61,0x11,0xBE,0x1D,0x8C,0x02,0x1E,0x65,0xB8,0x91,0xC2,0xA2,0x11,0x16,0x7A,0xBB,0x8C,0x5E,0x07,0x9E,0x09,0xE2,0xC8,0xA8,0x33,0x9C}; if (eq(s + 6, HRR, 32)) { serr(t, "el servidor pide otro grupo (HRR)"); return -1; }
+    int ty; lee: do ty = rd_rec(t); while (ty == 20 && t->otra); if (ty == 21) { serr(t, "el servidor rechazo la conexion (alerta)"); return -1; } if (ty < 0) { serr(t, ty == -2 ? "fallo al descifrar el saludo" : "el servidor no contesta al saludo o cierra la conexion"); return -1; } if (ty != 22 || t->recl < 40 || t->rec[0] != 2) { char m[64] = "respuesta no valida del servidor "; int k = 32; m[k++] = '0' + (ty & 255) / 10 % 10; m[k++] = '0' + (ty & 255) % 10; m[k++] = '/'; m[k++] = '0' + t->rec[0] / 10 % 10; m[k++] = '0' + t->rec[0] % 10; m[k] = 0; serr(t, m); return -1; }
+    u8 *s = t->rec; long sl = (s[1] << 16 | s[2] << 8 | s[3]) + 4; if (sl > t->recl) { serr(t, "ServerHello partido"); return -1; }
+    static const u8 HRR[32] = {0xCF,0x21,0xAD,0x74,0xE5,0x9A,0x61,0x11,0xBE,0x1D,0x8C,0x02,0x1E,0x65,0xB8,0x91,0xC2,0xA2,0x11,0x16,0x7A,0xBB,0x8C,0x5E,0x07,0x9E,0x09,0xE2,0xC8,0xA8,0x33,0x9C}; if (eq(s + 6, HRR, 32)) {
+        /* HelloRetryRequest (RFC 8446, 4.1.4): el servidor quiere otra curva, que aqui solo puede ser P-384, o que se le devuelva una galleta. Se repite el
+           saludo con eso; del primero, en lo que se firma, solo queda su resumen */
+        long q = 4 + 2 + 32; q += 1 + s[q]; int cs = q + 5 <= sl ? s[q] << 8 | s[q + 1] : 0; q += 3; long qe = q + 2 + (s[q] << 8 | s[q + 1]); q += 2; int pide = 0, gl = 0; const u8 *ga = 0; if (qe > sl) { serr(t, "HelloRetryRequest no valido"); return -1; }
+        while (q + 4 <= qe) { int et = s[q] << 8 | s[q + 1], ln = s[q + 2] << 8 | s[q + 3]; if (q + 4 + ln > qe) break; if (et == 0x33 && ln == 2) pide = s[q + 4] << 8 | s[q + 5]; if (et == 0x2c) { ga = s + q; gl = 4 + ln; } q += 4 + ln; }
+        if (t->otra || (cs != 0x1301 && cs != 0x1302) || (pide && pide != 0x18) || (!pide && !ga) || gl > 1024) { serr(t, "el servidor pide otro grupo de claves que no tenemos"); return -1; }
+        t->otra = 1; t->alg = cs == 0x1301 ? 256 : 384; u8 r[4 + 64]; int H = zc_hlen(t->alg); th_now(t, r + 4); r[0] = 254; r[1] = r[2] = 0; r[3] = H; t->trl = 0; tr_add(t, r, 4 + H); tr_add(t, s, sl);
+        if (pide) { n = kp; zc_random(qpriv, 48); qpriv[0] &= 0x7F; put16(ch + n, 0x33); put16(ch + n + 2, 2 + 4 + 97); put16(ch + n + 4, 4 + 97); put16(ch + n + 6, 0x18); put16(ch + n + 8, 97); ecdh_pub(384, ch + n + 10, qpriv); n += 107; }
+        if (ga) { cpy(ch + n, ga, gl); n += gl; }
+        put16(ch + el, n - el - 2); ch[1] = (n - 4) >> 16; ch[2] = (n - 4) >> 8; ch[3] = n - 4; tr_add(t, ch, n); if (wr_rec(t, 22, ch, n)) { serr(t, "no se pudo repetir el saludo"); return -1; } goto lee; }
+    tr_add(t, s, sl);
     long p = 4 + 2 + 32; p += 1 + s[p]; int cs = s[p] << 8 | s[p + 1]; p += 3; long ee = p + 2 + (s[p] << 8 | s[p + 1]); p += 2; int ver = 0, grp = 0, ems = 0; const u8 *sk = 0; int skl = 0;
     while (p + 4 <= ee) { int et = s[p] << 8 | s[p + 1], ln = s[p + 2] << 8 | s[p + 3]; const u8 *d = s + p + 4; if (et == 0x2b && ln == 2) ver = d[0] << 8 | d[1]; if (et == 0x33 && ln >= 4) { grp = d[0] << 8 | d[1]; skl = d[2] << 8 | d[3]; sk = d + 4; } if (et == 0x17) ems = 1; p += 4 + ln; }
     if (ver != 0x0304) { if (s[4] != 3 || s[5] != 3) { serr(t, "el servidor solo habla TLS 1.1 o anterior (inseguro)"); return -2; } if (eq(s + 6 + 24, "DOWNGRD\x01", 8)) { serr(t, "intento de rebajar la version de TLS"); return -1; } u8 cr[32], sr[32]; cpy(cr, ch + 6, 32); cpy(sr, s + 6, 32); u8 *lf = 0; long lfl = t->recl - sl; if (lfl > 0) { lf = t->alloc(lfl); cpy(lf, t->rec + sl, lfl); } int rr = hs12(t, host, now, cs, ems, cr, sr, xpriv, ppriv, xpub, ppub, lf, lfl); if (lf) t->free_(lf); return rr; }
     if (cs == 0x1301) { t->alg = 256; t->keylen = 16; } else if (cs == 0x1302) { t->alg = 384; t->keylen = 32; } else { serr(t, "cifrado no admitido"); return -1; }
-    u8 shared[32]; if (grp == 0x1d && skl == 32) x25519(shared, xpriv, sk); else if (grp == 0x17 && skl == 65) { if (ecdh_p256(shared, ppriv, sk)) { serr(t, "clave P-256 no valida"); return -1; } } else { serr(t, "grupo de claves no admitido"); return -1; }
+    u8 shared[48]; int shl = 32; if (grp == 0x1d && skl == 32) x25519(shared, xpriv, sk); else if (grp == 0x18 && skl == 97 && t->otra) { shl = 48; if (ecdh(384, shared, qpriv, sk)) { serr(t, "clave P-384 no valida"); return -1; } } else if (grp == 0x17 && skl == 65) { if (ecdh_p256(shared, ppriv, sk)) { serr(t, "clave P-256 no valida"); return -1; } } else { serr(t, "grupo de claves no admitido"); return -1; }
     int H = zc_hlen(t->alg); u8 zero[64] = {0}, es[64], dr[64], hs[64], eh[64], th[64], chs[64], shs[64], ms[64];
-    zc_hkdf_extract(t->alg, 0, 0, zero, H, es); zc_hash(t->alg, 0, 0, eh); derive(t->alg, es, "derived", eh, dr); zc_hkdf_extract(t->alg, dr, H, shared, 32, hs);
+    zc_hkdf_extract(t->alg, 0, 0, zero, H, es); zc_hash(t->alg, 0, 0, eh); derive(t->alg, es, "derived", eh, dr); zc_hkdf_extract(t->alg, dr, H, shared, shl, hs);
     th_now(t, th); derive(t->alg, hs, "c hs traffic", th, chs); derive(t->alg, hs, "s hs traffic", th, shs); set_keys(t, shs, 0); t->renc = 1;
     derive(t->alg, hs, "derived", eh, dr); zc_hkdf_extract(t->alg, dr, H, zero, H, ms);
     /* mensajes cifrados del servidor */

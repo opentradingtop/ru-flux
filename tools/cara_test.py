@@ -25,7 +25,7 @@ MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; F = 6; y0 = min(42 + F * 28, MH 
 TERM = ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:2', 'click:400,300', 'sleep:0.3']
 BLOQUEA = ['click:50,782', 'sleep:0.6', 'click:170,446', 'sleep:0.8', 'click:215,476']
 BOOT = ['wait:pantalla de inicio', 'wait:vfs: /sys', 'wait:camara video0', 'sleep:1']; CONFIG = ['type:config cara\\n', 'sleep:2']
-def bloqueo(n, quien, *pasos): return [ve(quien), *BLOQUEA, f'waitcount:sesion: bloqueada|{n}', 'sleep:4', 'move:500,600', 'move:300,300', *pasos]
+def bloqueo(n, quien, *pasos): return [ve(quien), *BLOQUEA, f'waitcount:sesion: bloqueada|{n}', 'sleep:4', 'move:500,600', 'move:300,300', 'sleep:2', 'move:500,600', 'move:300,300', *pasos]   # dos veces: hasta 3 s despues de bloquear no se hace caso
 shutil.copy(os.path.join(out, 'ana.yuy2'), cam)
 t = vm('registrar', *BOOT, 'click:520,400', 'wait:crear pin', 'sleep:0.8', 'type:1234', 'sleep:0.5', 'type:1234', 'wait:pin guardado', 'sleep:1.5', *TERM, *CONFIG, 'shot:config-sin',
     'click:417,250', 'wait:registrar la cara', 'sleep:0.8', 'type:1234', 'sleep:2.5', 'shot:registrando', 'wait:cara: registrada', 'sleep:0.5', 'shot:registrada', 'key:ret', 'sleep:1', 'shot:config-con',

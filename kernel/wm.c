@@ -57,7 +57,7 @@ static void rect(int x, int y, int w, int h, u32 c) {
 }
 static int cp437(int c) {
     if (c < 128) return c;
-    static const u16 m[][2] = {{0xE1,160},{0xE9,130},{0xED,161},{0xF3,162},{0xFA,163},{0xF1,164},{0xD1,165},{0xFC,129},{0xDC,154},{0xC9,144},{0xBF,168},{0xA1,173},{0xBA,167},{0xAA,166},{0xE7,135},{0xC7,128},{0xE0,133},{0xE8,138},{0xF2,149},{0xC1,65},{0xCD,73},{0xD3,79},{0xDA,85},{0xB7,250},{0xAC,170},{0xB4,39},{0xA8,34}};
+    static const u16 m[][2] = {{0xE1,160},{0xE9,130},{0xED,161},{0xF3,162},{0xFA,163},{0xF1,164},{0xD1,165},{0xFC,129},{0xDC,154},{0xC9,144},{0xBF,168},{0xA1,173},{0xBA,167},{0xAA,166},{0xE7,135},{0xC7,128},{0xE0,133},{0xE8,138},{0xF2,149},{0xC1,65},{0xCD,73},{0xD3,79},{0xDA,85},{0xB7,250},{0xAC,170},{0xB4,39},{0xA8,34},{0xE4,132},{0xF6,148},{0xC4,142},{0xD6,153},{0xDF,225},{0xEB,137},{0xEF,139},{0xE2,131},{0xEA,136},{0xEE,140},{0xF4,147},{0xFB,150},{0xAB,174},{0xBB,175},{0x2013,45},{0x2014,45},{0x201C,34},{0x201D,34},{0x201E,34},{0x2019,39}};
     for (unsigned i = 0; i < sizeof m / sizeof m[0]; i++) if (m[i][0] == c) return m[i][1];
     return '?';
 }
@@ -135,12 +135,12 @@ static int osk_key_at(int r, int k, int *x, int *y, int *w) {   /* posicion de l
 }
 static void glyph(int x, int y, int idx, u32 col) { const u8 *g = font8x16 + idx * 16; for (int j = 0; j < 16; j++) for (int i = 0; i < 8; i++) if (g[j] & (0x80 >> i)) rect(x + i, y + j, 1, 1, col); }
 static void osk_label(int u, char *o, int *gl) {
-    *gl = 0; o[0] = 0; int es = T.lang == 0;
+    *gl = 0; o[0] = 0; int es = T.lang == 0, de = T.lang == 2;
     switch (u) {
-    case K_SHIFT: strncpy0(o, es ? "May" : "Shift", 16); return; case K_CTRL: strncpy0(o, "Ctrl", 16); return; case K_ALTGR: strncpy0(o, "AltGr", 16); return;
+    case K_SHIFT: strncpy0(o, es ? "May" : de ? "Umsch" : "Shift", 16); return; case K_CTRL: strncpy0(o, de ? "Strg" : "Ctrl", 16); return; case K_ALTGR: strncpy0(o, "AltGr", 16); return;
     case K_HIDE: *gl = 0x1F; return; case 0x29: strncpy0(o, "Esc", 16); return; case 0x2B: strncpy0(o, "Tab", 16); return;
-    case 0x28: strncpy0(o, es ? "Intro" : "Enter", 16); return; case 0x2A: *gl = 0x1B; return; case 0x4C: strncpy0(o, es ? "Supr" : "Del", 16); return;
-    case 0x2C: strncpy0(o, es ? "espacio" : "space", 16); return;
+    case 0x28: strncpy0(o, es ? "Intro" : "Enter", 16); return; case 0x2A: *gl = 0x1B; return; case 0x4C: strncpy0(o, es ? "Supr" : de ? "Entf" : "Del", 16); return;
+    case 0x2C: strncpy0(o, es ? "espacio" : de ? "Leer" : "space", 16); return;
     case 0x50: *gl = 0x1B; return; case 0x4F: *gl = 0x1A; return; case 0x52: *gl = 0x18; return; case 0x51: *gl = 0x19; return;
     }
     int m = (osk_shift ? M_SHIFT : 0) | (osk_altgr ? M_ALTGR : 0); u32 c = key_char(u, m);
@@ -187,10 +187,10 @@ void wm_calib(int step, int x, int y) { u64 f = irq_save(); cal_n = step; cal_x 
 static void cal_draw(void) {
     if (!cal_n) return;
     rect(0, 0, scr_w, scr_h, 0x111827);
-    char m[80]; snprintf(m, sizeof m, T.lang == 0 ? "Toca el centro de la cruz (%d de 3)" : "Touch the center of the cross (%d of 3)", cal_n);
+    char m[80]; snprintf(m, sizeof m, T.lang == 0 ? "Toca el centro de la cruz (%d de 3)" : T.lang == 2 ? "Tippe auf die Mitte des Kreuzes (%d von 3)" : "Touch the center of the cross (%d of 3)", cal_n);
     int n = 0; for (const char *q = m; utf8_decode(&q); ) n++;
     text((scr_w - n * 8) / 2, scr_h / 2 - 40, m, 0xFFFFFF, scr_w);
-    const char *t = T.lang == 0 ? "Calibrar la pantalla táctil" : "Touch screen calibration"; n = 0; for (const char *q = t; utf8_decode(&q); ) n++;
+    const char *t = T.lang == 0 ? "Calibrar la pantalla táctil" : T.lang == 2 ? "Touchscreen kalibrieren" : "Touch screen calibration"; n = 0; for (const char *q = t; utf8_decode(&q); ) n++;
     text((scr_w - n * 8) / 2, scr_h / 2 - 64, t, T.ui_acc2, scr_w);
     rect(cal_x - 14, cal_y, 29, 1, 0xFFFFFF); rect(cal_x, cal_y - 14, 1, 29, 0xFFFFFF); rect(cal_x - 3, cal_y - 3, 7, 7, 0xF87171);
 }
@@ -408,7 +408,7 @@ static void wm_thread(void *a) {
     }
 }
 void wm_theme_get(ztheme_t *o) { *o = T; }
-void wm_theme_set(const ztheme_t *n) { mutex_lock(&wm); u32 g = T.gen; T = *n; T.title_sc = T.title_sc == 2 ? 2 : 1; T.gen = g + 1; if (ready) { dirty(0, 0, scr_w, scr_h); notify_list(); task_t *seen[MAXW]; int ns = 0; for (int i = 0; i < MAXW; i++) if (wins[i].used) { int f = 0; for (int k = 0; k < ns; k++) if (seen[k] == wins[i].owner) f = 1; if (!f) { seen[ns++] = wins[i].owner; send(&wins[i], EV_THEME, 0, 0, 0, 0, 0); } } } mutex_unlock(&wm); }
+void wm_theme_set(const ztheme_t *n) { mutex_lock(&wm); u32 g = T.gen; T = *n; T.title_sc = T.title_sc == 2 ? 2 : 1; T.text_sc = T.text_sc == 2 ? 2 : 1; T.gen = g + 1; if (ready) { dirty(0, 0, scr_w, scr_h); notify_list(); task_t *seen[MAXW]; int ns = 0; for (int i = 0; i < MAXW; i++) if (wins[i].used) { int f = 0; for (int k = 0; k < ns; k++) if (seen[k] == wins[i].owner) f = 1; if (!f) { seen[ns++] = wins[i].owner; send(&wins[i], EV_THEME, 0, 0, 0, 0, 0); } } } mutex_unlock(&wm); }
 /* captura de pantalla: vuelve a componer todo sin el puntero y copia la imagen */
 void wm_cursor(i32 *o) { o[0] = mx; o[1] = my; o[2] = cur_kind; }   /* escritorio remoto: donde esta el puntero y que forma tiene */
 int wm_capture(u32 *dst, u64 max) { if ((u64)scr_w * scr_h > max) return E_INVAL; mutex_lock(&wm);

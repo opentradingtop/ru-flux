@@ -14,6 +14,7 @@
 #define NINOS "/sys/NINOS"
 #define NINOSF "/sys/ZUNZUN/NINOS.TXT"
 static int mode; /* 0 sin sesion, 1 administrador, 2 invitado, 3 ninos */
+static int sin_pin; /* se entro como administrador sin la memoria del sistema, que es la que sabe el PIN */
 static int fails, fails_c, apagar; static u64 wait_until;
 #define SESS_APAGAR (-200)   /* igual que en user/lib/z.h */
 static char *sstr(const char *h, const char *n) { int l = strlen(n); for (; *h; h++) if (!strncmp(h, n, l)) return (char *)h; return 0; }
@@ -54,7 +55,7 @@ static int pin_check(const char *pin, int corta) {
     if (ticks < wait_until) return (int)((wait_until - ticks) * 1000 / HZ / 1000) + 1;
     u8 s[16], h[32], g[32]; if (pin_load(s, h)) return 0; if (!pin || !pin_ok_fmt(pin)) return E_ACCES;
     pin_hash(s, pin, g); int d = 0; for (int i = 0; i < 32; i++) d |= g[i] ^ h[i];
-    if (!d) { fails = fails_c = 0; cara_pin(corta); return 0; }
+    if (!d) { fails = fails_c = sin_pin = 0; cara_pin(corta); return 0; }
     if (corta && ++fails_c >= 3) { apagar = 1; kprintf("sesion: 3 PIN incorrectos, se apaga el equipo\n"); return SESS_APAGAR; }
     if (++fails >= 5) { wait_until = ticks + (u64)HZ * 30 * (1u << MIN(fails - 5, 5)); kprintf("sesion: demasiados intentos, espera\n"); }
     return E_ACCES;
@@ -119,7 +120,9 @@ int sess_path(char *p, int write) {
     { char t[256]; int k = 0;   /* t: la ruta sin "//", "/./" ni "/../", que llevan al mismo sitio (las carpetas de FAT tienen dentro "." y "..") */
       for (const char *q = p; *q;) { while (*q == '/') q++; int l = 0; while (q[l] && q[l] != '/') l++; if (!l) break;
           if (l == 2 && q[0] == '.' && q[1] == '.') { while (k && t[--k] != '/'); } else if (!(l == 1 && *q == '.') && k + l < 254) { t[k++] = '/'; memcpy(t + k, q, l); k += l; } q += l; }
-      t[k] = 0; if (ieq(t, PINF, 23) || ieq(t, CARAF, 21) || ieq(t, WIFIF, 21) || (ieq(t, LLAVF, 20) && !del_llavero())) return E_ACCES; }
+      t[k] = 0; if (ieq(t, PINF, 23) || ieq(t, CARAF, 21) || ieq(t, WIFIF, 21) || (ieq(t, LLAVF, 20) && !del_llavero())) return E_ACCES;
+      /* la memoria ha aparecido despues de entrar sin ella: hasta que se escriba su PIN no la abre nadie mas que el escritorio, que lo pide */
+      if (mode == 1 && sin_pin && ieq(t, "/sys", 4) && (!t[4] || t[4] == '/') && !(cur->proc && cur->proc->pid == 1) && has_sys()) { if (sess_has_pin()) return E_ACCES; sin_pin = 0; } }
     if (mode < 2) return 0;
     /* normaliza barras dobles; rechaza "." y ".." */
     char t[256]; int k = 0; for (char *q = p; *q && k < 255; q++) { if (*q == '/' && k && t[k - 1] == '/') continue; t[k++] = *q; } while (k > 1 && t[k - 1] == '/') k--; t[k] = 0;
@@ -170,10 +173,11 @@ long sess_syscall(u64 op, const char *b, const char *c) {
 #ifdef __x86_64__
     if (op == 13) return mode != 3 || (b && ninos_programa(b));   /* si en esta sesion se puede abrir ese programa */
 #endif
+    if (op == 16) return mode;   /* lo de la 0 que se sabe sin leer nada: el escritorio lo pregunta a menudo, y no debe esperar a una memoria que no contesta */
     if (op == 15) return cur->proc && b && !strcmp(cur->proc->name, b);   /* si quien pregunta se ha abierto con ese nombre: la Escuela tiene seis */
     if (op == 12) return del_llavero() && sess_has_pin() ? pin_check(b, 0) : E_ACCES;   /* abrir el llavero: el mismo PIN, y las mismas esperas si se falla */
     if (cur->proc->pid != 1) return E_ACCES;
-    if (op == 1) { int r = pin_check(b, 1); if (r) return r; mode = 1; kprintf("sesion: administrador\n"); return 0; }
+    if (op == 1) { int hay = has_sys(), r = pin_check(b, 1); if (r) return r; mode = 1; sin_pin = !hay; kprintf("sesion: administrador%s\n", hay ? "" : " (sin la memoria del sistema)"); return 0; }
 #ifdef __x86_64__
     if (op == 14) { if (!ninos_on()) return E_ACCES; if (mode == 1) kill_apps(); int e = ninos_entra(); if (e) return e; mode = 3; kprintf("sesion: ninos\n"); return 0; }
 #endif

@@ -284,6 +284,21 @@ pub extern "C" fn proc_kill(pid: i32) -> i32 {
     despierta_a_todos(p);
     0
 }
+/// El nombre (32) y el principio de los argumentos (32) de un programa, y si lo trae el sistema. -1 si ya no está.
+/// SEGURIDAD: sitio para los dos.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn proc_quien(pid: i32, nombre: *mut u8, args: *mut u8) -> i32 {
+    lista(|l| {
+        // SEGURIDAD: con el cerrojo, los de la lista siguen vivos.
+        let Some(p) = l.p.iter().copied().find(|q| !q.is_null() && unsafe { (**q).pid } == pid) else { return -1 };
+        unsafe {
+            core::ptr::copy_nonoverlapping((&raw const (*p).nombre).cast::<u8>(), nombre, 32);
+            core::ptr::copy_nonoverlapping((&raw const (*p).args).cast::<u8>(), args, 32);
+            args.add(31).write(0);
+            (*p).fabrica
+        }
+    })
+}
 /// SEGURIDAD: sitio para `max`.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn proc_list(o: *mut InfoProceso, max: i32) -> i32 {

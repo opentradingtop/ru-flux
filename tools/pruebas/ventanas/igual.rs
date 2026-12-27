@@ -86,7 +86,7 @@ fn prueba(semilla: u64, an: i32, al: i32) {
             3 => if id > 2 && hay {
                 let (w, h, c) = (r.n(900) + 100, r.n(700) + 40, r.n(1 << 24) as u32);
                 c_mide(duenio[i], id, w, h, c);
-                let (w, h) = g.tope(w, h);
+                let (w, h) = g.tope(i, w, h);
                 g.cambia_lienzo(i, w, h, relleno(w, h, c));
             },
             4 | 5 => if id > 2 && hay {

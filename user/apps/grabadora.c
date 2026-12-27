@@ -33,7 +33,7 @@ static void draw(void) {
     if (chans == 2) { meter(116, 8, pk[0]); meter(128, 8, pk[1]); } else meter(118, 12, pk[0]);
     int vis = (W->h - 196) / 22; for (int i = top; i < n && i < top + vis; i++) { int y = 156 + (i - top) * 22; if (i == sel) g_rect(W, 0, y, W->w, 22, UI_ACC2); g_text(W, 14, y + 3, L[i].n, UI_TEXT);
         if (L[i].sec >= 0) snprintf(b, 60, "%d:%02d  %lu KB", L[i].sec / 60, L[i].sec % 60, L[i].s >> 10); else snprintf(b, 60, "%lu KB", L[i].s >> 10); g_text(W, W->w - 14 - g_textw(b), y + 3, b, UI_MUTED); }
-    int by = W->h - 36; ui_button(W, 12, by, 84, 28, "Escuchar", sel >= 0 ? 2 : 0); ui_button(W, 102, by, 74, 28, "Borrar", 0); ui_button(W, 182, by, 80, 28, "A MP3", sel_wav() ? 1 : 0); g_text(W, 272, by + 6, msg, UI_MUTED); zw_present(W); }
+    int by = W->h - 36; ui_button(W, 12, by, 84, 28, "Escuchar", sel >= 0 ? 2 : 0); ui_button(W, 102, by, 74, 28, "Borrar", 0); ui_button(W, 182, by, 80, 28, "A MP3", sel_wav() ? 1 : 0); if (g_textw(msg) > (int)W->w - 278) g_parrafo(W, 272, by - 5, W->w - 278, _(msg), UI_MUTED); else g_text(W, 272, by + 6, msg, UI_MUTED); zw_present(W); }
 static void start(void) {
     int e = z_rec_start(); if (e) { strcpy(msg, _("Este equipo no tiene entrada de audio")); return; } u32 t[6]; z_time(t);
     snprintf(cur, 260, "%s/voz-%u%02u%02u-%02u%02u%02u.%s", dir, t[5], t[4], t[3], t[2], t[1], t[0], mp3 ? "mp3" : "wav");

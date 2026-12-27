@@ -9,6 +9,7 @@ static long atol_(const char *s) { while (*s == ' ') s++; int neg = *s == '-'; i
 static long io_snd(void *io, const void *d, long n) { return z_send(*(int *)io, d, n); }
 static long io_rcv(void *io, void *d, long n, int to) { return z_recv(*(int *)io, d, n, to); }
 static void *io_alloc(long n) { return malloc(n); }
+void z_http_raices(void) { if (!roots) { roots = (u8 *)z_readfile("/rd/res/raices.bin", &nroots); if (roots) tls_set_roots(roots, nroots); } }
 typedef struct { int s; ztls *t; } conn_t;
 static long c_send(conn_t *c, const void *d, long n) { if (c->t) return tls_write(c->t, d, n); long o = 0; while (o < n) { long r = z_send(c->s, (const u8 *)d + o, n - o); if (r <= 0) return -1; o += r; } return n; }
 static long c_recv(conn_t *c, void *d, long n) { return c->t ? tls_read(c->t, d, n) : z_recv(c->s, d, n, 20000); }
@@ -25,6 +26,7 @@ static long gunzip(const u8 *d, long n, u8 **out) {
     u32 isz = d[n - 4] | d[n - 3] << 8 | d[n - 2] << 16 | (u32)d[n - 1] << 24; long cap = isz && isz < (64u << 20) ? isz + 16 : n * 8 + 65536; *out = malloc(cap + 1); long r = z_inflate(d + p, n - p, *out, cap); if (r < 0) { free(*out); return -1; } (*out)[r] = 0; return r; }
 /* ---------- cookies: se aceptan solas; las que caducan se guardan en /sys/ZUNZUN/COOKIES.TXT
    (el invitado tiene su propia copia en memoria). Formato: dominio, solo_host, ruta, segura, caduca, nombre, valor ---------- */
+int z_sin_galletas;   /* 1: este programa ni manda ni guarda las cookies del Navegador (las apps web y su instalador) */
 #define CKF "/sys/ZUNZUN/COOKIES.TXT"
 typedef struct { char dom[96], path[96], name[96]; char *val; long exp; u8 host_only, secure; } ck_t;
 static ck_t *CK; static int nck, capck, ck_loaded, ck_dirty;
@@ -65,22 +67,22 @@ int z_cookies_del(const char *regdom) { ck_load(); int k = 0; for (int i = 0; i 
 int z_cookies_clear(void) { ck_load(); int n = nck; for (int i = 0; i < nck; i++) free(CK[i].val); nck = 0; ck_dirty = 0; z_unlink(CKF); z_sync(); return n; }
 int z_http(const char *method, const char *url, const char *body, long bl, const char *ctype, char **out, long *olen, zhttp_info *inf) {
     char cur[1100]; strncpy0(cur, url, sizeof cur); zhttp_info dummy; if (!inf) inf = &dummy; memset(inf, 0, sizeof *inf); const char *meth = method ? method : "GET";
-    if (!roots) { roots = (u8 *)z_readfile("/rd/res/raices.bin", &nroots); if (roots) tls_set_roots(roots, nroots); }
+    z_http_raices();
     for (int hop = 0; hop < 8; hop++) {
         char host[128], path[1024]; int port, tls; int e = split_url(cur, &tls, host, &port, path, sizeof path); if (e) return e; inf->tls = tls;
         u32 ip; e = z_dns(host, &ip); if (e) return e; conn_t c = {z_socket(1), 0}; if (c.s < 0) return c.s; e = z_connect(c.s, ip, port, 10000); if (e) { z_close(c.s); return e; }
         if (tls) { ztls *t = calloc(1, sizeof(ztls)); t->io = &c.s; t->snd = io_snd; t->rcv = io_rcv; t->alloc = io_alloc; t->free_ = free;
-            if (tls_handshake(t, host, now_num())) { strncpy0(inf->err, t->err, 96); free(t); z_close(c.s); return -1004; }
+            if (tls_handshake(t, host, now_num())) { strncpy0(inf->err, tr(t->err), 96); free(t); z_close(c.s); return -1004; }
             inf->cert = t->cert_status; if (t->cert_status && !z_https_allow_bad && strcmp(allow_host, host)) { free(t); z_close(c.s); return -1000 - t->cert_status; } c.t = t; }
         char req[9000]; int n = snprintf(req, sizeof req, "%s %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0 (" ZZ_NOMBRE ") ZunzunNavegador/" ZZ_VERSION "\r\nAccept: text/html,application/xhtml+xml,image/png,image/jpeg,image/gif,*/*;q=0.5\r\nAccept-Encoding: gzip\r\nAccept-Language: es-ES,es;q=0.9,en;q=0.7\r\nConnection: close\r\n", meth, path, host);
-        n += ck_header(req + n, 6000, host, path, tls);
+        if (!z_sin_galletas) n += ck_header(req + n, 6000, host, path, tls);
         if (body) n += snprintf(req + n, sizeof req - n, "Content-Type: %s\r\nContent-Length: %ld\r\n", ctype ? ctype : "application/x-www-form-urlencoded", bl);
         n += snprintf(req + n, sizeof req - n, "\r\n"); if (c_send(&c, req, n) < 0 || (body && bl && c_send(&c, body, bl) < 0)) { if (c.t) free(c.t); z_close(c.s); return -5; }
         long cap = 65536, got = 0; char *b = malloc(cap + 1);
         for (;;) { if (got == cap) { if (cap >= (48LL << 20)) break; cap *= 2; char *nb = realloc(b, cap + 1); if (!nb) break; b = nb; } long r = c_recv(&c, b + got, cap - got); if (r <= 0) break; got += r; }
         if (c.t) free(c.t); z_close(c.s); b[got] = 0;
         char *he = strstr(b, "\r\n\r\n"); if (!he) { free(b); return -5; } *he = 0;
-        for (char *hl = b; hl && *hl; ) { if (!strncasecmp(hl, "set-cookie:", 11)) { const char *cv = hl + 11; while (*cv == ' ') cv++; ck_set(host, path, cv); } hl = strchr(hl, '\n'); if (hl) hl++; } ck_save(); char *data = he + 4; long dl = got - (data - b); char *sp = strchr(b, ' '); inf->status = sp ? atoi(sp + 1) : 0;
+        if (!z_sin_galletas) for (char *hl = b; hl && *hl; ) { if (!strncasecmp(hl, "set-cookie:", 11)) { const char *cv = hl + 11; while (*cv == ' ') cv++; ck_set(host, path, cv); } hl = strchr(hl, '\n'); if (hl) hl++; } ck_save(); char *data = he + 4; long dl = got - (data - b); char *sp = strchr(b, ' '); inf->status = sp ? atoi(sp + 1) : 0;
         const char *ct = hdr(b, "content-type"); inf->ctype[0] = 0; if (ct) { int i = 0; while (ct[i] && ct[i] != '\r' && i < 95) { inf->ctype[i] = tolower(ct[i]); i++; } inf->ctype[i] = 0; }
         if (inf->status >= 300 && inf->status < 400) { const char *l = hdr(b, "location"); if (l) { char loc[1100]; int i = 0; while (l[i] && l[i] != '\r' && l[i] != '\n' && i < 1099) { loc[i] = l[i]; i++; } loc[i] = 0;
                 if (!strncasecmp(loc, "http", 4)) strcpy(cur, loc); else if (loc[0] == '/' && loc[1] == '/') snprintf(cur, sizeof cur, "%s:%s", tls ? "https" : "http", loc); else if (loc[0] == '/') { if (port != (tls ? 443 : 80)) snprintf(cur, sizeof cur, "%s://%s:%d%s", tls ? "https" : "http", host, port, loc); else snprintf(cur, sizeof cur, "%s://%s%s", tls ? "https" : "http", host, loc); } else { char *s = strrchr(cur, '/'); if (s) strncpy0(s + 1, loc, sizeof cur - (s + 1 - cur)); }
@@ -114,15 +116,18 @@ static void d_feed(dch_t *k, int chunked, const char *p, long n) {
         if (p[i++] == '\n') { k->st = 0; k->left = 0; } } }
 int z_http_ex(const char *method, const char *url, const char *body, long bl, const char *ctype, const zhttp_opt *o, char **out, long *olen, zhttp_info *inf) {
     zhttp_info dummy; if (!inf) inf = &dummy; memset(inf, 0, sizeof *inf); if (out) *out = 0; if (olen) *olen = 0; static const zhttp_opt none; if (!o) o = &none;
-    if (!roots) { roots = (u8 *)z_readfile("/rd/res/raices.bin", &nroots); if (roots) tls_set_roots(roots, nroots); }
+    z_http_raices();
     char host[128], path[4096]; int port, tls; int e = split_url(url, &tls, host, &port, path, sizeof path); if (e) return e; inf->tls = tls; strncpy0(inf->final, url, sizeof inf->final);
     u32 ip; e = z_dns(host, &ip); if (e) return e; xio_t x = {z_socket(1), 0, 0, o, 0}; if (x.s < 0) return x.s; e = z_connect(x.s, ip, port, 10000); if (e) { z_close(x.s); return e; }
     ztls *t = 0; if (tls) { t = calloc(1, sizeof(ztls)); t->io = &x; t->snd = x_snd; t->rcv = x_rcv; t->alloc = io_alloc; t->free_ = free;
-        if (tls_handshake(t, host, now_num())) { strncpy0(inf->err, t->err, 96); free(t); z_close(x.s); return x.cancel ? -125 : x.err == -110 ? -110 : -1004; }
+        if (tls_handshake(t, host, now_num())) { strncpy0(inf->err, tr(t->err), 96); free(t); z_close(x.s); return x.cancel ? -125 : x.err == -110 ? -110 : -1004; }
         inf->cert = t->cert_status; if (t->cert_status && !z_https_allow_bad && strcmp(allow_host, host)) { int c = t->cert_status; free(t); z_close(x.s); return -1000 - c; } }
     sb_t rq = {0}; sb_s(&rq, method ? method : "GET"); sb_s(&rq, " "); sb_s(&rq, path); sb_s(&rq, " HTTP/1.1\r\nHost: "); sb_s(&rq, host); if (port != (tls ? 443 : 80)) sb_f(&rq, ":%d", port);
+    if (o->cab) { sb_s(&rq, "\r\nConnection: close\r\n"); if (!hdr(o->hdrs, "user-agent")) sb_s(&rq, "User-Agent: Mozilla/5.0 (" ZZ_NOMBRE "; x86_64) Corola/" ZZ_VERSION "\r\n"); if (!hdr(o->hdrs, "accept")) sb_s(&rq, "Accept: */*\r\n");
+        if (!hdr(o->hdrs, "accept-language")) sb_s(&rq, Z3("Accept-Language: es-ES,es;q=0.9,en;q=0.7\r\n", "Accept-Language: en-US,en;q=0.9\r\n", "Accept-Language: de-DE,de;q=0.9,en;q=0.7\r\n")); sb_s(&rq, "Accept-Encoding: identity\r\n"); if (o->hdrs) sb_s(&rq, o->hdrs); if (body) sb_f(&rq, "Content-Length: %ld\r\n", bl); sb_s(&rq, "\r\n"); }
+    else {
     sb_s(&rq, o->cb ? "\r\nUser-Agent: " ZZ_NOMBRE "/" ZZ_VERSION "\r\nAccept: application/json, text/event-stream\r\nAccept-Encoding: identity\r\nConnection: close\r\n" : "\r\nUser-Agent: " ZZ_NOMBRE "/" ZZ_VERSION "\r\nAccept: application/json, */*;q=0.5\r\nAccept-Encoding: gzip\r\nConnection: close\r\n");
-    if (o->hdrs) sb_s(&rq, o->hdrs); if (body) sb_f(&rq, "Content-Type: %s\r\nContent-Length: %ld\r\n", ctype ? ctype : "application/json", bl); sb_s(&rq, "\r\n");
+    if (o->hdrs) sb_s(&rq, o->hdrs); if (body) sb_f(&rq, "Content-Type: %s\r\nContent-Length: %ld\r\n", ctype ? ctype : "application/json", bl); sb_s(&rq, "\r\n"); }
     int ok = (t ? tls_write(t, rq.p, rq.n) : x_snd(&x, rq.p, rq.n)) == rq.n; if (ok && body && bl) { long w = 0; while (w < bl) { long r = t ? tls_write(t, body + w, bl - w) : z_send(x.s, body + w, bl - w); if (r <= 0) { ok = 0; break; } w += r; } } free(rq.p);
     if (!ok) { free(t); z_close(x.s); return x.cancel ? -125 : -5; }
     sb_t hb = {0}, acc = {0}; char buf[8192]; long he = -1, clen = -1, got = 0; int chunked = 0, gz = 0, r = 0; dch_t k = {0, 0, 0, 0, 0, o};
@@ -134,10 +139,11 @@ int z_http_ex(const char *method, const char *url, const char *body, long bl, co
             { const char *im = hdr(hb.p, "icy-metaint"); if (im) inf->icy = atoi(im); }
             if (inf->status >= 300 && inf->status < 400) { const char *l = hdr(hb.p, "location"); if (l) { int i = 0; while (l[i] && l[i] != '\r' && l[i] != '\n' && i < (int)sizeof inf->final - 1) { inf->final[i] = l[i]; i++; } inf->final[i] = 0; for (i = 0; l[i] && l[i] != '\r' && l[i] != '\n' && i < (int)sizeof inf->donde - 1; i++) inf->donde[i] = l[i]; inf->donde[i] = 0; } }
             const char *te = hdr(hb.p, "transfer-encoding"); chunked = te && !strncasecmp(te, "chunked", 7); const char *ce = hdr(hb.p, "content-encoding"); gz = ce && !strncasecmp(ce, "gzip", 4); const char *cl = hdr(hb.p, "content-length"); if (cl && !chunked) clen = atol_(cl);
-            *q = save; k.acc = (!o->cb || gz || inf->status < 200 || inf->status > 299) ? &acc : 0; got = hb.n - he; d_feed(&k, chunked, hb.p + he, got); }
+            if (o->cab) o->cab(inf->status, hb.p, o->ctx);
+            *q = save; k.acc = (!o->cb || gz || (!o->cab && (inf->status < 200 || inf->status > 299))) ? &acc : 0; if (inf->status == 204 || inf->status == 304 || (method && !strcmp(method, "HEAD"))) break; got = hb.n - he; d_feed(&k, chunked, hb.p + he, got); }
         else { got += n; d_feed(&k, chunked, buf, n); }
         if (k.stop || k.st == 3 || (clen >= 0 && got >= clen)) break; if (x_pump(&x)) { r = -125; break; } }
     free(t); z_close(x.s); free(hb.p); if (r) { free(acc.p); return r; }
     if (gz && acc.n) { u8 *dec = 0; long dl = gunzip((u8 *)acc.p, acc.n, &dec); if (dl >= 0) { free(acc.p); acc.p = (char *)dec; acc.n = dl; } }
-    if (o->cb && k.acc && inf->status >= 200 && inf->status <= 299) { if (acc.n) o->cb(acc.p, acc.n, o->ctx); free(acc.p); return 0; }
+    if (o->cb && k.acc && (o->cab || (inf->status >= 200 && inf->status <= 299))) { if (acc.n) o->cb(acc.p, acc.n, o->ctx); free(acc.p); return 0; }
     if (out) { if (!acc.p) sb_add(&acc, "", 0); *out = acc.p; if (olen) *olen = acc.n; } else free(acc.p); return 0; }

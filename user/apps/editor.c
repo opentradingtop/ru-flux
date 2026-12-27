@@ -15,11 +15,11 @@ static int colof(long p) { int c = 0; for (long i = ls(p); i < p; i++) if ((T[i]
 static long atcol(long s, int c) { long i = s; while (i < len && T[i] != '\n' && c > 0) { i++; while (i < len && (T[i] & 0xC0) == 0x80) i++; c--; } return i; }
 static int vis(void) { return (W->h - TB - SB) / CH; }
 static void follow(void) { long l = ls(cur); if (cur < top || l < top) top = l; int v = vis(), k = 0; long p = l; while (p > top) { p = ls(p - 1); k++; if (k >= v) { top = p; long q = top; (void)q; k = v - 1; top = le(top) + 1; break; } } if (k >= v) top = le(top) + 1; }
-static const char *bt[] = {"Nuevo", "Abrir", "Guardar", "Como...", "Imprimir"};
+static const char *const bt[] = {"Nuevo", "Abrir", "Guardar", "Como...", "Imprimir"};
 static void pbuild(zpdoc *d, const zpset *s, void *c) { zpflow f; zp_flow_init(&f, d, 56); f.num = 1; char *ln = malloc(len + 2); long p = 0; while (p <= len) { long e = le(p); memcpy(ln, T + p, e - p); ln[e - p] = 0; zp_para(&f, ZPF_MONO, 10, 0, ln, 0, 0); p = e + 1; } free(ln); if (!f.started) zp_flow_newpage(&f); }
 static void print_(void) { zp_dialog(path[0] ? strrchr(path, '/') + 1 : "sin titulo", pbuild, 0); }
 static void draw(void) {
-    g_clear(W, UI_WHITE); g_rect(W, 0, 0, W->w, TB, UI_PANEL); int x = 6; for (int i = 0; i < 5; i++) { ui_button(W, x, 4, 72, 26, bt[i], 0); x += 76; }
+    g_clear(W, UI_WHITE); g_rect(W, 0, 0, W->w, TB, UI_PANEL); ui_barra(W, 4, 26, bt, 5, 72, 4, -1);
     long a = sel < 0 ? -1 : MIN(sel, cur), b = sel < 0 ? -1 : MAX(sel, cur); int y = TB + 2, v = vis(); long p = top; int cols = (W->w - 10) / CW; zw_clip(W, 0, TB, W->w, W->h - TB - SB);
     for (int r = 0; r < v && p <= len; r++) { long e = le(p); int c = 0; for (long i = p; i <= e; c++) { const char *q = T + i; int ch = i < e ? utf8_next(&q) : 0; long nx = i < e ? q - T : e + 1; int X = 5 + c * CW; if (i >= a && i < b && a >= 0) g_rect(W, X, y, CW, CH, UI_ACC2); if (i == cur) g_rect(W, X, y, 2, CH, UI_ACC); if (ch && ch != '\t' && c < cols + 1) { char u[4]; int n = utf8_put(ch, u); u[n] = 0; if (TH.text_sc > 1) g_text2(W, X, y, u, UI_TEXT, TH.text_sc); else g_text(W, X, y, u, UI_TEXT); } i = nx; } p = e + 1; y += CH; }
     zw_noclip(W); g_rect(W, 0, W->h - SB, W->w, SB, UI_PANEL); int ln = 1; for (long i = 0; i < cur; i++) if (T[i] == '\n') ln++; char s[160]; snprintf(s, 160, _("Linea %d, col %d   %ld bytes   %s"), ln, colof(cur) + 1, len, st); g_text(W, 8, W->h - SB + 2, s, UI_TEXT); zw_present(W);
@@ -33,14 +33,14 @@ int main(const char *a) { int wp; a = z_print_arg(a, &wp);
     if (!strcmp(a, "--dmesg")) { len = z_dmesg(T, cap - 1); T[len] = 0; long w = 0; for (long i = 0; i < len; i++) if (T[i] != '\r') T[w++] = T[i]; len = w; T[len] = 0; zw_title(W->id, "Registro del sistema"); } else if (a[0]) load(a); else title();
     draw(); if (wp) { print_(); draw(); } zevent e; int drag = 0;
     for (;;) {
-        if (!z_event(&e, -1)) continue; if (e.win != (u32)W->id) continue; if (e.type == EV_KEY && (e.ch == 14 || e.ch == 15)) { e.type = EV_DOWN; e.btn = 1; e.y = 4; e.x = 6 + (e.ch == 15) * 76 + 20; } ui_edit_menu(W, &e); if (e.type == EV_KEY && e.ch == 16) { print_(); draw(); continue; } if (e.type == EV_REDRAW) { draw(); continue; }
+        if (!z_event(&e, -1)) continue; if (e.win != (u32)W->id) continue; if (e.type == EV_KEY && (e.ch == 14 || e.ch == 15)) { e.type = EV_DOWN; e.btn = 1; e.y = 4; e.x = ui_barra_x(bt, e.ch == 15, 72, 4) + 20; } ui_edit_menu(W, &e); if (e.type == EV_KEY && e.ch == 16) { print_(); draw(); continue; } if (e.type == EV_REDRAW) { draw(); continue; }
         if (e.type == EV_CLOSE && (e.x == CLOSE_APAGAR || e.x == CLOSE_APAGAR_YA)) {   /* el equipo se apaga (bateria): guardar antes de salir */
             if (dirty && (e.x == CLOSE_APAGAR_YA || ui_confirm("Apagar", "El equipo se va a apagar. ¿Guardar los cambios?"))) { if (!path[0] && e.x == CLOSE_APAGAR_YA) { char d[120]; z_docdir(d); snprintf(path, 256, "%s/%s.txt", d, _("Guardado al apagar")); } save(0); }
             z_log("[prueba] editor cerrado al apagar"); return 0; }
         if (e.type == EV_CLOSE) { if (!dirty || ui_confirm("Salir", "Hay cambios sin guardar. Salir?")) return 0; }
         else if (e.type == EV_RESIZE) zw_resized(W, e.x, e.y);
         else if (e.type == EV_WHEEL) { for (int i = 0; i < 3; i++) { if ((int)e.key > 0) { if (top > 0) top = ls(top - 1); } else { long n = le(top); if (n < len) top = n + 1; } } draw(); continue; }
-        else if (e.type == EV_DOWN) { if (e.y < TB) { int i = (e.x - 6) / 76; if (i == 0) { len = cur = top = 0; T[0] = 0; path[0] = 0; dirty = 0; sel = -1; title(); } else if (i == 1) { char n[256]; strcpy(n, path[0] ? path : "/rd/res/ayuda.txt"); if (ui_prompt("Abrir", "Ruta del archivo:", n, 240)) load(n); } else if (i == 2) save(0); else if (i == 3) save(1); else if (i == 4) print_(); } else { hit(e.x, e.y); sel = cur; drag = 1; int nc = ui_clicks(&e);   /* 2 clics: la palabra; 3: todo */
+        else if (e.type == EV_DOWN) { if (e.y < TB) { int i = ui_barra_en(bt, 5, 72, 4, e.x); if (i == 0) { len = cur = top = 0; T[0] = 0; path[0] = 0; dirty = 0; sel = -1; title(); } else if (i == 1) { char n[256]; strcpy(n, path[0] ? path : "/rd/res/ayuda.txt"); if (ui_prompt("Abrir", "Ruta del archivo:", n, 240)) load(n); } else if (i == 2) save(0); else if (i == 3) save(1); else if (i == 4) print_(); } else { hit(e.x, e.y); sel = cur; drag = 1; int nc = ui_clicks(&e);   /* 2 clics: la palabra; 3: todo */
                 if (nc >= 3) { sel = 0; cur = len; drag = 0; } else if (nc == 2 && len) { int s = MIN(cur, len), q; if (s == len || !wch(T[s])) { if (s > 0) s--; } if (wch(T[s])) { while (s > 0 && wch(T[s - 1])) s--; q = s; while (q < len && wch(T[q])) q++; } else q = s + 1; sel = s; cur = q; drag = 0; } } }
         else if (e.type == EV_MOVE) { if (!drag) continue; hit(e.x, e.y); }
         else if (e.type == EV_UP) { drag = 0; if (sel == cur) sel = -1; }

@@ -26,8 +26,8 @@ int ui_edit_menu(zwin *w, zevent *e) { if (e->type != EV_DOWN || !(e->btn & 2) |
 int z_weekday(int y, int m, int d) { static const u8 t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4}; if (m < 3) y--; return (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d + 6) % 7; }
 const char *z_month(int m) { static const char *M[] = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"}; return tr(M[(m - 1) % 12]); }
 void z_fmt_time(const u32 *t, int h24, int secs, char *o, int cap) { int h = t[2]; if (h24) { if (secs) snprintf(o, cap, "%02d:%02u:%02u", h, t[1], t[0]); else snprintf(o, cap, "%02d:%02u", h, t[1]); } else { const char *ap = h < 12 ? "AM" : "PM"; h %= 12; if (!h) h = 12; if (secs) snprintf(o, cap, "%d:%02u:%02u %s", h, t[1], t[0], ap); else snprintf(o, cap, "%d:%02u %s", h, t[1], ap); } }
-void z_fmt_date(const u32 *t, int f, char *o, int cap) { static const char *WD[] = {"lun", "mar", "mie", "jue", "vie", "sab", "dom"}; int en = TH.lang == 1; const char *wd = tr(WD[z_weekday(t[5], t[4], t[3])]);
-    if (f == 0) o[0] = 0; else if (f == 2) { if (en) snprintf(o, cap, "%s %u", z_month(t[4]), t[3]); else snprintf(o, cap, "%u %s", t[3], z_month(t[4])); } else if (f == 3) snprintf(o, cap, "%u-%02u-%02u", t[5], t[4], t[3]); else if (f == 4) { if (en) snprintf(o, cap, "%s, %s %u", wd, z_month(t[4]), t[3]); else snprintf(o, cap, "%s %u %s", wd, t[3], z_month(t[4])); } else if (en) snprintf(o, cap, "%02u/%02u/%u", t[4], t[3], t[5]); else snprintf(o, cap, "%02u/%02u/%u", t[3], t[4], t[5]); }
+void z_fmt_date(const u32 *t, int f, char *o, int cap) { static const char *WD[] = {"lun", "mar", "mie", "jue", "vie", "sab", "dom"}; int en = TH.lang == L_EN; const char *pt = TH.lang == L_DE ? "." : ""; const char *wd = tr(WD[z_weekday(t[5], t[4], t[3])]);
+    if (f == 0) o[0] = 0; else if (f == 2) { if (en) snprintf(o, cap, "%s %u", z_month(t[4]), t[3]); else snprintf(o, cap, "%u%s %s", t[3], pt, z_month(t[4])); } else if (f == 3) snprintf(o, cap, "%u-%02u-%02u", t[5], t[4], t[3]); else if (f == 4) { if (en) snprintf(o, cap, "%s, %s %u", wd, z_month(t[4]), t[3]); else snprintf(o, cap, pt[0] ? "%s, %u%s %s" : "%s %u%s %s", wd, t[3], pt, z_month(t[4])); } else if (en) snprintf(o, cap, "%02u/%02u/%u", t[4], t[3], t[5]); else snprintf(o, cap, pt[0] ? "%02u.%02u.%u" : "%02u/%02u/%u", t[3], t[4], t[5]); }
 #if !defined(__arm__) && !defined(__i386__)
 enum { SIS = 6 };   /* la Escuela esta escrita en Rust: solo en el sistema de 64 bits */
 const char *const z_fams[] = {"Rescate", "Oficina", "Internet", "Multimedia", "Juegos", "Escuela", "Sistema"};
@@ -53,6 +53,7 @@ const zapp z_apps[] = {
 #if !defined(__arm__) && !defined(__i386__)
     {"Néctar","nectar",0xD97706,"N>",SIS},{"GPS","gps",0x15803D,"<o>",SIS},{"Cámara","camara",0x0891B2,"[o]",3},{"ESCAQUE","escaque",0xEA580C,"Aj",4},{"Llavero","llavero",0x0F766E,"o-",SIS},{"Contactos","contactos",0x0369A1,"(:",1},
     {"Matemáticas","mates",0x2563EB,"+-",5},{"Inglés","ingles",0xDC2626,"Aa",5},{"Lengua","lengua",0xC2570C,"Ñ",5},{"Geografía","geografia",0x047857,"()",5},{"Informática","informatica",0x7C3AED,"</",5},{"Juegos didácticos","didacticos",0xBE185D,"?!",5},   /* los seis, el mismo programa: rust/programas/escuela.rs */
+    {"Conversor a HTML","conversor",0x4F46E5,"{}",2},   /* una app web que trae el sistema: user/res/CONVERSOR.HTML */
     {"Actualizar Firefox","renueva",0xEA580C,"Ff",SIS},{"Firefox","polen",0xEA580C,"Ff",2},   /* los dos ultimos: solo salen en los menus si esta instalado (z_firefox) */
 #endif
 };
@@ -71,7 +72,7 @@ int z_make_shortcut(const char *target, const char *dir, char *made, int cap) { 
 /* acceso directo a un programa del sistema: "ZACCESO1\n/rd/bin/nectar" lo abre sin argumentos */
 int z_open_path(const char *p) { zdirent d; if (z_stat(p, &d)) return -2; { char t[400]; if (!z_shortcut_target(p, t, 400)) { if (z_stat(t, &d)) return -2; if (!strncmp(t, "/rd/bin/", 8)) return z_spawn(t, ""); p = t; char a[64]; if (d.is_dir) return z_spawn("/rd/bin/files", p); snprintf(a, 64, "/rd/bin/%s", z_app_for(p)); return z_spawn(a, p); } } char a[64]; if (d.is_dir) { snprintf(a, 64, "/rd/bin/files"); return z_spawn(a, p); } snprintf(a, 64, "/rd/bin/%s", z_app_for(p)); return z_spawn(a, p); }
 void z_notify(void) { ztheme t; z_theme_get(&t); z_theme_set(&t); }
-void z_flag(zwin *w, int x, int y, int lang) { if (!lang) { g_rect(w, x, y, 30, 20, 0xAA151B); g_rect(w, x, y + 5, 30, 10, 0xF1BF00); } else { for (int i = 0; i < 13; i++) g_rect(w, x, y + i * 20 / 13, 30, (i + 1) * 20 / 13 - i * 20 / 13, i & 1 ? 0xFFFFFF : 0xB22234); g_rect(w, x, y, 13, 11, 0x3C3B6E); for (int j = 0; j < 3; j++) for (int i = 0; i < 4; i++) g_rect(w, x + 2 + i * 3, y + 2 + j * 3, 1, 1, 0xFFFFFF); } g_frame(w, x, y, 30, 20, 0x111827); }
+void z_flag(zwin *w, int x, int y, int lang) { if (!lang) { g_rect(w, x, y, 30, 20, 0xAA151B); g_rect(w, x, y + 5, 30, 10, 0xF1BF00); } else if (lang == L_DE) { g_rect(w, x, y, 30, 7, 0x000000); g_rect(w, x, y + 7, 30, 7, 0xDD0000); g_rect(w, x, y + 14, 30, 6, 0xFFCC00); } else { for (int i = 0; i < 13; i++) g_rect(w, x, y + i * 20 / 13, 30, (i + 1) * 20 / 13 - i * 20 / 13, i & 1 ? 0xFFFFFF : 0xB22234); g_rect(w, x, y, 13, 11, 0x3C3B6E); for (int j = 0; j < 3; j++) for (int i = 0; i < 4; i++) g_rect(w, x + 2 + i * 3, y + 2 + j * 3, 1, 1, 0xFFFFFF); } g_frame(w, x, y, 30, 20, 0x111827); }
 /* ---------- PNG (capturas de pantalla): deflate con codigos Huffman fijos y LZ77 con tabla hash ---------- */
 typedef struct { u8 *p; long n, cap; u32 bb; int bc; } bw_t;
 static void bw_byte(bw_t *w, u8 b) { if (w->n == w->cap) { w->cap = w->cap * 2 + 65536; w->p = realloc(w->p, w->cap); } w->p[w->n++] = b; }
@@ -106,7 +107,8 @@ u32 *z_clip_get_img(int *w, int *h) { long n = SC2(16, 0, 0); if (n < 12) return
 int z_rules_load(void) { char *t = z_readfile(RULES, 0); int n = 0; z_guard(0, "*", 0);
     if (!t) { static const char *def[] = {"browser", "correo", "lumen", "apps"}; for (int i = 0; i < 4; i++) { z_guard(0, def[i], 1); n++; } return n; }
     for (char *p = t; p && *p; ) { char *e = strchr(p, '\n'); if (e) *e = 0; char *q = strchr(p, '='); if (q) { *q = 0; z_guard(0, p, atoi(q + 1)); n++; } p = e ? e + 1 : 0; } free(t); return n; }
-int z_rules_save(void) { zrule r[64]; int n = z_guard(1, r, 64); if (n < 0) return n; char b[64 * 32]; int l = 0; for (int i = 0; i < n; i++) l += snprintf(b + l, sizeof b - l, "%s=%u\n", r[i].name, r[i].pol); int e = z_writefile(RULES, b, l); z_sync(); return e; }
+int z_rules_save(void) { zrule r[256]; int n = z_guard(1, r, 256); if (n < 0) return n; char b[256 * 32]; int l = 0; zdirent d; int hay = !z_stat("/sys", &d); for (int i = 0; i < n; i++) { const char *q = r[i].name; if (!strncmp(q, "cam:", 4) || !strncmp(q, "mic:", 4)) q += 4; zwapp a; if (hay && !strncmp(q, "app.", 4) && z_wapp(q + 4, &a)) { z_guard(0, r[i].name, 0); continue; }   /* de una app que ya no esta */
+        l += snprintf(b + l, sizeof b - l, "%s=%u\n", r[i].name, r[i].pol); } int e = z_writefile(RULES, b, l); z_sync(); return e; }
 /* .NUE y .ANT: si se fue la luz mientras se cambiaba de version; al abrirlo se arregla (user/apps/renueva/cambio.c) */
 int z_firefox(void) { static const char *const X[] = {"ZPK", "NUE", "ANT"}; zdirent d; char p[40]; for (int i = 0; i < 3; i++) { snprintf(p, 40, "/sys/PROGRAMAS/FIREFOX.%s", X[i]); if (!z_stat(p, &d)) return 1; } return 0; }
 /* Firefox (Polen) guarda sus datos al cerrarse: antes de apagar o reiniciar se le pide que se cierre y se le espera, un minuto como mucho */
@@ -122,7 +124,8 @@ void z_firefox_fin(void) {
 /* "zpk.nombre": un paquete de programas de Linux, tal como lo anota la guardia de red */
 const char *z_app_name(const char *bin) { static char z[64], y[96]; if (!strncmp(bin, "cam:", 4) || !strncmp(bin, "mic:", 4)) { snprintf(y, 96, "%s (%s)", z_app_name(bin + 4), bin[0] == 'c' ? _("cámara") : _("micrófono")); return y; }   /* los permisos de camara y de microfono */
     if (bin[0] == '~') { snprintf(z, 64, _("%s (no es del sistema)"), bin + 1); return z; }   /* viene de una memoria */
-    if (!strncmp(bin, "zpk.", 4) && bin[4]) { strncpy0(z, bin + 4, 24); if (z[0] >= 'a' && z[0] <= 'z') z[0] &= ~32; return z; } for (int i = 0; i < z_napps; i++) if (!strcmp(z_apps[i].bin, bin)) return tr(z_apps[i].name); return strcmp(bin, "hora") ? bin : tr("Fecha y hora"); }
+    if (!strncmp(bin, "app.", 4)) { const char *n = z_wapp_nombre(bin + 4); strncpy0(z, n ? n : bin, 64); return z; } if (!strcmp(bin, "corola")) return tr("HTML sin instalar");   /* apps web */
+    if (!strncmp(bin, "zpk.", 4) && bin[4]) { strncpy0(z, bin + 4, 24); if (z[0] >= 'a' && z[0] <= 'z') z[0] &= ~32; return z; } for (int i = 0; i < z_napps; i++) if (!strcmp(z_apps[i].bin, bin)) return tr(z_apps[i].name); if (!strcmp(bin, "brcm")) return tr("WiFi Broadcom"); return strcmp(bin, "hora") ? bin : tr("Fecha y hora"); }
 
 /* pide una frase sin mostrarla (puntos en lugar de letras). 1 si se acepto */
 int z_pass_dialog(const char *title, const char *msg, char *buf, int cap) { zsys s; z_sysinfo(&s); int w = 480, h = 150; zwin *d = zw_new(title, (s.scr_w - w) / 2, (s.scr_h - h) / 2, w, h, WF_DECOR); if (!d) return 0;

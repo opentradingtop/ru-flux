@@ -1,23 +1,23 @@
 //! Lengua española: ortografía, tildes, sílabas, verbos, vocabulario, clases de palabras, frases y lecturas. Los datos, en `datos/lengua.txt`.
 //! Partir en sílabas y saber si una palabra lleva tilde lo hace el programa con las reglas; las pruebas lo comparan con palabras ya partidas a mano.
 use crate::ingles::{de, lectura, ordena, para, uno};
-use crate::{act, di, opciones, Actividad, Azar, Dibujo, Pregunta, Responde};
+use crate::{act, di, opciones, Actividad, Azar, Dibujo, Habla, Pregunta, Responde};
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 pub const DATOS: &str = include_str!("datos/lengua.txt");
 pub const ACTIVIDADES: &[Actividad] = &[
-    act("len.ortografia", "Ortografía", "Spelling", 8, 14),
-    act("len.tildes", "Las tildes", "Accents", 8, 14),
-    act("len.silabas", "Sílabas", "Syllables", 8, 12),
-    act("len.vocabulario", "Sinónimos y contrarios", "Synonyms and opposites", 8, 14),
-    act("len.confusas", "Palabras que se confunden", "Words that get mixed up", 8, 14),
-    act("len.verbos", "Verbos", "Verbs", 8, 14),
-    act("len.clases", "Clases de palabras", "Parts of speech", 8, 14),
-    act("len.frases", "Ordena la frase", "Put it in order", 8, 12),
-    act("len.sujeto", "Sujeto y predicado", "Subject and predicate", 10, 13),
-    act("len.lectura", "Lee y contesta", "Read and answer", 8, 14),
+    act("len.ortografia", "Ortografía", "Spelling", "Rechtschreibung", 8, 14),
+    act("len.tildes", "Las tildes", "Accents", "Die Akzente", 8, 14),
+    act("len.silabas", "Sílabas", "Syllables", "Silben", 8, 12),
+    act("len.vocabulario", "Sinónimos y contrarios", "Synonyms and opposites", "Synonyme und Gegenteile", 8, 14),
+    act("len.confusas", "Palabras que se confunden", "Words that get mixed up", "Verwechselbare Wörter", 8, 14),
+    act("len.verbos", "Verbos", "Verbs", "Verben", 8, 14),
+    act("len.clases", "Clases de palabras", "Parts of speech", "Wortarten", 8, 14),
+    act("len.frases", "Ordena la frase", "Put it in order", "Bring den Satz in Ordnung", 8, 12),
+    act("len.sujeto", "Sujeto y predicado", "Subject and predicate", "Subjekt und Prädikat", 10, 13),
+    act("len.lectura", "Lee y contesta", "Read and answer", "Lies und antworte", 8, 14),
 ];
 fn sin_tilde(c: char) -> char { match c { 'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', _ => c } }
 fn con_tilde(c: char) -> char { match c { 'a' => 'á', 'e' => 'é', 'i' => 'í', 'o' => 'ó', 'u' => 'ú', _ => c } }
@@ -61,18 +61,18 @@ pub fn tonica(p: &str) -> usize {
     if let Some(i) = s.iter().rposition(|x| x.chars().any(|c| "áéíóú".contains(c))) { return s.len() - i; }
     if s.len() < 2 { 1 } else if p.ends_with(|c: char| vocal(c) || c == 'n' || c == 's') { 2 } else { 1 }
 }
-fn clase(n: usize, es: bool) -> &'static str { match n { 1 => di(es, "aguda", "aguda (stress at the end)"), 2 => di(es, "llana", "llana (stress on the last but one)"), _ => di(es, "esdrújula", "esdrújula (stress before that)") } }
-fn por_que_tilde(p: &str, es: bool) -> String {
+fn clase(n: usize, idi: Habla) -> &'static str { match n { 1 => di(idi, "aguda", "aguda (stress at the end)", "aguda (Betonung am Ende)"), 2 => di(idi, "llana", "llana (stress on the last but one)", "llana (vorletzte Silbe betont)"), _ => di(idi, "esdrújula", "esdrújula (stress before that)", "esdrújula (davor betont)") } }
+fn por_que_tilde(p: &str, idi: Habla) -> String {
     let fin = p.chars().last().unwrap_or(' ');
     let ns = vocal(fin) || fin == 'n' || fin == 's';
     let c: Vec<char> = p.chars().collect();
     // hiato: i o u con tilde al lado de a, e, o
     let hiato = c.iter().enumerate().any(|(i, x)| "íú".contains(*x) && ((i > 0 && "aeo".contains(c[i - 1])) || (i + 1 < c.len() && "aeo".contains(c[i + 1]))));
-    if hiato { return di(es, "La i o la u fuerte junto a otra vocal lleva siempre tilde.", "A stressed i or u next to another vowel always has an accent.").to_string(); }
-    match tonica(p) { 1 => di(es, "Es aguda y acaba en vocal, n o s: lleva tilde.", "The stress is at the end and it ends in a vowel, n or s: it has an accent."), 2 if !ns || p.ends_with("ps") => di(es, "Es llana y no acaba en vocal, n o s: lleva tilde.", "The stress is on the last but one and it does not end in a vowel, n or s: it has an accent."), 2 => di(es, "Es llana.", "The stress is on the last but one."), _ => di(es, "Es esdrújula: todas llevan tilde.", "The stress is before the last two syllables: all of them have an accent.") }.to_string()
+    if hiato { return di(idi, "La i o la u fuerte junto a otra vocal lleva siempre tilde.", "A stressed i or u next to another vowel always has an accent.", "Ein betontes i oder u neben einem anderen Vokal hat immer einen Akzent.").to_string(); }
+    match tonica(p) { 1 => di(idi, "Es aguda y acaba en vocal, n o s: lleva tilde.", "The stress is at the end and it ends in a vowel, n or s: it has an accent.", "Die Betonung liegt am Ende, und das Wort endet auf Vokal, n oder s: mit Akzent."), 2 if !ns || p.ends_with("ps") => di(idi, "Es llana y no acaba en vocal, n o s: lleva tilde.", "The stress is on the last but one and it does not end in a vowel, n or s: it has an accent.", "Die vorletzte Silbe ist betont, und das Wort endet nicht auf Vokal, n oder s: mit Akzent."), 2 => di(idi, "Es llana.", "The stress is on the last but one.", "Die vorletzte Silbe ist betont."), _ => di(idi, "Es esdrújula: todas llevan tilde.", "The stress is before the last two syllables: all of them have an accent.", "Die Betonung liegt vor den letzten beiden Silben: immer mit Akzent.") }.to_string()
 }
-pub const PERSONAS: [(&str, &str); 6] = [("yo", "I"), ("tú", "you"), ("ella", "she"), ("nosotros", "we"), ("vosotros", "you (plural)"), ("ellos", "they")];
-const TIEMPOS: [(&str, &str, &str, u32); 6] = [("presente", "hoy", "present: today", 8), ("pasado", "ayer", "past: yesterday", 9), ("futuro", "mañana", "future: tomorrow", 9), ("imperfecto", "antes, siempre", "imperfect: I used to...", 11), ("condicional", "si pudiera", "conditional: I would...", 12), ("subjuntivo", "ojalá", "subjunctive: I wish...", 12)];
+pub const PERSONAS: [(&str, &str, &str); 6] = [("yo", "I", "ich"), ("tú", "you", "du"), ("ella", "she", "sie"), ("nosotros", "we", "wir"), ("vosotros", "you (plural)", "ihr"), ("ellos", "they", "sie, Mehrzahl")];
+const TIEMPOS: [(&str, &str, &str, u32, &str); 6] = [("presente", "hoy", "present: today", 8, "Gegenwart: heute"), ("pasado", "ayer", "past: yesterday", 9, "Vergangenheit: gestern"), ("futuro", "mañana", "future: tomorrow", 9, "Zukunft: morgen"), ("imperfecto", "antes, siempre", "imperfect: I used to...", 11, "Imperfekt: früher immer"), ("condicional", "si pudiera", "conditional: I would...", 12, "Konditional: ich würde..."), ("subjuntivo", "ojalá", "subjunctive: I wish...", 12, "Subjunktiv: hoffentlich")];
 /// La forma de un verbo regular.
 pub fn conjuga(v: &str, tiempo: &str, persona: usize) -> Option<String> {
     let raiz = v.get(..v.len().checked_sub(2)?)?;
@@ -89,22 +89,22 @@ pub fn conjuga(v: &str, tiempo: &str, persona: usize) -> Option<String> {
     };
     Some(format!("{raiz}{}", t.get(persona)?))
 }
-pub fn pregunta(a: &str, edad: u32, nivel: u32, es: bool, r: &mut Azar) -> Option<Pregunta> {
+pub fn pregunta(a: &str, edad: u32, nivel: u32, idi: Habla, r: &mut Azar) -> Option<Pregunta> {
     let nada = |pide: &str, grande: String, responde: Responde, explica: String| Some(Pregunta { pide: pide.to_string(), grande, dibujo: Dibujo::Nada, responde, explica });
     let hueco = |clase: &str, r: &mut Azar| -> Option<Pregunta> {
-        let v = de(DATOS, clase, 6);
+        let v = de(DATOS, clase, 7);
         let g = uno(&v, edad, r);
         let mut o = g[3].split(';').map(String::from);
         let b = o.next()?;
-        Some(Pregunta { pide: di(es, "¿Qué falta en la frase?", "What is missing?").to_string(), grande: g[2].to_string(), dibujo: Dibujo::Nada, responde: opciones(b, o.collect(), r), explica: g[if es { 4 } else { 5 }].to_string() })
+        Some(Pregunta { pide: di(idi, "¿Qué falta en la frase?", "What is missing?", "Was fehlt im Satz?").to_string(), grande: g[2].to_string(), dibujo: Dibujo::Nada, responde: opciones(b, o.collect(), r), explica: g[[4, 5, 6][idi as usize]].to_string() })
     };
     match a {
         "ortografia" => {
             let v = de(DATOS, "ort", 6);
             let p = uno(&v, edad, r);
-            let regla = de(DATOS, "reg", 4).into_iter().find(|x| x[1] == p[5]).map(|x| x[if es { 2 } else { 3 }]).unwrap_or("");
+            let regla = de(DATOS, "reg", 5).into_iter().find(|x| x[1] == p[5]).map(|x| x[2 + idi as usize]).unwrap_or("");
             let bien = p[2].replace('_', p[3]);
-            nada(di(es, "¿Qué letra falta?", "Which letter is missing?"), p[2].to_string(), opciones(p[3].to_string(), alloc::vec![p[4].to_string()], r), if regla.is_empty() { bien } else { format!("{bien}. {regla}") })
+            nada(di(idi, "¿Qué letra falta?", "Which letter is missing?", "Welcher Buchstabe fehlt?"), p[2].to_string(), opciones(p[3].to_string(), alloc::vec![p[4].to_string()], r), if regla.is_empty() { bien } else { format!("{bien}. {regla}") })
         }
         "tildes" => {
             if edad >= 10 && r.n(3) == 0 { return hueco("dia", r); }
@@ -117,15 +117,15 @@ pub fn pregunta(a: &str, edad: u32, nivel: u32, es: bool, r: &mut Azar) -> Optio
             r.baraja(&mut m);
             m.truncate(2);
             m.insert(0, limpia.iter().collect());
-            nada(di(es, "¿Cuál está bien escrita?", "Which one is spelled correctly?"), String::new(), opciones(p[2].to_string(), m, r), format!("{}. {}", p[2], por_que_tilde(p[2], es)))
+            nada(di(idi, "¿Cuál está bien escrita?", "Which one is spelled correctly?", "Welches ist richtig geschrieben?"), String::new(), opciones(p[2].to_string(), m, r), format!("{}. {}", p[2], por_que_tilde(p[2], idi)))
         }
         "silabas" => {
             let v = de(DATOS, "sil", 4);
             let p = uno(&v, edad, r);
             let (junta, n) = (p[2].replace('-', ""), p[2].split('-').count());
             let fuerte: usize = p[3].parse().unwrap_or(2);
-            if edad >= 9 && r.n(2) == 0 { return nada(di(es, "¿Qué clase de palabra es, según su sílaba fuerte?", "What kind of word is it, by its stressed syllable?"), junta, { let m = (1..=3).filter(|&x| x != fuerte).map(|x| clase(x, es).to_string()).collect(); opciones(clase(fuerte, es).to_string(), m, r) }, format!("{}: {}", p[2], clase(fuerte, es))); }
-            nada(di(es, "¿Cuántas sílabas tiene?", "How many syllables does it have?"), junta, { let m = [n + 1, n.saturating_sub(1), n + 2].iter().filter(|&&x| x > 0).map(|x| x.to_string()).collect(); opciones(n.to_string(), m, r) }, p[2].to_string())
+            if edad >= 9 && r.n(2) == 0 { return nada(di(idi, "¿Qué clase de palabra es, según su sílaba fuerte?", "What kind of word is it, by its stressed syllable?", "Was für ein Wort ist es, nach seiner betonten Silbe?"), junta, { let m = (1..=3).filter(|&x| x != fuerte).map(|x| clase(x, idi).to_string()).collect(); opciones(clase(fuerte, idi).to_string(), m, r) }, format!("{}: {}", p[2], clase(fuerte, idi))); }
+            nada(di(idi, "¿Cuántas sílabas tiene?", "How many syllables does it have?", "Wie viele Silben hat es?"), junta, { let m = [n + 1, n.saturating_sub(1), n + 2].iter().filter(|&&x| x > 0).map(|x| x.to_string()).collect(); opciones(n.to_string(), m, r) }, p[2].to_string())
         }
         "vocabulario" => {
             let igual = r.n(2) == 0;
@@ -135,7 +135,7 @@ pub fn pregunta(a: &str, edad: u32, nivel: u32, es: bool, r: &mut Azar) -> Optio
             // las malas: de otros renglones de la misma clase, y en los sinónimos se cuela a veces su contrario
             let mut m: Vec<String> = v.iter().filter(|q| q[2] != p[2] && q[3] != p[3] && ![q[2], q[3]].contains(&x) && ![q[2], q[3]].contains(&y)).map(|q| q[2 + r.n(2)].to_string()).collect();
             r.baraja(&mut m);
-            nada(if igual { di(es, "¿Cuál significa casi lo mismo?", "Which one means almost the same?") } else { di(es, "¿Cuál es lo contrario?", "Which one is the opposite?") }, x.to_string(), opciones(y.to_string(), m, r), format!("{x} {} {y}", if igual { "=" } else { di(es, "es lo contrario de", "is the opposite of") }))
+            nada(if igual { di(idi, "¿Cuál significa casi lo mismo?", "Which one means almost the same?", "Welches bedeutet fast dasselbe?") } else { di(idi, "¿Cuál es lo contrario?", "Which one is the opposite?", "Welches ist das Gegenteil?") }, x.to_string(), opciones(y.to_string(), m, r), format!("{x} {} {y}", if igual { "=" } else { di(idi, "es lo contrario de", "is the opposite of", "ist das Gegenteil von") }))
         }
         "confusas" => hueco("hom", r),
         "verbos" => {
@@ -150,22 +150,22 @@ pub fn pregunta(a: &str, edad: u32, nivel: u32, es: bool, r: &mut Azar) -> Optio
                 (v.to_string(), t, conjuga(v, t, persona)?)
             };
             let t = TIEMPOS.iter().find(|t| t.0 == tiempo)?;
-            let (pes, pen) = PERSONAS[persona];
-            let pide = if es { format!("Escribe el verbo «{verbo}» en {} ({})", t.0, t.1) } else { format!("Write the verb \"{verbo}\" in the {}", t.2) };
-            nada(&pide, if es { format!("{pes} ...") } else { format!("{pes} ({pen}) ...") }, Responde::Escribe { vale: alloc::vec![forma.clone(), format!("{pes} {forma}")] }, format!("{pes} {forma}"))
+            let (pes, pen, pde) = PERSONAS[persona];
+            let pide = match idi { Habla::Es => format!("Escribe el verbo «{verbo}» en {} ({})", t.0, t.1), Habla::En => format!("Write the verb \"{verbo}\" in the {}", t.2), Habla::De => format!("Schreib das Verb „{verbo}“ ({})", t.4) };
+            nada(&pide, match idi { Habla::Es => format!("{pes} ..."), Habla::En => format!("{pes} ({pen}) ..."), Habla::De => format!("{pes} ({pde}) ...") }, Responde::Escribe { vale: alloc::vec![forma.clone(), format!("{pes} {forma}")] }, format!("{pes} {forma}"))
         }
         "clases" => {
-            const C: [(&str, &str, u32); 8] = [("sustantivo", "noun", 8), ("verbo", "verb", 8), ("adjetivo", "adjective", 8), ("determinante", "determiner", 9), ("adverbio", "adverb", 10), ("pronombre", "pronoun", 10), ("preposición", "preposition", 11), ("conjunción", "conjunction", 11)];
+            const C: [(&str, &str, u32, &str); 8] = [("sustantivo", "noun", 8, "Nomen"), ("verbo", "verb", 8, "Verb"), ("adjetivo", "adjective", 8, "Adjektiv"), ("determinante", "determiner", 9, "Artikel oder Begleiter"), ("adverbio", "adverb", 10, "Adverb"), ("pronombre", "pronoun", 10, "Pronomen"), ("preposición", "preposition", 11, "Präposition"), ("conjunción", "conjunction", 11, "Konjunktion")];
             let v = de(DATOS, "cla", 4);
             let p = uno(&v, edad, r);
-            let n = |c: &(&str, &str, u32)| if es { c.0 } else { c.1 }.to_string();
+            let n = |c: &(&str, &str, u32, &str)| di(idi, c.0, c.1, c.3).to_string();
             let b = C.iter().find(|c| c.0 == p[3])?;
             let mut m: Vec<String> = C.iter().filter(|c| c.0 != p[3] && c.2 <= edad.max(9)).map(n).collect();
             r.baraja(&mut m);
             let palabra = p[2].split(['[', ']']).nth(1)?;
-            nada(&if es { format!("¿Qué clase de palabra es «{palabra}»?") } else { format!("What part of speech is \"{palabra}\"?") }, p[2].replace(['[', ']'], ""), opciones(n(b), m, r), format!("«{palabra}»: {}", n(b)))
+            nada(&match idi { Habla::Es => format!("¿Qué clase de palabra es «{palabra}»?"), Habla::En => format!("What part of speech is \"{palabra}\"?"), Habla::De => format!("Welche Wortart ist „{palabra}“?") }, p[2].replace(['[', ']'], ""), opciones(n(b), m, r), format!("«{palabra}»: {}", n(b)))
         }
-        "frases" => { let v = de(DATOS, "fra", 4); let f = uno(&v, edad, r); Some(ordena(f[2], di(es, "Pon las palabras en orden", "Put the words in order"), String::new(), f[2].to_string(), r)) }
+        "frases" => { let v = de(DATOS, "fra", 4); let f = uno(&v, edad, r); Some(ordena(f[2], di(idi, "Pon las palabras en orden", "Put the words in order", "Bring die Wörter in die richtige Reihenfolge"), String::new(), f[2].to_string(), r)) }
         "sujeto" => {
             let v = de(DATOS, "suj", 4);
             let p = uno(&v, edad, r);
@@ -174,7 +174,7 @@ pub fn pregunta(a: &str, edad: u32, nivel: u32, es: bool, r: &mut Azar) -> Optio
             // trozos que no lo son: la primera palabra sola y la última
             let frase = format!("{} {}.", p[2], p[3]);
             let ultima = p[3].rsplit(' ').next().unwrap_or("").to_string();
-            nada(if suj { di(es, "¿Cuál es el sujeto (quién lo hace)?", "Which is the subject (who does it)?") } else { di(es, "¿Cuál es el predicado (lo que se dice)?", "Which is the predicate (what is said)?") }, frase, opciones(b.to_string(), alloc::vec![m.to_string(), ultima], r), format!("{} | {}", p[2], p[3]))
+            nada(if suj { di(idi, "¿Cuál es el sujeto (quién lo hace)?", "Which is the subject (who does it)?", "Was ist das Subjekt (wer tut es)?") } else { di(idi, "¿Cuál es el predicado (lo que se dice)?", "Which is the predicate (what is said)?", "Was ist das Prädikat (was wird gesagt)?") }, frase, opciones(b.to_string(), alloc::vec![m.to_string(), ultima], r), format!("{} | {}", p[2], p[3]))
         }
         "lectura" => lectura(DATOS, edad, r),
         _ => None,
@@ -201,10 +201,10 @@ mod pruebas {
     #[test]
     fn los_datos_estan_bien_escritos() {
         let mut vistas = HashSet::new();
-        let reglas: HashSet<&str> = de(DATOS, "reg", 4).iter().map(|x| x[1]).collect();
+        let reglas: HashSet<&str> = de(DATOS, "reg", 5).iter().map(|x| x[1]).collect();
         for l in DATOS.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let p: Vec<&str> = l.split('|').collect();
-            let campos = match p[0] { "ort" | "dia" | "hom" => 6, "reg" | "sin" | "ant" | "cla" | "suj" | "fra" | "lec" | "q" | "sil" => 4, "til" | "reg2" => 3, "irr" => 10, x => panic!("{x}: {l}") };
+            let campos = match p[0] { "ort" => 6, "dia" | "hom" => 7, "reg" => 5, "sin" | "ant" | "cla" | "suj" | "fra" | "lec" | "q" | "sil" => 4, "til" | "reg2" => 3, "irr" => 10, x => panic!("{x}: {l}") };
             assert_eq!(p.len(), campos, "{l}");
             assert!(p.iter().all(|c| c.trim() == *c), "{l}");
             match p[0] {

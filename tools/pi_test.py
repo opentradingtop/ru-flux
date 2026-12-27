@@ -119,10 +119,12 @@ def main():
         assert (w, h) == (480, 320), f'la pantalla mide {w}x{h}, no 480x320'
         print('ok  arranque y pantalla de inicio a 480x320', flush=True)
         m = pi.mark(); pi.tap(130, 140)   # tarjeta "Administrador"
-        t0 = time.time(); tapped = False
-        while time.time() - t0 < 90:   # sin /sys no se puede guardar un PIN y entra directamente
+        t0 = time.time(); tapped = sin = False
+        while time.time() - t0 < 90:   # sin /sys no se puede guardar un PIN: a los diez segundos ofrece entrar sin la memoria
             with pi.lock: new = pi.log[m:]
             if any('sesion: escritorio' in l for l in new): break
+            if not sin and any('la memoria del sistema tarda' in l for l in new):
+                time.sleep(1); pi.shot('pi-2-sin-tarjeta'); pi.tap(240, 240); sin = True   # "Entrar sin la memoria"
             if not tapped and any('crear pin' in l for l in new):
                 time.sleep(1); pi.shot('pi-2-pin'); pi.tap(128, 228); tapped = True   # "Ahora no"
             time.sleep(0.2)

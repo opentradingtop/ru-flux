@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """TCP con redes como las de verdad (tools/cable.py), en QEMU: servidores que piden paquetes pequenos, routers que no dejan pasar los grandes
-(avisando o en silencio), retrasos, desorden y perdidas.   tools/tcp_test.py CARPETA [caso...]
+(avisando o en silencio), retrasos, desorden y perdidas.   tools/tcp_test.py CARPETA [caso...]   (TARJETA=nforce: con la de los MacBook, si ese QEMU la lleva)
 Necesita build/polen/PRUEBA.ZPK (tools/pruebas/polen/paquete.sh); sin el solo se hace la prueba del orden, que corre en este equipo."""
 import hashlib, http.server, os, random, re, shutil, subprocess, sys, threading
 AQUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, AQUI); from cable import Cable

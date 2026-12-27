@@ -19,4 +19,7 @@ int main(void) { C = calloc(RN * CN, sizeof *C); V = malloc(RN * CN * sizeof *V)
   chk("=AÑO(D1)","2026"); chk("=MES(D1)","3"); chk("=DIA(D1)","15"); chk("=DIAS(\"20/03/2026\";D1)","5"); chk("=FECHA(2026;2;30)","02/03/2026"); chk("=HOY()","22/11/2026"); chk("=DIASEM(\"22/11/2026\")","1");
   chk("=REDONDEAR(PAGO(0,05/12;12;1000);2)","-85.61"); chk("=RESIDUO(-7;3)","2"); chk("=REDONDEAR.MAS(2,121;2)","2.13"); chk("=REDONDEAR.MENOS(-2,129;2)","-2.12"); chk("=TRUNCAR(3,99)","3"); chk("=MULTIPLO.SUPERIOR(7;5)","10"); chk("=MULTIPLO.INFERIOR(7;5)","5");
   chk("=LOG(8;2)","3"); chk("=LOG10(1000)","3"); chk("=GRADOS(PI())","180"); chk("=SIGNO(-3)","-1"); chk("=ABS(-2)+RAIZ(16)","6"); chk("=POTENCIA(2;10)","1024"); chk("=SUMA(A1:A3)*2&\" euros\"","120 euros"); chk("=NOEXISTE(1)","#NOMBRE");
+  /* en aleman: sus nombres y sus fechas; y lo escrito en espanol sigue valiendo */
+  TH.lang = L_DE; chk("=SUMME(1,5;2)","3.5"); chk("=WENN(WAHR;1,5;0)","1.5"); chk("=WENN(FALSCH;1;2)","2"); chk("=DATUM(2026;2;30)","02.03.2026"); chk("=HEUTE()","22.11.2026"); chk("=JAHR(\"15.03.2026\")","2026"); chk("=LINKS(\"Hallo Welt\";5)","Hallo"); chk("=MITTELWERT(1;2;6)","3");
+  chk("=WOCHENTAG(\"22.11.2026\")","1"); chk("=KGRÖSSTE(A1:A3;1)","30"); chk("=GROSS(\"größe\")","GRÖßE"); chk("=SUMA(1,5;2)","3.5"); chk("=SVERWEIS(\"Luis\";E1:F2;2;FALSCH)","200"); chk("=RUNDEN(2,345;2)","2.35");
   printf("%d fallos\n", fails); return fails != 0; }

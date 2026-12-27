@@ -10,9 +10,9 @@
 """
 import os, shutil, subprocess, sys
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
+FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
 def M(b, i386):
-    fam = [[x for x in l if not i386 or x not in ('navjs', 'jsconsola', 'nectar', 'gps', 'camara', 'escaque', 'contactos', 'llavero')] for l in FAM if not i386 or 'mates' not in l]
+    fam = [[x for x in l if not i386 or x not in ('navjs', 'jsconsola', 'nectar', 'gps', 'camara', 'escaque', 'contactos', 'llavero', 'conversor')] for l in FAM if not i386 or 'mates' not in l]
     f = [i for i, l in enumerate(fam) if b in l][0]; L = fam[f]; i = L.index(b); MH = 42 + (len(fam) + 3) * 28 + 14; MY = 800 - 36 - MH - 2
     y0 = max(42, min(42 + f * 28, MH - 6 - len(L) * 28)); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
     return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:1.5']

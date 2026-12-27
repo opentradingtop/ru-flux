@@ -2,7 +2,8 @@
 // Habla por /run/user/1000/zunzun, una orden por linea. Recibe: "abrir URL", "ventana [URL]", "imprimir URL", "lugar ..." (ver abajo), "revisar", "vuelta". Envia: "listo", "actualizar", "imprimir RUTA.pdf", "lugar si|no", "log TEXTO".
 (function () {
   "use strict";
-  const CASA = "/zunzun/rd/tmp/polen/", ES = @ES@, NINOS = @NINOS@;   // NINOS: null, o en el modo niños las webs permitidas y las páginas de inicio y de «esta no» (polen/ninos.c)
+  const CASA = "/zunzun/rd/tmp/polen/", LENGUA = @LENGUA@, NINOS = @NINOS@;   // NINOS: null, o en el modo niños las webs permitidas y las páginas de inicio y de «esta no» (polen/ninos.c)
+  const T = (es, en, de) => [es, en, de][LENGUA];   // el idioma del sistema
   const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
   const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
   const IOUtils = Cu.getGlobalForObject(Services).IOUtils, SISTEMA = Services.scriptSecurityManager.getSystemPrincipal();
@@ -74,11 +75,11 @@
     const P = H.print.bind(H), G = H.getPrintDestinations.bind(H);
     const D = H._doPrint.bind(H); H._doPrint = async (a, b) => { try { return await D(a, b); } catch (e) { r = null; log("al componer: " + e); throw e; } };
     H.print = async s => { const ok = await P(s); if (ok && r) entrega(r); return ok; };
-    H.getPrintDestinations = async () => { const q = await G(), d = q.destinations.find(x => x.value == PDF); if (d) { delete d.nameId; d.name = ES ? "Impresora o PDF" : "Printer or PDF"; q.destinations = [d]; q.selectedPrinter = d; } return q; };
+    H.getPrintDestinations = async () => { const q = await G(), d = q.destinations.find(x => x.value == PDF); if (d) { delete d.nameId; d.name = T("Impresora o PDF", "Printer or PDF", "Drucker oder PDF"); q.destinations = [d]; q.selectedPrinter = d; } return q; };
     const E = win.document.getElementById("open-dialog-link"); if (E) E.style.display = "none";   // no hay otro dialogo del sistema que el nuestro
     // este panel solo compone las paginas: la impresora o el PDF se eligen despues, en nuestro dialogo. Se dice aqui y se quita una lista de una sola cosa
-    const S = win.document.getElementById("destination"); if (S) { for (const x of [...S.children]) x.hidden = x.style.display = "none"; const n = S.appendChild(win.document.createElement("p")); n.style.margin = "0"; n.textContent = ES ? "La impresora, o guardar como PDF, se elige en la ventana siguiente." : "You choose the printer, or save as PDF, in the next window."; }
-    const B = win.customElements.get("print-button"); if (B) B.prototype.update = function () { this.removeAttribute("data-l10n-id"); this.textContent = ES ? "Imprimir…" : "Print…"; };
+    const S = win.document.getElementById("destination"); if (S) { for (const x of [...S.children]) x.hidden = x.style.display = "none"; const n = S.appendChild(win.document.createElement("p")); n.style.margin = "0"; n.textContent = T("La impresora, o guardar como PDF, se elige en la ventana siguiente.", "You choose the printer, or save as PDF, in the next window.", "Den Drucker oder das Speichern als PDF wählst du im nächsten Fenster."); }
+    const B = win.customElements.get("print-button"); if (B) B.prototype.update = function () { this.removeAttribute("data-l10n-id"); this.textContent = T("Imprimir…", "Print…", "Drucken…"); };
   }
   Services.obs.addObserver(win => { try { if (win.location.href == "chrome://global/content/print.html") win.addEventListener("DOMContentLoaded", () => { try { dialogo(win); } catch (e) { log("dialogo: " + e); } }, { capture: true, once: true }); } catch (e) {} }, "chrome-document-global-created");
   // un PDF abierto en Firefox se imprime tal cual, con los campos rellenos, y no la imagen de sus paginas
@@ -98,14 +99,13 @@
   }
 
   // ----- actualizar: este Firefox viene sin actualizador y lo que da Mozilla para Linux aqui no funciona. Lo hace Ru Flux (user/apps/renueva.c) -----
-  const T = (es, en) => ES ? es : en;
-  function avisa(caja, id, texto) {
+  function avisa(caja, id, texto, boton) {
     if (caja.getNotificationWithValue(id)) return;
-    caja.appendNotification(id, { label: texto, priority: caja.PRIORITY_INFO_HIGH }, [{ label: T("Buscar actualización", "Check for updates"), callback: () => { di("actualizar"); } }]).then(() => log("aviso " + id), e => log("aviso: " + e));
+    caja.appendNotification(id, { label: texto, priority: caja.PRIORITY_INFO_HIGH }, [{ label: boton || T("Buscar actualización", "Check for updates", "Nach Update suchen"), callback: () => { di("actualizar"); } }]).then(() => log("aviso " + id), e => log("aviso: " + e));
   }
-  const MOZILLA = () => T("Lo que se descarga en esta página no funciona en Ru Flux: es para otros Linux. Firefox se actualiza desde aquí.", "What this page downloads does not work on Ru Flux: it is for other Linux systems. Firefox is updated from here.");
-  const recuerda = () => { const w = ventana(); if (w) avisa(w.gNotificationBox, "zunzun-revisar", T("Hace más de un mes que no se busca una versión nueva de Firefox. Las nuevas traen arreglos de seguridad.", "It has been over a month since Firefox was last checked for a new version. New versions bring security fixes.")); };
-  const vuelta = () => { const w = ventana(); if (w) w.gNotificationBox.appendNotification("zunzun-vuelta", { label: T("La versión de Firefox que se puso no llegó a abrirse, así que Ru Flux ha vuelto a la anterior, que sí funciona. Tus marcadores y contraseñas están como estaban.", "The version of Firefox that was put in place did not open, so Ru Flux has gone back to the previous one, which works. Your bookmarks and passwords are as they were."), priority: w.gNotificationBox.PRIORITY_INFO_HIGH }, []).then(() => log("aviso vuelta"), e => log("aviso: " + e)); };
+  const MOZILLA = () => T("Lo que se descarga en esta página no funciona en Ru Flux: es para otros Linux. Firefox se actualiza desde aquí.", "What this page downloads does not work on Ru Flux: it is for other Linux systems. Firefox is updated from here.", "Was diese Seite herunterlädt, läuft nicht unter Ru Flux: Es ist für andere Linux-Systeme. Firefox wird von hier aus aktualisiert.");
+  const recuerda = () => { const w = ventana(); if (w) avisa(w.gNotificationBox, "zunzun-revisar", T("Hace más de un mes que no se busca una versión nueva de Firefox. Las nuevas traen arreglos de seguridad.", "It has been over a month since Firefox was last checked for a new version. New versions bring security fixes.", "Seit über einem Monat wurde nicht mehr nach einer neuen Firefox-Version gesucht. Neue Versionen beheben Sicherheitslücken.")); };
+  const vuelta = () => { const w = ventana(); if (w) w.gNotificationBox.appendNotification("zunzun-vuelta", { label: T("La versión de Firefox que se puso no llegó a abrirse, así que Ru Flux ha vuelto a la anterior, que sí funciona. Tus marcadores y contraseñas están como estaban.", "The version of Firefox that was put in place did not open, so Ru Flux has gone back to the previous one, which works. Your bookmarks and passwords are as they were.", "Die eingesetzte Firefox-Version ließ sich nicht öffnen, deshalb ist Ru Flux zur vorherigen zurückgekehrt, die funktioniert. Deine Lesezeichen und Passwörter sind unverändert."), priority: w.gNotificationBox.PRIORITY_INFO_HIGH }, []).then(() => log("aviso vuelta"), e => log("aviso: " + e)); };
   const daFirefox = u => { try { return /(^|\.)firefox\.com$/.test(u.host) || (/^(www\.)?mozilla\.org$/.test(u.host) && /\/firefox(\/|$)/.test(u.filePath)); } catch (e) { return false; } };
   // en el modo niños, si una pagina no se abre porque no esta en la lista, se explica con palabras en vez de con un error
   const fuera = u => { try { return /^https?$/.test(u.scheme) && !NINOS.todo && !NINOS.webs.some(d => u.host == d || u.host.endsWith("." + d)); } catch (e) { return false; } };
@@ -119,8 +119,10 @@
     if (NINOS) { guarda(w); return; }
     w.gBrowser.addTabsProgressListener({ onLocationChange(b, p, r, u) { if (p.isTopLevel && daFirefox(u)) setTimeout(() => { try { if (daFirefox(b.currentURI)) avisa(w.gBrowser.getNotificationBox(b), "zunzun-mozilla", MOZILLA()); } catch (e) { log("aviso: " + e); } }, 500); } });
   }
+  // en aleman y sin su idioma (el paquete solo trae espanol e ingles): se ofrece traerlo
+  const sinAleman = () => { const w = ventana(); if (w && LENGUA == 2 && !NINOS && !Services.locale.availableLocales.includes("de")) avisa(w.gNotificationBox, "zunzun-aleman", "Firefox gibt es auch auf Deutsch: Ru Flux lädt die Sprache von Mozilla (ein halbes Megabyte).", "Deutsch laden"); };
   function acerca(win) {   // Acerca de Firefox: donde otros llevan el boton de actualizar
-    const c = win.document.getElementById("updateBox"); if (!c || c.firstElementChild) return; const b = win.document.createXULElement("button"); b.id = "zunzunActualizar"; b.setAttribute("label", T("Buscar actualizaciones…", "Check for updates…"));
+    const c = win.document.getElementById("updateBox"); if (!c || c.firstElementChild) return; const b = win.document.createXULElement("button"); b.id = "zunzunActualizar"; b.setAttribute("label", T("Buscar actualizaciones…", "Check for updates…", "Nach Updates suchen…"));
     b.addEventListener("command", () => { di("actualizar"); win.close(); }); c.append(b); log("acerca con boton");
   }
   Services.obs.addObserver(win => { try { if (win.location.href == "chrome://browser/content/aboutDialog.xhtml") win.addEventListener("load", () => { try { acerca(win); } catch (e) { log("acerca: " + e); } }, { once: true }); } catch (e) {} }, "chrome-document-global-created");
@@ -131,7 +133,7 @@
     const t = Cc["@mozilla.org/network/socket-transport-service;1"].getService(Ci.nsISocketTransportService).createUnixDomainTransport(f);
     sal = t.openOutputStream(0, 0, 0); const e = t.openInputStream(0, 0, 0).QueryInterface(Ci.nsIAsyncInputStream), hilo = Services.tm.mainThread;
     e.asyncWait({ onInputStreamReady(s) { let n; try { n = s.available(); } catch (x) { return; } if (n) { const b = Cc["@mozilla.org/binaryinputstream;1"].createInstance(Ci.nsIBinaryInputStream); b.setInputStream(s); resto += b.readBytes(n); } for (let i; (i = resto.indexOf("\n")) >= 0;) { const l = resto.slice(0, i); resto = resto.slice(i + 1); try { orden(l); } catch (x) { log(l + ": " + x); } } s.asyncWait(this, 0, 0, hilo); } }, 0, 0, hilo);
-    di("listo");
+    di("listo"); if (LENGUA == 2) setTimeout(() => { try { log("idioma " + Services.locale.appLocaleAsBCP47); sinAleman(); } catch (e) { log("idioma: " + e); } }, 3000);
   }
   Services.obs.addObserver(w => { try { navegador(w); if (!listo) { listo = true; conecta(); anota(w.gBrowser.selectedBrowser); } } catch (e) { log(e); } }, "browser-delayed-startup-finished");
   // papel y opciones de partida: los fondos de color se imprimen y no se anade la direccion de la pagina al borde
@@ -139,5 +141,6 @@
   defaultPref(K + "print_bgcolor", true); defaultPref(K + "print_bgimages", true); defaultPref(K + "print_paper_id", "@PAPEL@");
   for (const x of ["header", "footer"]) for (const y of ["left", "center", "right"]) defaultPref(K + "print_" + x + y, "");
   defaultPref("pdfjs.printResolution", 300);
+  defaultPref("extensions.startupScanScopes", 4);   // que mire en cada arranque si hay un idioma nuevo: si no, solo lo hace al cambiar de version y el aleman recien traido no saldria
   defaultPref("browser.startup.couldRestoreSession.count", -1);   // sin la barra que propone recuperar pestanas
 })();

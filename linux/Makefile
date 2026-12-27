@@ -13,6 +13,8 @@ $(O)/obj:
 $(O)/obj/%.o: user/lib/%.c user/lib/z.h | $(O)/obj
 	$(CC) $(ZCF) -c $< -o $@
 $(O)/obj/i18n.o: user/lib/i18n_tab.h
+user/lib/i18n_tab.h: tools/traducciones.tsv tools/mki18n.py
+	python3 -I tools/mki18n.py --tabla $@
 $(O)/obj/remoto.o: user/apps/remoto.c $(wildcard user/apps/remoto/*.c user/apps/remoto/*.h) user/lib/z.h user/lib/version.h | $(O)/obj
 	$(CC) $(ZCF) -Dmain=z_app_main -c $< -o $@
 $(O)/obj/zlinux.o: linux/zlinux.c | $(O)/obj

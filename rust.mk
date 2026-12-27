@@ -11,7 +11,7 @@ R := $(B)/rs
 RFL := --edition 2024 -C opt-level=2 -C panic=abort -C overflow-checks=on -C relocation-model=static -C force-unwind-tables=no -C codegen-units=1 -D warnings -A dead_code --sysroot $(R)/base
 KRFL := $(RFL) --target x86_64-unknown-none -C code-model=kernel -L $(R)/k
 URFL := $(RFL) --target x86_64-unknown-linux-gnu -C code-model=small -L $(R)/u
-KRPIEZAS := comun ventanas entrada memoria nucleos usb sonido red cara wifi filtro
+KRPIEZAS := comun mac ventanas entrada memoria nucleos usb sonido red cara wifi broadcom filtro
 RUAPPS := $(patsubst rust/programas/%.rs,%,$(wildcard rust/programas/*.rs))
 
 $(R)/base/listo: tools/rust_base.sh
@@ -32,8 +32,13 @@ $(R)/k/libru_sonido.rlib: rust/sonido/lib.rs rust/sonido/cambio.rs $(R)/base/lis
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_sonido --crate-type rlib --out-dir $(R)/k $<
 $(R)/k/libru_red.rlib: rust/red/lib.rs $(R)/base/listo
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_red --crate-type rlib --out-dir $(R)/k $<
+$(R)/k/libru_mac.rlib: $(wildcard rust/mac/*.rs) $(R)/base/listo
+	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_mac --crate-type rlib --out-dir $(R)/k rust/mac/lib.rs
 $(R)/k/libru_wifi.rlib: $(wildcard rust/wifi/*.rs) $(R)/base/listo
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_wifi --crate-type rlib --out-dir $(R)/k rust/wifi/lib.rs
+# el WiFi Broadcom de los Mac: lo que se puede pensar sin tocar la tarjeta
+$(R)/k/libru_broadcom.rlib: $(wildcard rust/broadcom/*.rs) $(R)/base/listo
+	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_broadcom --crate-type rlib --out-dir $(R)/k rust/broadcom/lib.rs
 # el modo niños: a que sitios se puede ir (el nucleo) y la portada (el escritorio)
 $(R)/k/libru_filtro.rlib: $(wildcard rust/filtro/*.rs) $(R)/base/listo
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_filtro --crate-type rlib --out-dir $(R)/k rust/filtro/lib.rs
@@ -82,6 +87,16 @@ $(R)/u/libescritor_c.a: rust/escritor/c.rs $(R)/u/libru_escritor.rlib $(R)/u/lib
 	$(RC) $(URFL) -C lto=fat --crate-name escritor_c --crate-type staticlib --extern ru_escritor=$(R)/u/libru_escritor.rlib --extern ru_oficina=$(R)/u/libru_oficina.rlib --extern ru_programa=$(R)/u/libru_programa.rlib -o $@ $<
 $(B)/rd/escritor: EXTRA := $(R)/u/libescritor_c.a
 $(B)/rd/escritor: $(R)/u/libescritor_c.a
+# Corola: el motor de las apps web (rust/corola: HTML, CSS, colocar, pintar, lienzo y sonido; c.rs, lo que ve C). El pintado va mas optimizado
+$(R)/u/libru_corola.rlib: $(filter-out rust/corola/c.rs,$(wildcard rust/corola/*.rs)) $(R)/u/libru_oficina.rlib
+	$(RC) $(subst opt-level=2,opt-level=3,$(URFL)) --crate-name ru_corola --crate-type rlib --extern ru_oficina=$(R)/u/libru_oficina.rlib --out-dir $(R)/u rust/corola/lib.rs
+$(R)/u/libcorola_c.a: rust/corola/c.rs $(R)/u/libru_corola.rlib $(R)/u/libru_programa.rlib
+	$(RC) $(subst opt-level=2,opt-level=3,$(URFL)) -C lto=fat --check-cfg 'cfg(anfitrion)' --crate-name corola_c --crate-type staticlib --extern ru_corola=$(R)/u/libru_corola.rlib --extern ru_programa=$(R)/u/libru_programa.rlib -o $@ $<
+$(B)/rd/corola: EXTRA := $(COOBJ) $(CBOBJ) $(R)/u/libcorola_c.a
+$(B)/rd/corola: $(COOBJ) $(CBOBJ) $(R)/u/libcorola_c.a
+# el instalador usa el mismo motor, sin JavaScript: para mirar el HTML y pintar su icono
+$(B)/rd/apps: EXTRA := $(B)/co/comun.o $(R)/u/libcorola_c.a
+$(B)/rd/apps: $(B)/co/comun.o $(R)/u/libcorola_c.a
 # LUMEN: modelos en el propio equipo (rust/modelo: el motor; user/apps/lumen/local.c: elegir, buscar y descargar). Las cuentas van mas optimizadas
 $(R)/u/libru_modelo.rlib: $(filter-out rust/modelo/c.rs,$(wildcard rust/modelo/*.rs)) $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(subst opt-level=2,opt-level=3,$(URFL)) --crate-name ru_modelo --crate-type rlib --out-dir $(R)/u rust/modelo/lib.rs
@@ -97,6 +112,13 @@ $(R)/u/libpaquete_c.a: rust/paquete/c.rs $(R)/u/libru_paquete.rlib $(R)/u/libru_
 	$(RC) $(subst opt-level=2,opt-level=3,$(URFL)) -C lto=fat --crate-name paquete_c --crate-type staticlib --extern ru_paquete=$(R)/u/libru_paquete.rlib --extern ru_programa=$(R)/u/libru_programa.rlib -o $@ $<
 $(B)/rd/renueva: EXTRA := $(R)/u/libpaquete_c.a
 $(B)/rd/renueva: $(R)/u/libpaquete_c.a
+# El programa de la tarjeta Broadcom de los Mac (rust/sacafw: sacarlo del controlador para Linux; user/apps/brcm.c: la ventana y la descarga)
+$(R)/u/libru_sacafw.rlib: $(filter-out rust/sacafw/c.rs,$(wildcard rust/sacafw/*.rs)) rust/broadcom/programa.rs rust/paquete/sumas.rs $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(subst opt-level=2,opt-level=3,$(URFL)) --crate-name ru_sacafw --crate-type rlib --out-dir $(R)/u rust/sacafw/lib.rs
+$(R)/u/libsacafw_c.a: rust/sacafw/c.rs $(R)/u/libru_sacafw.rlib $(R)/u/libru_programa.rlib
+	$(RC) $(subst opt-level=2,opt-level=3,$(URFL)) -C lto=fat --crate-name sacafw_c --crate-type staticlib --extern ru_sacafw=$(R)/u/libru_sacafw.rlib --extern ru_programa=$(R)/u/libru_programa.rlib -o $@ $<
+$(B)/rd/brcm: EXTRA := $(R)/u/libsacafw_c.a
+$(B)/rd/brcm: $(R)/u/libsacafw_c.a
 # Polen: el GPS para Firefox, y dos bibliotecas de Linux hechas aqui desde cero: la libudev con la que Firefox encuentra los puertos serie
 # y el modulo de ALSA con el que suena y oye el microfono. Van dentro del programa y se dejan en el arbol del paquete al abrirlo
 $(R)/u/liblugar_c.a: rust/programa/lugar_c.rs $(R)/u/libru_programa.rlib
@@ -138,7 +160,7 @@ $(patsubst %,$(B)/rd/%,$(RUAPPS)): $(B)/rd/%: $(R)/u/%.a $(LOBJ) user/lib/app.ld
 
 # pruebas de las piezas puras, en el Mac. Las ventanas, ademas, contra las de C: misma imagen y mismos eventos
 # cada pieza es independiente de las demas: se prueban varias a la vez, y lo que dice cada una sale entero al acabar
-RP_PIEZAS := ventanas marca memoria nucleos usb gps vision sonido red cara wifi modelo paquete ajedrez musica llavero contactos filtro escuela
+RP_PIEZAS := sacafw mac ventanas marca memoria nucleos usb gps vision sonido red cara wifi broadcom modelo paquete ajedrez musica llavero contactos filtro escuela
 RP_CONTRA_C := usb memoria ventanas entrada ajedrez
 RP := rp-c-ventanas $(patsubst %,rp-%,comun entrada $(RP_PIEZAS) pdf oficina) $(patsubst %,rp-c-%,$(filter-out ventanas,$(RP_CONTRA_C)))
 RP_DICE = >$(R)/h/$@.txt 2>&1; s=$$?; cat $(R)/h/$@.txt; exit $$s
@@ -154,7 +176,8 @@ rp-oficina:
 	@( $(RC) --edition 2024 -O --crate-type rlib --crate-name ru_pdf -o $(R)/h/of/libru_pdf.rlib rust/pdf/lib.rs && \
 	$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings --extern ru_pdf=$(R)/h/of/libru_pdf.rlib -o $(R)/h/of/oficina rust/oficina/lib.rs && $(R)/h/of/oficina && \
 	$(RC) --edition 2024 -O --crate-type rlib --crate-name ru_oficina --extern ru_pdf=$(R)/h/of/libru_pdf.rlib -o $(R)/h/of/libru_oficina.rlib rust/oficina/lib.rs && \
-	$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -L $(R)/h/of --extern ru_oficina=$(R)/h/of/libru_oficina.rlib --extern ru_pdf=$(R)/h/of/libru_pdf.rlib -o $(R)/h/of/escritor rust/escritor/lib.rs && $(R)/h/of/escritor ) $(RP_DICE)
+	$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -L $(R)/h/of --extern ru_oficina=$(R)/h/of/libru_oficina.rlib --extern ru_pdf=$(R)/h/of/libru_pdf.rlib -o $(R)/h/of/escritor rust/escritor/lib.rs && $(R)/h/of/escritor && \
+	$(RC) --edition 2024 -O -C overflow-checks=on --test -D warnings -A dead_code -L $(R)/h/of --extern ru_oficina=$(R)/h/of/libru_oficina.rlib -o $(R)/h/of/corola rust/corola/lib.rs && $(R)/h/of/corola ) $(RP_DICE)
 $(patsubst %,rp-c-%,$(RP_CONTRA_C)): rp-c-%:
 	@tools/pruebas/$*/prueba.sh $(R)/h/c-$* "$(RC)" $(RP_DICE)
 .PHONY: $(RP)

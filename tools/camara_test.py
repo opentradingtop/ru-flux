@@ -2,12 +2,13 @@
 """La camara USB, con una de mentira que manda imagenes conocidas: con USB 2 y USB 3 se comprueba cada punto de cada imagen, que los JPEG
 llegan byte a byte, que con paquetes perdidos solo se pierden esas imagenes, que solo la enciende un programa a la vez, y que al
 desenchufarla o al terminar a la fuerza quien la usa se apaga todo y se puede volver a encender.
-Necesita un QEMU con la camara (tools/pruebas/camara/LEEME.md):  QEMU=.../qemu-system-x86_64 camara_test.py CARPETA [ehci xhci programa permiso video firefox]
+Necesita un QEMU con la camara (tools/pruebas/camara/LEEME.md):  QEMU=.../qemu-system-x86_64 camara_test.py CARPETA [ehci xhci isight programa permiso video firefox]
 Lo del video y lo de Firefox necesitan ademas el microfono de mentira, que oye un tono (RU_MICRO); Firefox, build/polen/FIREFOX.ZPK.
-NUCLEOS=n (por defecto 2), VECES=n arranques de Firefox (por defecto 1), PUERTO=n."""
+NUCLEOS=n (por defecto 2), VECES=n arranques de Firefox (por defecto 1), PUERTO=n, CAMARA=isight=2 (una de Apple que manda en UYVY).
+isight: la de un MacBook Pro de 2009, a cada tamano, con los datos estropeados que da la de verdad."""
 import http.server, os, re, shutil, struct, subprocess, sys, threading, urllib.parse, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import imgfs
-out = os.path.abspath(sys.argv[1]); os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); os.makedirs(out, exist_ok=True); E = os.environ.get; mal = 0
+out = os.path.abspath(sys.argv[1]); os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); os.makedirs(out, exist_ok=True); E = os.environ.get; mal = 0; MAS = E('CAMARA', '') and E('CAMARA') + ','   # opciones de mas para la camara
 if 'usb-camara' not in subprocess.run([E('QEMU', 'qemu-system-x86_64'), '-device', 'help'], capture_output=True, text=True).stdout: sys.exit('este QEMU no tiene la camara de mentira (tools/pruebas/camara/LEEME.md)')
 def mira(que, ok):
     global mal; print(('bien: ' if ok else 'FALLO: ') + que, flush=True); mal += not ok
@@ -28,7 +29,7 @@ for k in range(12):
 open(os.path.join(out, 'fotos.mjpeg'), 'wb').write(b''.join(fotos)); buenas = {f'{len(j)} {suma(j):08x}': i for i, j in enumerate(fotos)}
 subprocess.run(['make', 'build/pru/camara'], check=True, stdout=subprocess.DEVNULL)
 rd = os.path.join(out, 'rd'); shutil.rmtree(rd, ignore_errors=True); shutil.copytree('build/rd', rd); shutil.copy('build/pru/camara', rd + '/camprueba'); ini, img = os.path.join(out, 'INITRD.BIN'), os.path.join(out, 'camara.img')
-subprocess.run([sys.executable, '-I', 'tools/mkinitrd.py', ini, rd, 'user/res', 'build/inst'], check=True, stdout=subprocess.DEVNULL)
+subprocess.run([sys.executable, '-I', 'tools/mkinitrd.py', ini, rd, 'user/res', 'build/inst', 'build/textos'], check=True, stdout=subprocess.DEVNULL)
 subprocess.run([sys.executable, '-I', 'tools/mkimage.py', 'build/boot.bin', 'build/BOOTX64.EFI', 'build/KERNEL.BIN', ini, 'docs/LEEME.TXT', img, '--disk-bytes', str(256 << 20)], check=True, stdout=subprocess.DEVNULL); os.truncate(img, 256 << 20)
 imgfs.put(img, {'ZUNZUN/PERMISOS-RED.TXT': 'cam:camprueba=1\n', 'camara': open('build/pru/camara', 'rb').read()})
 MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; F = 6; y0 = min(42 + F * 28, MH - 6 - 9 * 28); fy = MY + 42 + 28 * F + 14; ay = MY + y0 + 28 * 2 + 14
@@ -37,12 +38,12 @@ ROTO = r'PANICO|panic|excepcion|fallo de pagina|no contesta|ya estaban libres|se
 MANDO = {'ehci': '-device usb-ehci,id=x', 'xhci': '-device qemu-xhci,id=x', 'nec': '-device nec-usb-xhci,id=x'}
 def vm(nombre, mando, camara, *pasos, mas={}):
     d = os.path.join(out, nombre); c = os.path.join(out, 'usar.img'); shutil.copy(img, c); mas and imgfs.put(c, mas)
-    q = f'-smp {E("NUCLEOS", "2")} {MANDO[mando]} -device usb-camara,id=c1,bus=x.0,{camara}jpeg={out}/fotos.mjpeg'
+    q = f'-smp {E("NUCLEOS", "2")} {MANDO[mando]} -device usb-camara,id=c1,bus=x.0,{MAS}{camara}jpeg={out}/fotos.mjpeg'
     r = subprocess.run([sys.executable, '-I', 'tools/vm.py', '--mode', 'bios', '--img', c, '--out', d, '--mem', '1024', '--timeout', '90', '--port', E('PUERTO', '4891'), '--qemu=' + q, 'wait:escritorio listo', 'wait:vfs: /sys', 'wait:camara video0', 'sleep:1', *TERM, *pasos], capture_output=True, text=True)
     return r.stdout, open(os.path.join(d, 'serial-bios.log'), errors='replace').read()
 def fines(t): return [dict(zip(('van', 'de', 'mal', 'ritmo', 'fallo', 'otra', 'enc', 'luego', 'apagar'), [float(x) for x in m])) for m in re.findall(r'FIN camara: (\d+) imagenes de (\d+), (\d+) mal, ([\d.]+) por segundo, fallo (-?\d+), otra vez (-?\d+), encendidas (\d+) y (\d+), apagar (-?\d+)', t)]
 def limpio(f): return f['mal'] == 0 and f['fallo'] == 0 and f['otra'] == -16 and (f['enc'], f['luego'], f['apagar']) == (1, 0, 0)
-for m in [x for x in sys.argv[2:] or ['ehci', 'xhci'] if x not in ('programa', 'permiso', 'video', 'firefox')]:
+for m in [x for x in sys.argv[2:] or ['ehci', 'xhci'] if x not in ('isight', 'programa', 'permiso', 'video', 'firefox')]:
     def corre(*a): return [f'type:camprueba {a[0]}\n', f'waitcount:FIN camara|{a[1]}', 'sleep:0.3']
     o, t = vm(m + '-bien', m, '', *corre('4 0 640 480 333333', 1), *corre('4 0 640 480 666666', 2), *corre('4 0 1280 720 1000000', 3), *corre('4 1 640 480 333333', 4), *corre('2 0 640 480 333333', 5), 'shot:fin'); f = fines(t)
     for x in re.findall(r'\[prueba\] (?:FIN|la imagen|imagen).*|camara video0: .*', t): print('   ', x)
@@ -54,11 +55,19 @@ for m in [x for x in sys.argv[2:] or ['ehci', 'xhci'] if x not in ('programa', '
     for x in re.findall(r'\[prueba\] (?:FIN|la imagen|imagen).*|camara video0: apagada.*', t): print('   ', x)
     j = re.findall(r'\[prueba\] jpeg (\d+ \w{8})', t); mira(f'{m}: con paquetes perdidos, las que llegan estan enteras', len(f) == 2 and all(map(limpio, f)) and f[0]['van'] > 5 and len(j) > 20 and all(x in buenas for x in j) and sum(int(x) for x in re.findall(r'y (\d+) estropeadas', t)) > 3 and not re.search(ROTO, t))
     log = os.path.join(out, m + '-quitar', 'serial-bios.log')
-    o, t = vm(m + '-quitar', m, '', 'type:camprueba 60 0 640 480 333333\n', 'wait:encender: 1', 'sleep:1.5', 'hmp:device_del c1', 'wait:FIN camara', 'wait:desenchufado', 'sleep:0.5', f'hmp:device_add usb-camara,id=c2,bus=x.0,jpeg={out}/fotos.mjpeg', 'waitcount:usb: camara video0|2', 'sleep:0.5',
+    o, t = vm(m + '-quitar', m, '', 'type:camprueba 60 0 640 480 333333\n', 'wait:encender: 1', 'sleep:1.5', 'hmp:device_del c1', 'wait:FIN camara', 'wait:desenchufado', 'sleep:0.5', f'hmp:device_add usb-camara,id=c2,bus=x.0,{MAS}jpeg={out}/fotos.mjpeg', 'waitcount:usb: camara video0|2', 'sleep:0.5',
         *corre('2 0 640 480 333333', 2), 'type:camprueba 60 0 640 480 333333\n', 'waitcount:encender: 1|3', 'sleep:1', 'type:kill ', f'typefrom:{log}|proceso (\\d+): /rd/bin/camprueba', 'type:\n', 'waitcount:(camprueba) termino|3', 'sleep:0.5', *corre('2 1 640 480 333333', 3)); f = fines(t)
     for x in re.findall(r'\[prueba\] (?:FIN|la imagen|imagen).*|camara video0: apagada.*', t): print('   ', x)
     mira(f'{m}: desenchufada en marcha, y otra vez', len(f) == 3 and f[0]['fallo'] == -5 and f[0]['mal'] == 0 and limpio(f[1]) and f[1]['van'] > 10 and not re.search(ROTO, t)); mira(f'{m}: terminar a la fuerza a quien la usa la apaga', t.count('camara video0: apagada') == 4 and len(f) == 3 and limpio(f[2]) and f[2]['van'] > 10)
     if mal: print(o[-600:], t[-900:])
+if 'isight' in sys.argv[2:]:
+    MAS, antes = 'isight=1,', MAS; P = [(w, h, r) for w, h in ((640, 480), (352, 288), (320, 240), (176, 144), (160, 120)) for r in (333333,)] + [(640, 480, 666667)]
+    for m in ('ehci', 'xhci'):
+        o, t = vm(m + '-isight', m, '', *[p for i, (w, h, r) in enumerate(P) for p in (f'type:camprueba 2 0 {w} {h} {r}\n', f'waitcount:FIN camara|{i + 1}', 'sleep:0.3')]); f = fines(t)
+        for x in re.findall(r'camara video0: enc.*|.*formato que no se entiende.*', t): print('   ', x)
+        mira(f'isight {m}: sus cinco tamanos, y a 15, con todas las imagenes exactas: {[int(x["van"]) for x in f]}', len(f) == 6 and all(limpio(x) and x['van'] > 5 and x['van'] > 0.9 * x['de'] for x in f) and not re.search(ROTO, t) and all(f'de {w}x{h}, {10000000 // r} por segundo' in t for w, h, r in P))
+        if mal: print(o[-600:], t[-900:])
+    MAS = antes
 # el programa: verse, hacer fotos, cambiar de tamano, esperar a que otro la deje, y desenchufar y enchufar con la ventana abierta
 def puntos(png):
     f = os.path.join(out, 'foto.png'); open(f, 'wb').write(png); subprocess.run(['sips', '-s', 'format', 'bmp', f, '--out', f + '.bmp'], capture_output=True, check=True); b = open(f + '.bmp', 'rb').read()
@@ -75,7 +84,7 @@ TAMANO, GRABAR = 'click:300,708', 'click:310,668'; m = 'ehci'; V = 'camara: Vien
 partes = sys.argv[2:] or ['programa', 'video']
 if 'programa' in partes:
     o, t = vm('programa', m, '', 'type:camprueba 4 0 640 480 333333\n', 'wait:encender: 1', 'type:camara\n', 'wait:camara: Ocupada', 'sleep:0.5', 'shot:ocupada', 'wait:FIN camara', f'wait:{V}640x480 formato 0, imagen 1', 'sleep:2.2', 'shot:viendo', 'key:spc', 'waitcount:camara: foto|1', 'sleep:0.7', 'shot:foto',
-        TAMANO, f'wait:{V}1280x720 formato 0, imagen 1', 'sleep:2.2', 'shot:grande', 'key:spc', 'waitcount:camara: foto|2', 'sleep:0.5', 'hmp:device_del c1', 'wait:camara: Ninguna', 'sleep:0.5', 'shot:ninguna', f'hmp:device_add usb-camara,id=c2,bus=x.0,jpeg={out}/fotos.mjpeg', f'waitcount:{V}1280x720 formato 0, imagen 1|2', 'sleep:2.5', 'shot:otra',
+        TAMANO, f'wait:{V}1280x720 formato 0, imagen 1', 'sleep:2.2', 'shot:grande', 'key:spc', 'waitcount:camara: foto|2', 'sleep:0.5', 'hmp:device_del c1', 'wait:camara: Ninguna', 'sleep:0.5', 'shot:ninguna', f'hmp:device_add usb-camara,id=c2,bus=x.0,{MAS}jpeg={out}/fotos.mjpeg', f'waitcount:{V}1280x720 formato 0, imagen 1|2', 'sleep:2.5', 'shot:otra',
         'key:alt-f4', 'wait:aviso de camara: 0', 'click:400,300', 'sleep:0.5', 'type:camara jpeg\n', f'wait:{V}640x480 formato 1, imagen 1', 'sleep:2', 'shot:jpeg', 'key:spc', 'waitcount:camara: foto|3', 'sleep:0.5', 'key:alt-f4', 'sleep:2.5', 'type:apagar\n', 'exit:30')
     for x in re.findall(r'\[prueba\] (?:camara: .*|aviso de .*)|camara video0: .*', t): print('   ', x)
     mira('programa: espera a que la dejen libre, la ve, cambia de tamano y se recupera al desenchufarla', 'FALLO' not in o and not re.search(ROTO, t)); mira('programa: aviso en la barra solo mientras esta encendida', t.count('aviso de camara: 1') == t.count('aviso de camara: 0') >= 2)

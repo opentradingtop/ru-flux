@@ -20,7 +20,8 @@ impl Dma {
     /// Para lo grande, de lo que se puede prescindir.
     pub fn si_hay(n: usize) -> Option<Dma> {
         let paginas = n.div_ceil(4096).max(1);
-        let f = pmm_alloc_contig_al(paginas as u64, 1 << 32, paginas.next_power_of_two().min(16) as u64);
+        // por debajo de los 2 GB si se puede: hay controladores antiguos que más arriba se equivocan
+        let f = [1 << 31, 1 << 32].into_iter().map(|t| pmm_alloc_contig_al(paginas as u64, t, paginas.next_power_of_two().min(16) as u64)).find(|f| *f != 0).unwrap_or(0);
         let d = Dma { p: NonNull::new(if f != 0 { vista(f) } else { core::ptr::null_mut() })?, n: paginas * 4096 };
         d.borra(0, d.n);
         Some(d)
@@ -85,9 +86,11 @@ impl Registros {
         // SEGURIDAD: dentro de lo que se pidió.
         unsafe { self.p.add(i).cast() }
     }
-    // SEGURIDAD de las tres: `sitio` comprueba que está dentro y alineado.
+    // SEGURIDAD de las cinco: `sitio` comprueba que está dentro y alineado.
     pub fn lee(&self, i: usize) -> u32 { unsafe { self.sitio::<u32>(i).read_volatile() } }
     pub fn pon(&self, i: usize, v: u32) { unsafe { self.sitio::<u32>(i).write_volatile(v) } }
+    pub fn lee16(&self, i: usize) -> u16 { unsafe { self.sitio::<u16>(i).read_volatile() } }
+    pub fn pon16(&self, i: usize, v: u16) { unsafe { self.sitio::<u16>(i).write_volatile(v) } }
     pub fn lee8(&self, i: usize) -> u8 { unsafe { self.sitio::<u8>(i).read_volatile() } }
     pub fn pon64(&self, i: usize, v: u64) {
         self.pon(i, v as u32);

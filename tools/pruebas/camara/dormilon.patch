@@ -1,0 +1,340 @@
+diff -ru a/hw/usb/core.c b/hw/usb/core.c
+--- a/hw/usb/core.c	2026-12-24 13:28:32
++++ b/hw/usb/core.c	2026-12-24 13:36:44
+@@ -28,6 +28,10 @@
+ #include "qemu/iov.h"
+ #include "qemu/log.h"
+ #include "trace.h"
++#include "desc.h"
++#include "qemu/timer.h"
++void ru_usb_reinicio(USBBus *bus);
++char ru_usb_dormido(USBDevice *dev);
+ 
+ void usb_pick_speed(USBPort *port)
+ {
+@@ -428,8 +432,66 @@
+ /* Hand over a packet to a device for processing.  p->status ==
+    USB_RET_ASYNC indicates the processing isn't finished yet, the
+    driver will call usb_packet_complete() when done processing it. */
++/*
++ * De mentira, para Ru Flux: aparatos que tardan en despertarse al reiniciar su
++ * controlador. RU_DORMILON="05ac:0237=4000:mudo:2,46f4:0001=3000:nak:3": durante
++ * esos milisegundos desde el reinicio numero N de su controlador (y los que
++ * vengan despues) no contesta (mudo), dice que espere (nak) o no sabe decir que
++ * es de alta velocidad (lento). "46f4:0001=25000:enferma:40": a los 25 s del
++ * ultimo reinicio, y durante 40, solo contesta por el canal de control.
++ */
++static struct { USBBus *bus; int n; int64_t t; } ru_buses[16];
++void ru_usb_reinicio(USBBus *bus)
++{
++    if (!bus->qbus.parent) {
++        return;     /* un USB 1 companero: sus tomas son las del USB 2 */
++    }
++    for (int i = 0; i < 16; i++) {
++        if (!ru_buses[i].bus || ru_buses[i].bus == bus) {
++            ru_buses[i].bus = bus;
++            ru_buses[i].n++;
++            ru_buses[i].t = qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL);
++            if (getenv("RU_DORMILON")) {
++                fprintf(stderr, "dormilon: %s, reinicio %d a los %d ms\n", object_get_typename(OBJECT(BUS(bus)->parent)), ru_buses[i].n, (int)ru_buses[i].t);
++            }
++            return;
++        }
++    }
++}
++char ru_usb_dormido(USBDevice *dev)
++{
++    const char *e = getenv("RU_DORMILON");
++    const USBDesc *d = e && dev ? usb_device_get_usb_desc(dev) : NULL;
++    USBBus *bus = d ? usb_bus_from_device(dev) : NULL;
++    for (; d && e && *e; e = strchr(e, ',') ? strchr(e, ',') + 1 : NULL) {
++        unsigned v, p, ms, n;
++        char modo[8];
++        if (sscanf(e, "%x:%x=%u:%7[a-z]:%u", &v, &p, &ms, modo, &n) != 5 || v != d->id.idVendor || p != d->id.idProduct) {
++            continue;
++        }
++        for (int i = 0; modo[0] == 'e' && i < 16; i++) {
++            int64_t van = ru_buses[i].bus == bus ? qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) - ru_buses[i].t - ms : -1;
++            if (van >= 0 && van < n * 1000) {
++                return modo[0];
++            }
++        }
++        for (int i = 0; modo[0] != 'e' && i < 16; i++) {
++            if (ru_buses[i].bus == bus && ru_buses[i].n >= n && qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) - ru_buses[i].t < ms) {
++                return modo[0];
++            }
++        }
++    }
++    return 0;
++}
++
+ void usb_handle_packet(USBDevice *dev, USBPacket *p)
+ {
++    char ru = ru_usb_dormido(dev);
++
++    if (ru == 'm' || ru == 'n' || (ru == 'e' && p->ep->nr)) {
++        p->status = ru == 'm' ? USB_RET_IOERROR : USB_RET_NAK;
++        return;
++    }
+     if (dev == NULL) {
+         p->status = USB_RET_NODEV;
+         return;
+diff -ru a/hw/usb/hcd-ehci.c b/hw/usb/hcd-ehci.c
+--- a/hw/usb/hcd-ehci.c	2026-12-24 13:28:32
++++ b/hw/usb/hcd-ehci.c	2026-12-24 13:36:44
+@@ -33,6 +33,9 @@
+ #include "hw/usb/hcd-ehci.h"
+ #include "migration/vmstate.h"
+ #include "trace.h"
++void ru_usb_reinicio(USBBus *bus);
++char ru_usb_dormido(USBDevice *dev);
++static void ru_paga(void *o);
+ #include "qemu/error-report.h"
+ #include "qemu/main-loop.h"
+ #include "system/runstate.h"
+@@ -619,6 +622,8 @@
+         ehci_trace_guest_bug(q->ehci, warn);
+     }
+     QTAILQ_REMOVE(head, q, next);
++    ru_paga(q);
++    timer_free(q->ru_reloj);
+     g_free(q);
+ }
+ 
+@@ -1005,7 +1010,7 @@
+          *  Table 2.16 Set the enable bit(and enable bit change) to indicate
+          *  to SW that this port has a high speed device attached
+          */
+-        if (dev && dev->attached && (dev->speedmask & USB_SPEED_MASK_HIGH)) {
++        if (dev && dev->attached && (dev->speedmask & USB_SPEED_MASK_HIGH) && ru_usb_dormido(dev) != 'l') {
+             val |= PORTSC_PED;
+         }
+     }
+@@ -1037,6 +1042,7 @@
+     case USBCMD:
+         if (val & USBCMD_HCRESET) {
+             ehci_reset(s);
++            ru_usb_reinicio(&s->bus);
+             val = s->usbcmd;
+             break;
+         }
+@@ -1137,9 +1143,45 @@
+     uint32_t dwords = sizeof(EHCIqh) >> 2;
+     uint32_t addr = NLPTR_GET(q->qhaddr);
+ 
++    q->ru_debe = false;     /* esto es mas nuevo que lo que debia */
+     put_dwords(q->ehci, addr + 3 * sizeof(uint32_t), qh + 3, dwords - 3);
+ }
+ 
++/*
++ * De mentira, para Ru Flux: un controlador que da por hecho un trozo antes de
++ * escribir como queda su cola. RU_EHCI_TARDON=20 la escribe 20 microsegundos
++ * despues, entera, desde su copia: pisa lo que se haya cambiado en ella mientras
++ * tanto. La norma no deja tocar esa parte de la cola si el controlador puede
++ * estar usandola, asi que a quien la respeta no le pasa nada.
++ */
++static int ru_tardon(void)
++{
++    static int v = -1;
++    if (v < 0) {
++        const char *e = getenv("RU_EHCI_TARDON");
++        v = e ? atoi(e) : 0;
++    }
++    return v;
++}
++static void ru_paga(void *o)
++{
++    EHCIQueue *q = o;
++    if (q->ru_debe) {
++        uint32_t n = sizeof(EHCIqh) >> 2;
++        q->ru_debe = false;
++        put_dwords(q->ehci, NLPTR_GET(q->qhaddr) + 12, q->ru_copia + 3, n - 3);
++    }
++}
++static void ru_debe(EHCIQueue *q)
++{
++    memcpy(q->ru_copia, &q->qh, sizeof(q->ru_copia));
++    q->ru_debe = true;
++    if (!q->ru_reloj) {
++        q->ru_reloj = timer_new_ns(QEMU_CLOCK_VIRTUAL, ru_paga, q);
++    }
++    timer_mod(q->ru_reloj, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + ru_tardon() * 1000);
++}
++
+ /* 4.10.2 */
+ static int ehci_qh_do_overlay(EHCIQueue *q)
+ {
+@@ -1641,6 +1683,7 @@
+         goto out;
+     }
+ 
++    ru_paga(q);     /* vuelve a por ella: lo que vale es su copia */
+     if (get_dwords(ehci, NLPTR_GET(q->qhaddr),
+                    (uint32_t *) &qh, sizeof(EHCIqh) >> 2) < 0) {
+         q = NULL;
+@@ -1998,6 +2041,9 @@
+         ehci_set_state(q->ehci, q->async, EST_HORIZONTALQH);
+     } else {
+         ehci_set_state(q->ehci, q->async, EST_WRITEBACK);
++        if (ru_tardon()) {
++            return 1;
++        }
+     }
+ 
+     ehci_flush_qh(q);
+@@ -2023,6 +2069,9 @@
+     /* Then write back the token, clearing the 'active' bit */
+     put_dwords(q->ehci, addr + 2 * sizeof(uint32_t), qtd + 2, 1);
+     ehci_free_packet(p);
++    if (ru_tardon()) {
++        ru_debe(q);
++    }
+ 
+     /*
+      * EHCI specs say go horizontal here.
+diff -ru a/hw/usb/hcd-ehci.h b/hw/usb/hcd-ehci.h
+--- a/hw/usb/hcd-ehci.h	2026-12-24 13:28:32
++++ b/hw/usb/hcd-ehci.h	2026-12-24 13:36:44
+@@ -234,6 +234,10 @@
+     int last_pid;          /* pid of last packet executed          */
+     USBDevice *dev;
+     QTAILQ_HEAD(, EHCIPacket) packets;
++    /* Ru Flux: la copia de la cola que el controlador aun no ha escrito */
++    bool ru_debe;
++    uint32_t ru_copia[sizeof(EHCIqh) / 4];
++    QEMUTimer *ru_reloj;
+ };
+ 
+ typedef QTAILQ_HEAD(EHCIQueueHead, EHCIQueue) EHCIQueueHead;
+diff -ru a/hw/usb/hcd-ohci.c b/hw/usb/hcd-ohci.c
+--- a/hw/usb/hcd-ohci.c	2026-12-24 15:47:41
++++ b/hw/usb/hcd-ohci.c	2026-12-24 16:42:32
+@@ -37,6 +37,7 @@
+ #include "hw/core/qdev-dma.h"
+ #include "hw/core/qdev-properties.h"
+ #include "trace.h"
++void ru_usb_reinicio(USBBus *bus);
+ #include "hcd-ohci.h"
+ 
+ /* This causes frames to occur 1000x slower */
+@@ -878,6 +879,7 @@
+  * Service a transport descriptor.
+  * Returns nonzero to terminate processing of this endpoint.
+  */
++static bool ru_avisando, ru_olvida(void);
+ static int ohci_service_td(OHCIState *ohci, struct ohci_ed *ed)
+ {
+     int dir;
+@@ -1115,6 +1117,9 @@
+     /* Retire this TD */
+     ed->head &= ~OHCI_DPTR_MASK;
+     ed->head |= td.next & OHCI_DPTR_MASK;
++    if (ru_avisando && !(ed->flags & OHCI_ED_S) && ru_olvida()) {
++        return 1;
++    }
+     td.next = ohci->done;
+     ohci->done = addr;
+     i = OHCI_BM(td.flags, TD_DI);
+@@ -1127,9 +1132,61 @@
+         return 1;
+     }
+     return OHCI_BM(td.flags, TD_CC) != OHCI_CC_NOERROR;
++}
++
++/* RU_OHCI_ATRASO=N: de cada N avisos entregados, despues de uno vuelve a escribir la cola entera como estaba, tambien el final, que ya puede
++ * haber cambiado. RU_OHCI_OLVIDA=N: de cada N, uno lo da por hecho sin apuntar nada en el bloque. Solo con los de 12 Mbit/s */
++static int ru_cada(const char *que)
++{
++    const char *e = getenv(que);
++    return e ? atoi(e) : 0;
++}
++static struct { OHCIState *ohci; uint32_t donde, ed[4]; int64_t cuando; } ru_vieja;
++static QEMUTimer *ru_reloj;
++static void ru_reescribe(void *o)
++{
++    uint32_t va;
++
++    if (ru_vieja.ohci) {
++        /* si ya ha seguido con lo siguiente, la copia que tiene es la nueva */
++        if (!get_dwords(ru_vieja.ohci, ru_vieja.donde + 8, &va, 1) && va == ru_vieja.ed[2]) {
++            put_dwords(ru_vieja.ohci, ru_vieja.donde, ru_vieja.ed, 3);
++        }
++        ru_vieja.ohci = NULL;
++    }
++}
++static void ru_atrasa(OHCIState *ohci, uint32_t cur, struct ohci_ed *ed)
++{
++    static int van;
++    int n = ru_cada("RU_OHCI_ATRASO");
++    if (n && ++van % n == 0 && !ru_vieja.ohci) {
++        if (!ru_reloj) {
++            ru_reloj = timer_new_ms(QEMU_CLOCK_VIRTUAL, ru_reescribe, NULL);
++        }
++        ru_vieja.ohci = ohci;
++        ru_vieja.donde = cur;
++        memcpy(ru_vieja.ed, ed, 12);
++        timer_mod(ru_reloj, qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) + 6);
++    }
+ }
++static bool ru_olvida(void)
++{
++    static int van;
++    int n = ru_cada("RU_OHCI_OLVIDA");
++    return n && ++van % n == 0;
++}
+ 
+ /* Service an endpoint list.  Returns nonzero if active TD were found. */
++/* RU_OHCI_SORDO=1: de la lista de avisos no hace caso a los de 12 Mbit/s */
++static bool ru_avisos;
++static bool ru_sordo(void)
++{
++    static int si = -1;
++    if (si < 0) {
++        si = getenv("RU_OHCI_SORDO") != NULL;
++    }
++    return si;
++}
+ static int ohci_service_ed_list(OHCIState *ohci, uint32_t head)
+ {
+     struct ohci_ed ed;
+@@ -1152,7 +1209,11 @@
+         }
+ 
+         next_ed = ed.next & OHCI_DPTR_MASK;
++        uint32_t ru_iba = ed.head;
+ 
++        if (ru_avisos && !(ed.flags & OHCI_ED_S)) {
++            continue;
++        }
+         if ((ed.head & OHCI_ED_H) || (ed.flags & OHCI_ED_K)) {
+             uint32_t addr;
+             /* Cancel pending packets for ED that have been paused. */
+@@ -1201,6 +1262,9 @@
+             ohci_die(ohci);
+             return 0;
+         }
++        if (ru_avisando && !(ed.flags & OHCI_ED_S) && ed.head != ru_iba) {
++            ru_atrasa(ohci, cur, &ed);
++        }
+     }
+ 
+     return active;
+@@ -1257,7 +1321,10 @@
+         int n;
+ 
+         n = ohci->frame_number & 0x1f;
++        ru_avisos = ru_sordo();
++        ru_avisando = true;
+         ohci_service_ed_list(ohci, le32_to_cpu(hcca.intr[n]));
++        ru_avisos = ru_avisando = false;
+     }
+ 
+     /* Cancel all pending packets if either of the lists has been disabled. */
+@@ -1707,6 +1774,7 @@
+ 
+         if (ohci->status & OHCI_STATUS_HCR) {
+             ohci_soft_reset(ohci);
++            ru_usb_reinicio(&ohci->bus);
+         }
+         break;
+ 

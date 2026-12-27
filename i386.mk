@@ -32,13 +32,13 @@ $(I)/u/crt0.o: user/lib/i386/crt0.S | $(I)/u
 	$(CC) $(I32T) -c $< -o $@
 $(I)/u/i386_%.o: user/lib/i386/%.c | $(I)/u
 	$(CC) $(IUCFLAGS) -c $< -o $@
-$(I)/u/i18n.o: user/lib/i18n_tab.h
 $(I)/u/%.o: user/lib/%.c user/lib/z.h user/lib/version.h | $(I)/u
 	$(CC) $(IUCFLAGS) -c $< -o $@
 $(I)/a/%.o: user/apps/%.c user/lib/z.h user/lib/version.h | $(I)/a
 	$(CC) $(IUCFLAGS) -c $< -o $@
 $(I)/a/alquimia.o: $(wildcard user/apps/alquimia/*.c) user/lib/zcrypto.h
 $(I)/a/config.o: $(wildcard user/apps/config/*.c)
+$(I)/a/radio.o: $(wildcard user/apps/radio/*.h)
 $(I)/a/term.o: $(wildcard user/apps/term/*.c user/apps/term/*.h)
 $(I)/a/remoto.o: $(wildcard user/apps/remoto/*.c user/apps/remoto/*.h) user/lib/zcrypto.h
 $(I)/w/%.o: user/web/%.c user/web/kernel.h user/lib/z.h | $(I)/w
@@ -49,12 +49,12 @@ $(I)/rd/apps $(I)/rd/browser: $(IWOBJ)
 $(I)/rd/%: $(I)/a/%.o $(ILOBJ) user/lib/app.ld | $(I)/rd
 	$(LD) -m elf_i386 -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $@ $(ILOBJ) $< $(IEXTRA)
 # navjs y jsconsola (Colibri usa long double) y Nectar (programas de Windows) aun no estan en 32 bits
-I386_SIN := navjs jsconsola nectar polen renueva
+I386_SIN := navjs jsconsola nectar polen renueva corola brcm
 IAPPS := $(filter-out $(patsubst %,$(I)/rd/%,$(I386_SIN)),$(patsubst user/apps/%.c,$(I)/rd/%,$(wildcard user/apps/*.c)))
 
-$(I)/INITRD32.BIN: $(IAPPS) $(RES) tools/mkinitrd.py $(B)/boot.bin $(I)/KERNEL32.BIN
+$(I)/INITRD32.BIN: $(IAPPS) $(RES) $(TEXTOS) tools/mkinitrd.py $(B)/boot.bin $(I)/KERNEL32.BIN
 	mkdir -p $(I)/inst && cp $(B)/boot.bin $(I)/KERNEL32.BIN docs/LEEME.TXT $(I)/inst/
-	python3 -I tools/mkinitrd.py $@ $(I)/rd user/res $(I)/inst
+	python3 -I tools/mkinitrd.py $@ $(I)/rd user/res $(I)/inst $(B)/textos
 
 i386: $(I)/KERNEL32.BIN $(I)/INITRD32.BIN
 i386-kernel: $(I)/KERNEL32.BIN

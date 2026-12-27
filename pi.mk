@@ -39,7 +39,6 @@ $(P)/u/arm_%.o: user/lib/arm/%.c | $(P)/u
 	$(CC) $(PUCFLAGS) -c $< -o $@
 $(P)/u/arm_aeabi_s.o: user/lib/arm/aeabi_s.S | $(P)/u
 	$(CC) $(ARMT) -c $< -o $@
-$(P)/u/i18n.o: user/lib/i18n_tab.h
 $(P)/u/%.o: user/lib/%.c user/lib/z.h user/lib/version.h | $(P)/u
 	$(CC) $(PUCFLAGS) -c $< -o $@
 $(P)/a/%.o: user/apps/%.c user/lib/z.h user/lib/version.h | $(P)/a
@@ -62,16 +61,17 @@ $(patsubst %,$(P)/rd/%,$(JSAPPS)): $(PCBOBJ)
 $(P)/rd/apps $(P)/rd/browser: PEXTRA := $(PWOBJ)
 $(P)/rd/apps $(P)/rd/browser: $(PWOBJ)
 $(P)/a/config.o: $(wildcard user/apps/config/*.c)
+$(P)/a/radio.o: $(wildcard user/apps/radio/*.h)
 $(P)/a/term.o: $(wildcard user/apps/term/*.c user/apps/term/*.h)
 $(P)/rd/%: $(P)/a/%.o $(PLOBJ) user/lib/app.ld | $(P)/rd
 	$(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $@ $(PLOBJ) $< $(PEXTRA)
 # navjs y jsconsola usan Colibri, que aun necesita su parte ARM (matematicas x87 y la recogida de basura): fuera por ahora
-PI_SIN := navjs jsconsola nectar polen renueva
+PI_SIN := navjs jsconsola nectar polen renueva corola brcm
 PAPPS := $(filter-out $(patsubst %,$(P)/rd/%,$(PI_SIN)),$(patsubst user/apps/%.c,$(P)/rd/%,$(wildcard user/apps/*.c)))
 
-$(P)/INITRD.BIN: $(PAPPS) $(RES) tools/mkinitrd.py
+$(P)/INITRD.BIN: $(PAPPS) $(RES) $(TEXTOS) tools/mkinitrd.py
 	mkdir -p $(P)/inst && cp docs/LEEME.TXT $(P)/inst/
-	python3 -I tools/mkinitrd.py $@ $(P)/rd user/res $(P)/inst
+	python3 -I tools/mkinitrd.py $@ $(P)/rd user/res $(P)/inst $(B)/textos
 # kernel7.img = kernel + relleno hasta el final del BSS + cabecera "ZZINITRD" + initrd
 $(P)/kernel7.img: $(P)/KERNEL.BIN $(P)/INITRD.BIN $(P)/kernel.elf tools/mkpi.py
 	python3 -I tools/mkpi.py kernel7 $(P)/kernel.elf $(P)/KERNEL.BIN $(P)/INITRD.BIN $@

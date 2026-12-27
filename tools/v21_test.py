@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prueba la version 2.1: idioma, escritorio, Configuracion, mando, imagenes, papelera, archivos y teclado numerico."""
 import subprocess, sys
-FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
+FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
 def M(b):
     """Abre un programa desde el menu Inicio: familia y despues su subpersiana."""
     f = [i for i, l in enumerate(FAM) if b in l][0]; L = FAM[f]; i = L.index(b); MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
@@ -28,5 +28,5 @@ if part in ('all', 'kp'):
     tx, ty = app('term'); s += ['type:echo ', 'key:kp_1', 'key:kp_2', 'key:kp_3', 'key:kp_add', 'key:kp_4', 'key:kp_enter', 'sleep:0.5', 'key:num_lock', 'sleep:0.3', 'type:echo X', 'key:kp_4', 'key:kp_4', 'type:Y\n', 'sleep:0.5', 'shot:v-teclado-num', 'key:alt-f4', 'sleep:0.4']
     cx, cy = app('calc'); s += [f'drag:{cx+150},{cy-13},{cx+250},{cy+87}', 'sleep:0.5', f'move:{cx+250},{cy+87}', 'sleep:0.2', 'shot:v-calc-movida']
     s += ['key:alt-f4', 'sleep:0.4']
-s += ['click:1104,782', 'wait:[prueba] idioma 0', 'sleep:1.2', 'shot:v-es-final']
+s += ['click:1104,782', 'wait:[prueba] idioma 2', 'sleep:1.2', 'shot:v-de-escritorio', 'click:1104,782', 'wait:[prueba] idioma 0', 'sleep:1.2', 'shot:v-es-final']
 sys.exit(subprocess.call(['python3', '-I', 'tools/vm.py', '--mode', mode, '--no-disk', '--abs', '--out', out, '--timeout', '60', '--port', '4640', '--qemu', q] + s))

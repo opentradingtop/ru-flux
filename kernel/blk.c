@@ -2,7 +2,7 @@
 #include "kernel.h"
 blkdev_t *blkdevs[MAXBLK]; int blk_count;
 #define CN 1024
-typedef struct { blkdev_t *d; u64 lba; u8 *data; } centry_t;
+typedef struct { blkdev_t *d; u64 lba; u8 *data; u64 vez, cuando; } centry_t;   /* vez, cuando: la ultima vez que se escribio */
 static centry_t cache[CN]; static mutex_t cache_lock;
 #define BOUNCE (128 * 1024)
 
@@ -24,15 +24,36 @@ static void apunta(u64 t0, u64 n, int wr) { u64 k = tsc_khz / 1000; __atomic_fet
 #define AHORA() 0
 #define apunta(t, n, w) ((void)(t))
 #endif
+/* ===== Un disco USB que se va sin avisar =====
+   Hay memorias que se desconectan solas un momento (un mal contacto, un tiron de corriente) y vuelven enseguida. Si se dan por perdidas, se cierran los
+   programas que funcionan desde ellas. Por eso, si el disco tiene cosas a medias, se le espera: lo que se le pida mientras tanto se queda esperando, y cuando
+   vuelve se sigue con el como si nada. Para seguir tiene que ser el mismo y tener dentro lo que tenia: se compara lo que hay en la memoria intermedia. Lo que
+   se le acababa de escribir y no llego a guardar se le escribe otra vez; si lo cambiado es otra cosa, es que lo ha tocado alguien, y se empieza de cero.
+   d->ausente: 0 esta; 1 se le espera; 2 ya no; 3 ha vuelto y se esta mirando si es el */
+#define IDO -2                  /* lo que contesta el controlador si el disco ya no esta */
+#define ESPERA_SYS 120000       /* el del sistema, o el de un programa que esta en marcha */
+#define ESPERA_OTRO 10000
+#define RECIENTE 15000          /* muchas memorias no hacen caso de "guardalo ya": lo de los ultimos segundos puede faltar */
+int blk_falta(const blkdev_t *d) { while (d && d->parent) d = d->parent; return d && d->ausente; }
+static int esperan;   /* cuantos hay parados a que vuelva un disco */
+/* 1: el disco se habia ido y ya ha vuelto. Con d->lock */
+static int vuelve_a(blkdev_t *d, int r) {
+    if (!d->removable) return 0;
+    for (u64 fin = ticks + (r == IDO ? 3000 : 0); !d->ausente && d->present && ticks < fin; ) msleep(20);   /* de que se ha ido se entera antes quien lo usa que quien lo retira */
+    if (!d->ausente) return 0;
+    __sync_fetch_and_add(&esperan, 1); while (d->ausente & 1) msleep(20); __sync_fetch_and_sub(&esperan, 1);
+    return !d->ausente && d->present; }
 static int raw(blkdev_t *d, u64 lba, u32 n, void *b, int wr) {
     if (!d->present) return E_IO;
     if (lba + n > d->sectors) return E_INVAL;
-    u8 *p = b; u32 max = MIN(d->maxsect ? d->maxsect : 256, BOUNCE / d->ssize);
-    mutex_lock(&d->lock); int r = 0; u64 t0 = AHORA(), todo = (u64)n * d->ssize;
+    int vueltas = 0; u8 *p = b; u32 max = MIN(d->maxsect ? d->maxsect : 256, BOUNCE / d->ssize);
+    mutex_lock(&d->lock); int r = 0; u64 t0 = AHORA(), todo = (u64)n * d->ssize; (void)todo;
     while (n && !r) {
         u32 c = MIN(n, max); u64 len = (u64)c * d->ssize;
-        if (wr) { memcpy(d->bounce, p, len); r = d->write(d, lba, c, d->bounce); }
+        if (d->ausente) r = IDO;
+        else if (wr) { memcpy(d->bounce, p, len); r = d->write(d, lba, c, d->bounce); }
         else { r = d->read(d, lba, c, d->bounce); if (!r) memcpy(p, d->bounce, len); }
+        if (r && vueltas < 5 && vuelve_a(d, r)) { vueltas++; r = 0; continue; }   /* se habia ido y ha vuelto: lo mismo otra vez */
         p += len; lba += c; n -= c;
     }
     apunta(t0, todo - (u64)n * d->ssize, wr);
@@ -46,25 +67,76 @@ int blk_read(blkdev_t *dv, u64 lba, u32 n, void *b) {
     if (e->d == d && e->lba == lba && e->data) { memcpy(b, e->data, d->ssize); mutex_unlock(&cache_lock); return 0; }
     mutex_unlock(&cache_lock);
     int r = raw(d, lba, 1, b, 0);
-    if (!r) { mutex_lock(&cache_lock); if (!e->data) e->data = kmalloc(4096); if (e->data) { memcpy(e->data, b, d->ssize); e->d = d; e->lba = lba; } mutex_unlock(&cache_lock); }
+    if (!r) { mutex_lock(&cache_lock); if (!e->data) e->data = kmalloc(4096); if (e->data) { memcpy(e->data, b, d->ssize); e->d = d; e->lba = lba; e->vez = 0; } mutex_unlock(&cache_lock); }
     return r;
 }
 int blk_write(blkdev_t *dv, u64 lba, u32 n, const void *b) {
     blkdev_t *d = root(dv, &lba); d->wcount++;
     mutex_lock(&cache_lock);
     if (n > CN) { for (int i = 0; i < CN; i++) if (cache[i].d == d) cache[i].d = 0; }
-    else for (u32 i = 0; i < n; i++) { centry_t *e = cslot(d, lba + i); if (e->d == d && e->lba == lba + i) { if (d->ssize <= 4096 && e->data) memcpy(e->data, (const u8 *)b + (u64)i * d->ssize, d->ssize); else e->d = 0; } } /* la cache se actualiza con lo escrito */
+    else for (u32 i = 0; i < n; i++) { centry_t *e = cslot(d, lba + i); if (e->d == d && e->lba == lba + i) { if (d->ssize <= 4096 && e->data) { memcpy(e->data, (const u8 *)b + (u64)i * d->ssize, d->ssize); e->vez = d->wcount; e->cuando = ticks; } else e->d = 0; } } /* la cache se actualiza con lo escrito */
     mutex_unlock(&cache_lock);
     return raw(d, lba, n, (void *)b, 1);
 }
-void blk_sync(void) { for (int i = 0; i < blk_count; i++) { blkdev_t *d = blkdevs[i]; if (d && !d->parent && d->present && d->flush) { mutex_lock(&d->lock); d->flush(d); mutex_unlock(&d->lock); } } }
-int blk_eject(const char *n) { blkdev_t *d = 0; for (int i = 0; i < blk_count; i++) if (blkdevs[i] && !strcmp(blkdevs[i]->name, n)) d = blkdevs[i]; if (!d) return E_NOENT; while (d->parent) d = d->parent; if (!d->removable) return E_INVAL; vfs_sync(); blk_sync(); blk_remove(d); return 0; }
+/* Solo a los que se les ha escrito algo desde la ultima vez: si no, guardar una foto en uno se quedaria esperando a otro que no contesta */
+void blk_sync(void) {
+    static struct { blkdev_t *d; u64 w; } hecho[MAXBLK];
+    for (int i = 0; i < blk_count; i++) {
+        blkdev_t *d = blkdevs[i]; if (!d || d->parent || !d->present || !d->flush || d->ausente) continue;
+        if (hecho[i].d != d) { hecho[i].w = 0; hecho[i].d = d; }
+        if (hecho[i].w == d->wcount) continue;
+        mutex_lock(&d->lock); u64 w = d->wcount; if (!d->flush(d)) hecho[i].w = d->limpio = w; mutex_unlock(&d->lock);
+    }
+}
+static void quita(blkdev_t *d);
+int blk_eject(const char *n) { blkdev_t *d = 0; for (int i = 0; i < blk_count; i++) if (blkdevs[i] && !strcmp(blkdevs[i]->name, n)) d = blkdevs[i]; if (!d) return E_NOENT; while (d->parent) d = d->parent; if (!d->removable) return E_INVAL; vfs_sync(); blk_sync(); quita(d); return 0; }
 blkdev_t *blk_find(const char *n) { for (int i = 0; i < blk_count; i++) if (blkdevs[i] && !strcmp(blkdevs[i]->name, n)) return blkdevs[i]; return 0; }
-void blk_remove(blkdev_t *d) {
+static void quita(blkdev_t *d) {
     kprintf("disco retirado: %s\n", d->name); d->present = 0; vfs_umount_dev(d);
     mutex_lock(&cache_lock); for (int i = 0; i < CN; i++) if (cache[i].d == d) cache[i].d = 0; mutex_unlock(&cache_lock);
     for (int i = 0; i < blk_count; i++) if (blkdevs[i] == d || (blkdevs[i] && blkdevs[i]->parent == d)) blkdevs[i] = 0;
 }
+static void espera(void *a) {
+    blkdev_t *d = a; while (d->ausente && (d->ausente == 3 || ticks < d->hasta)) msleep(50);
+    if (__sync_bool_compare_and_swap(&d->ausente, 1, 2)) { kprintf("disco %s: no ha vuelto\n", d->name); quita(d); } }
+/* Lo llaman los controladores cuando un disco deja de estar. Si lo ha pedido el usuario (Expulsar) no se pasa por aqui */
+void blk_remove(blkdev_t *d) {
+    while (d->es) d = d->es;
+    int u = d->present && d->removable && d->firma ? vfs_uso(d) : 0; if (!u) { quita(d); return; }
+    d->ido = ticks; d->hasta = ticks + (u == 2 ? ESPERA_SYS : ESPERA_OTRO); if (!__sync_bool_compare_and_swap(&d->ausente, 0, 1)) return;
+    kprintf("disco %s: se ha ido sin avisar; se le espera %u s\n", d->name, u == 2 ? ESPERA_SYS / 1000 : ESPERA_OTRO / 1000);
+    if (!kthread("espera-disco", espera, d)) { d->ausente = 2; quita(d); } }
+/* Para el escritorio. Con 0, cuantos segundos quedan de espera al disco del sistema (o al de un programa en marcha), y como se llama; con 1, no esperar mas */
+long blk_espera_sys(int que, char *nombre) {
+    for (int i = 0; i < blk_count; i++) { blkdev_t *d = blkdevs[i]; if (!d || d->parent || d->ausente != 1) continue;
+        if (que) { d->hasta = 0; continue; } if (vfs_uso(d) < 2) continue; strncpy0(nombre, d->name, 16); return d->hasta > ticks ? (long)((d->hasta - ticks) / 1000) + 1 : 1; }
+    return 0; }
+/* Lo que distingue a un disco de otro igual: el principio, y el de su primera particion, donde va el numero que se le pone al formatearlo */
+static u32 firma(blkdev_t *d) {
+    u8 *s = kmalloc(MAX(d->ssize, 4096U)); u32 h = 2166136261u; if (!s) return 0;
+    if (!d->removable || d->ssize > 4096 || raw(d, 0, 1, s, 0)) { kfree(s); return 0; }
+    u32 a = *(u32 *)(s + 454); for (u32 i = 0; i < d->ssize; i++) h = (h ^ s[i]) * 16777619u;
+    if (s[510] == 0x55 && s[511] == 0xAA && a && a < d->sectors && !raw(d, a, 1, s, 0)) for (u32 i = 0; i < d->ssize; i++) h = (h ^ s[i]) * 16777619u;
+    kfree(s); return h | 1; }
+/* n acaba de llegar y se parece a v. 0: tiene lo que tenia que tener (y se le ha vuelto a escribir lo que le faltaba); 1: no; -1: no se deja leer */
+static int compara(blkdev_t *v, blkdev_t *n) {
+    u8 *a = kmalloc(4096), *b = kmalloc(4096); int mal = !a || !b, otra = 0, vistos = 0;
+    for (int i = 0; i < CN && !mal; i++) {
+        mutex_lock(&cache_lock); centry_t *e = &cache[i]; int hay = e->d == v && e->data; u64 lba = e->lba; int nuevo = e->vez && (e->vez > v->limpio || e->cuando + RECIENTE > v->ido); if (hay) memcpy(a, e->data, v->ssize); mutex_unlock(&cache_lock);
+        if (!hay) continue; vistos++; if (raw(n, lba, 1, b, 0)) { kfree(a); kfree(b); return -1; } if (!memcmp(a, b, v->ssize)) continue;
+        if (!nuevo || raw(n, lba, 1, a, 1)) mal = 1; else otra++; }
+    if (!mal) kprintf("disco %s: es el mismo (%d sectores mirados, %d escritos otra vez)\n", v->name, vistos, otra);
+    kfree(a); kfree(b); return mal; }
+static int vuelve(blkdev_t *n) {
+    if (!n->firma) return 0;
+    for (int i = 0; i < blk_count; i++) {
+        blkdev_t *v = blkdevs[i]; if (!v || v->parent || v->ausente != 1 || v->firma != n->firma || v->ssize != n->ssize || v->sectors != n->sectors || strcmp(v->model, n->model)) continue;
+        if (!__sync_bool_compare_and_swap(&v->ausente, 1, 3)) continue;
+        int c = compara(v, n); if (c < 0) { v->ausente = 1; return 1; }   /* se ha vuelto a ir: a la proxima */
+        if (c) { v->ausente = 2; kprintf("disco %s: ha vuelto con otras cosas dentro; se empieza de nuevo\n", v->name); quita(v); return 0; }
+        int e = esperan; v->drv = n->drv; v->read = n->read; v->write = n->write; v->flush = n->flush; v->maxsect = n->maxsect; n->es = v; n->present = 0; __sync_synchronize(); v->ausente = 0;
+        kprintf("disco %s: ha vuelto a los %u ms; se sigue con el (%d a medias)\n", v->name, (u32)(ticks - v->ido), e); return 1; }
+    return 0; }
 static void add_list(blkdev_t *d) { for (int i = 0; i < blk_count; i++) if (!blkdevs[i]) { blkdevs[i] = d; return; } if (blk_count < MAXBLK) blkdevs[blk_count++] = d; }
 static void add_part(blkdev_t *d, int n, u64 start, u64 cnt) {
     if (!cnt || start + cnt > d->sectors) return;
@@ -81,7 +153,8 @@ void fs_probe(blkdev_t *d) {
 }
 static void scan_parts(blkdev_t *d);
 void blk_register(blkdev_t *d) {
-    d->bounce = dma_alloc(BOUNCE); add_list(d);
+    d->bounce = dma_alloc(BOUNCE); d->firma = firma(d); if (vuelve(d)) { dma_free(d->bounce, BOUNCE); d->bounce = 0; return; }
+    add_list(d);
     kprintf("disco %s: %s, %lu MB, sector %u\n", d->name, d->model, d->sectors * d->ssize >> 20, d->ssize);
     scan_parts(d);
 }
@@ -277,8 +350,9 @@ void ahci_init(void) {
     }
 }
 
-/* ===== NVMe ===== */
-typedef struct { volatile u8 *r; u32 dstrd; u32 *asq, *acq, *iosq, *iocq; u16 at, ah, it, ih; u8 ap, ip; u16 cid; u64 *prp; u32 nsid; } nvme_t;
+/* ===== NVMe =====
+   El del MacBook de 12 pulgadas de 2015 (106b:2001) se presenta con otra clase y solo es de fiar con una orden cada vez: colas de dos */
+typedef struct { volatile u8 *r; u32 dstrd; u32 *asq, *acq, *iosq, *iocq; u16 at, ah, it, ih; u8 ap, ip; u16 cid; u64 *prp; u32 nsid; int qs; } nvme_t;
 #define NR(o) R32(n->r + (o))
 static int nv_wait(nvme_t *n, u32 *cq, u16 *head, u8 *ph, int qid, int qsz) {
     u64 end = ticks + 15000, t0 = rdtsc();
@@ -302,21 +376,21 @@ static int nv_io(blkdev_t *d, u64 lba, u32 cnt, void *b, int wr) {
     if (pages == 2) *(u64 *)&c[8] = (ph & ~4095UL) + 4096;
     else if (pages > 2) { for (u64 i = 1; i < pages; i++) n->prp[i - 1] = (ph & ~4095UL) + i * 4096; *(u64 *)&c[8] = V2P(n->prp); }
     c[10] = lba; c[11] = lba >> 32; c[12] = cnt - 1;
-    memcpy(n->iosq + n->it * 16, c, 64); n->it = (n->it + 1) % 64; mb(); NR(0x1000 + 2 * (4 << n->dstrd)) = n->it;
-    return nv_wait(n, n->iocq, &n->ih, &n->ip, 1, 64);
+    memcpy(n->iosq + n->it * 16, c, 64); n->it = (n->it + 1) % n->qs; mb(); NR(0x1000 + 2 * (4 << n->dstrd)) = n->it;
+    return nv_wait(n, n->iocq, &n->ih, &n->ip, 1, n->qs);
 }
 static int nv_rd(blkdev_t *d, u64 l, u32 c, void *b) { return nv_io(d, l, c, b, 0); }
 static int nv_wr(blkdev_t *d, u64 l, u32 c, const void *b) { return nv_io(d, l, c, (void *)b, 1); }
-static int nv_fl(blkdev_t *d) { nvme_t *n = d->drv; u32 c[16] = {0}; c[0] = (u32)(++n->cid) << 16; c[1] = n->nsid; memcpy(n->iosq + n->it * 16, c, 64); n->it = (n->it + 1) % 64; mb(); NR(0x1000 + 2 * (4 << n->dstrd)) = n->it; return nv_wait(n, n->iocq, &n->ih, &n->ip, 1, 64); }
+static int nv_fl(blkdev_t *d) { nvme_t *n = d->drv; u32 c[16] = {0}; c[0] = (u32)(++n->cid) << 16; c[1] = n->nsid; memcpy(n->iosq + n->it * 16, c, 64); n->it = (n->it + 1) % n->qs; mb(); NR(0x1000 + 2 * (4 << n->dstrd)) = n->it; return nv_wait(n, n->iocq, &n->ih, &n->ip, 1, n->qs); }
 void nvme_init(void) {
     for (int i = 0; i < pci_count; i++) {
-        pci_t *p = &pci_devs[i]; if (p->cls != 1 || p->sub != 8) continue;
+        pci_t *p = &pci_devs[i]; int apple = p->vendor == 0x106B && p->device == 0x2001; if (p->cls != 1 || (p->sub != 8 && !apple)) continue;
         pci_enable(p, 1, 0, 1);
         nvme_t *n = kzalloc(sizeof *n); n->r = ioremap(pci_bar(p, 0), 0x4000);
         u64 cap = R64(n->r); n->dstrd = (cap >> 32) & 15; u32 to = ((cap >> 24) & 255) * 500 + 500;
         NR(0x14) = 0; for (u32 t = 0; t < to && (NR(0x1C) & 1); t += 5) msleep(5);
         n->asq = dma_alloc(4096); n->acq = dma_alloc(4096); n->iosq = dma_alloc(4096); n->iocq = dma_alloc(4096); n->prp = dma_alloc(4096);
-        n->ap = n->ip = 1;
+        n->ap = n->ip = 1; n->qs = apple ? 2 : 64;
         NR(0x24) = 31 | 31 << 16; R64(n->r + 0x28) = V2P(n->asq); R64(n->r + 0x30) = V2P(n->acq);
         NR(0x14) = 1 | 6 << 16 | 4 << 20;
         for (u32 t = 0; t < to && !(NR(0x1C) & 1); t += 5) msleep(5);
@@ -325,8 +399,8 @@ void nvme_init(void) {
         memset(c, 0, 64); c[0] = 6 | 1 << 16; *(u64 *)&c[6] = V2P(id); c[10] = 1;
         if (nv_admin(n, c)) { kprintf("nvme: identify fallo\n"); continue; }
         char model[41]; memcpy(model, id + 24, 40); model[40] = 0; for (int k = 39; k >= 0 && model[k] == ' '; k--) model[k] = 0;
-        memset(c, 0, 64); c[0] = 5 | 2 << 16; *(u64 *)&c[6] = V2P(n->iocq); c[10] = 1 | 63 << 16; c[11] = 1; if (nv_admin(n, c)) continue;
-        memset(c, 0, 64); c[0] = 1 | 3 << 16; *(u64 *)&c[6] = V2P(n->iosq); c[10] = 1 | 63 << 16; c[11] = 1 | 1 << 16; if (nv_admin(n, c)) continue;
+        memset(c, 0, 64); c[0] = 5 | 2 << 16; *(u64 *)&c[6] = V2P(n->iocq); c[10] = 1 | (n->qs - 1) << 16; c[11] = 1; if (nv_admin(n, c)) continue;
+        memset(c, 0, 64); c[0] = 1 | 3 << 16; *(u64 *)&c[6] = V2P(n->iosq); c[10] = 1 | (n->qs - 1) << 16; c[11] = 1 | 1 << 16; if (nv_admin(n, c)) continue;
         memset(c, 0, 64); c[0] = 6 | 4 << 16; c[1] = 1; *(u64 *)&c[6] = V2P(id); c[10] = 0;
         if (nv_admin(n, c)) continue;
         n->nsid = 1; u64 sz = *(u64 *)id; u8 fl = id[26] & 15; u32 lbads = id[128 + fl * 4 + 2];

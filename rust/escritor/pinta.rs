@@ -5,7 +5,6 @@ use crate::doc::*;
 use crate::editor::Editor;
 use crate::maqueta::{Linea, tam_visto};
 use alloc::format;
-use alloc::string::String;
 use ru_oficina::dibujo::{Lamina, mezcla};
 use ru_oficina::mates::Mates;
 
@@ -156,7 +155,7 @@ impl Pintor<'_, '_> {
                         caja(&mut self.l, x, y, w, h, 0xF4F7FC);
                         caja(&mut self.l, x, y + h - z.max(1.0), w, z.max(1.0), 0x404040);
                         let fe = Formato { tam: 7.0, color: 0x7F7F7F, ..Formato::default() };
-                        let nombre = if k.nombre.is_empty() { String::from("Firma") } else { format!("Firma: {}", k.nombre) };
+                        let nombre = crate::letrero_firma(&k.nombre);
                         self.texto(&nombre, &fe, x + 2.0 * z, y + h - 3.0 * z, 0x7F7F7F);
                     }
                     TipoCampo::Texto | TipoCampo::Lista => {

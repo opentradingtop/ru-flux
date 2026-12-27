@@ -1,4 +1,4 @@
-# Escrito para Ru Flux.
+# Escrito para Ru Flux. En reg, dia y hom, la explicación en alemán va al final del renglón.
 # ort|edad|palabra con hueco|letra buena|letra mala|regla
 ort|8|ár_ol|b|v|
 ort|8|_entana|v|b|
@@ -89,36 +89,36 @@ ort|13|ambi_alente|v|b|
 ort|13|di_ergencia|v|b|
 ort|13|ob_io|v|b|bv
 ort|13|sub_ención|v|b|bv
-# reg|clave|regla|rule
-reg|br|Delante de r o de l se escribe b.|Before r or l, write b.
-reg|mp|Delante de p y de b se escribe m.|Before p and b, write m.
-reg|que|El sonido k delante de e, i se escribe qu.|The k sound before e, i is written qu.
-reg|za|Con a, o, u se escribe z.|With a, o, u, write z.
-reg|ce|Con e, i se escribe c.|With e, i, write c.
-reg|hue|Las palabras que empiezan por hue llevan h.|Words that begin with hue have an h.
-reg|hie|Las palabras que empiezan por hie llevan h.|Words that begin with hie have an h.
-reg|gen|Las palabras que empiezan por gen llevan g.|Words that begin with gen have a g.
-reg|bir|Los verbos en -bir llevan b, menos hervir, servir y vivir.|Verbs in -bir have b, except hervir, servir and vivir.
-reg|aba|El pasado en -aba, -aban siempre lleva b.|The past in -aba, -aban always has b.
-reg|nv|Después de n se escribe v.|After n, write v.
-reg|avo|Los adjetivos en -avo, -ave, -evo, -eve llevan v.|Adjectives in -avo, -ave, -evo, -eve have v.
-reg|illo|Las palabras en -illo, -illa llevan ll.|Words in -illo, -illa have ll.
-reg|yer|En las formas de los verbos, entre vocales, va y: leyó, oyendo.|In verb forms, between vowels, write y: leyó, oyendo.
-reg|gir|Los verbos en -ger, -gir llevan g, menos tejer y crujir.|Verbs in -ger, -gir have g, except tejer and crujir.
-reg|teger|Tejer y crujir son las excepciones: llevan j.|Tejer and crujir are the exceptions: they have j.
-reg|aje|Las palabras en -aje llevan j.|Words in -aje have j.
-reg|dije|Los pasados de decir y traer llevan j: dije, trajeron.|The past forms of decir and traer have j: dije, trajeron.
-reg|expl|Las palabras que empiezan por expl- y expr- llevan x.|Words that begin with expl- and expr- have x.
-reg|extra|Lo que empieza por extra- lleva x.|What begins with extra- has x.
-reg|bilidad|Las palabras en -bilidad llevan b, menos movilidad y civilidad.|Words in -bilidad have b, except movilidad and civilidad.
-reg|bi|Lo que empieza por bi- (dos) lleva b.|What begins with bi- (two) has b.
-reg|uve|Los pasados en -uve llevan v: tuve, estuve.|Past forms in -uve have v: tuve, estuve.
-reg|bcons|Delante de otra consonante se escribe b.|Before another consonant, write b.
-reg|dv|Después de d se escribe v.|After d, write v.
-reg|bv|Después de b se escribe v: obvio, subvención.|After b, write v: obvio, subvención.
-reg|hipo|Lo que empieza por hipo- o hiper- lleva h.|What begins with hipo- or hiper- has h.
-reg|hidr|Lo que empieza por hidr- (agua) o hexa- (seis) lleva h.|What begins with hidr- (water) or hexa- (six) has h.
-reg|logia|Las palabras en -logía llevan g.|Words in -logía have g.
+# reg|clave|regla|rule|en alemán
+reg|br|Delante de r o de l se escribe b.|Before r or l, write b.|Vor r oder l schreibt man b.
+reg|mp|Delante de p y de b se escribe m.|Before p and b, write m.|Vor p und b schreibt man m.
+reg|que|El sonido k delante de e, i se escribe qu.|The k sound before e, i is written qu.|Der k-Laut vor e, i wird qu geschrieben.
+reg|za|Con a, o, u se escribe z.|With a, o, u, write z.|Vor a, o, u schreibt man z.
+reg|ce|Con e, i se escribe c.|With e, i, write c.|Vor e, i schreibt man c.
+reg|hue|Las palabras que empiezan por hue llevan h.|Words that begin with hue have an h.|Wörter, die mit hue beginnen, haben ein h.
+reg|hie|Las palabras que empiezan por hie llevan h.|Words that begin with hie have an h.|Wörter, die mit hie beginnen, haben ein h.
+reg|gen|Las palabras que empiezan por gen llevan g.|Words that begin with gen have a g.|Wörter, die mit gen beginnen, haben ein g.
+reg|bir|Los verbos en -bir llevan b, menos hervir, servir y vivir.|Verbs in -bir have b, except hervir, servir and vivir.|Verben auf -bir haben ein b, außer hervir, servir und vivir.
+reg|aba|El pasado en -aba, -aban siempre lleva b.|The past in -aba, -aban always has b.|Die Vergangenheit auf -aba, -aban hat immer ein b.
+reg|nv|Después de n se escribe v.|After n, write v.|Nach n schreibt man v.
+reg|avo|Los adjetivos en -avo, -ave, -evo, -eve llevan v.|Adjectives in -avo, -ave, -evo, -eve have v.|Adjektive auf -avo, -ave, -evo, -eve haben ein v.
+reg|illo|Las palabras en -illo, -illa llevan ll.|Words in -illo, -illa have ll.|Wörter auf -illo, -illa haben ll.
+reg|yer|En las formas de los verbos, entre vocales, va y: leyó, oyendo.|In verb forms, between vowels, write y: leyó, oyendo.|In Verbformen steht zwischen Vokalen ein y: leyó, oyendo.
+reg|gir|Los verbos en -ger, -gir llevan g, menos tejer y crujir.|Verbs in -ger, -gir have g, except tejer and crujir.|Verben auf -ger, -gir haben ein g, außer tejer und crujir.
+reg|teger|Tejer y crujir son las excepciones: llevan j.|Tejer and crujir are the exceptions: they have j.|Tejer und crujir sind die Ausnahmen: Sie haben ein j.
+reg|aje|Las palabras en -aje llevan j.|Words in -aje have j.|Wörter auf -aje haben ein j.
+reg|dije|Los pasados de decir y traer llevan j: dije, trajeron.|The past forms of decir and traer have j: dije, trajeron.|Die Vergangenheit von decir und traer hat ein j: dije, trajeron.
+reg|expl|Las palabras que empiezan por expl- y expr- llevan x.|Words that begin with expl- and expr- have x.|Wörter, die mit expl- und expr- beginnen, haben ein x.
+reg|extra|Lo que empieza por extra- lleva x.|What begins with extra- has x.|Was mit extra- beginnt, hat ein x.
+reg|bilidad|Las palabras en -bilidad llevan b, menos movilidad y civilidad.|Words in -bilidad have b, except movilidad and civilidad.|Wörter auf -bilidad haben ein b, außer movilidad und civilidad.
+reg|bi|Lo que empieza por bi- (dos) lleva b.|What begins with bi- (two) has b.|Was mit bi- (zwei) beginnt, hat ein b.
+reg|uve|Los pasados en -uve llevan v: tuve, estuve.|Past forms in -uve have v: tuve, estuve.|Vergangenheitsformen auf -uve haben ein v: tuve, estuve.
+reg|bcons|Delante de otra consonante se escribe b.|Before another consonant, write b.|Vor einem anderen Konsonanten schreibt man b.
+reg|dv|Después de d se escribe v.|After d, write v.|Nach d schreibt man v.
+reg|bv|Después de b se escribe v: obvio, subvención.|After b, write v: obvio, subvención.|Nach b schreibt man v: obvio, subvención.
+reg|hipo|Lo que empieza por hipo- o hiper- lleva h.|What begins with hipo- or hiper- has h.|Was mit hipo- oder hiper- beginnt, hat ein h.
+reg|hidr|Lo que empieza por hidr- (agua) o hexa- (seis) lleva h.|What begins with hidr- (water) or hexa- (six) has h.|Was mit hidr- (Wasser) oder hexa- (sechs) beginnt, hat ein h.
+reg|logia|Las palabras en -logía llevan g.|Words in -logía have g.|Wörter auf -logía haben ein g.
 # sil|edad|palabra partida en sílabas|la fuerte, contando desde el final
 sil|8|me-sa|2
 sil|8|pa-to|2
@@ -228,60 +228,60 @@ til|12|bíceps
 til|12|césped
 til|12|espécimen
 til|12|régimen
-# dia|edad|frase con hueco|buena;mala|porque|why
-dia|10|___ hermano juega al tenis.|Mi;Mí|Mi, sin tilde, dice de quién es.|Mi without an accent tells whose it is.
-dia|10|¿Este regalo es para ___?|mí;mi|Mí, con tilde, es la persona: para mí.|Mí with an accent is the person: para mí.
-dia|10|¿Vienes ___ también?|tú;tu|Tú, con tilde, es la persona.|Tú with an accent is the person.
-dia|10|No olvides ___ mochila.|tu;tú|Tu, sin tilde, dice de quién es.|Tu without an accent tells whose it is.
-dia|10|___ llegó el primero.|Él;El|Él, con tilde, es la persona.|Él with an accent is the person.
-dia|10|___ perro ladra mucho.|El;Él|El, sin tilde, acompaña a un nombre.|El without an accent goes with a noun.
-dia|11|___, quiero ir contigo.|Sí;Si|Sí, con tilde, es afirmar.|Sí with an accent means yes.
-dia|11|___ llueve, no salimos.|Si;Sí|Si, sin tilde, pone una condición.|Si without an accent sets a condition.
-dia|11|Quiero ___ sopa.|más;mas|Más, con tilde, es cantidad.|Más with an accent is a quantity.
-dia|11|¿Te apetece un ___?|té;te|Té, con tilde, es la bebida.|Té with an accent is the drink.
-dia|11|¿___ hora es?|Qué;Que|En las preguntas, qué lleva tilde.|In questions, qué has an accent.
-dia|11|Creo ___ va a nevar.|que;qué|No pregunta nada: sin tilde.|It does not ask anything: no accent.
-dia|11|No ___ la respuesta.|sé;se|Sé, con tilde, es de saber.|Sé with an accent comes from saber.
-dia|11|Ana ___ lava las manos.|se;sé|Se, sin tilde, es el pronombre.|Se without an accent is the pronoun.
-dia|12|¿___ vives?|Dónde;Donde|En las preguntas lleva tilde.|In questions it has an accent.
-dia|12|Esta es la casa ___ nací.|donde;dónde|No pregunta: sin tilde.|It does not ask: no accent.
-dia|12|Quiero que me ___ la razón.|dé;de|Dé, con tilde, es de dar.|Dé with an accent comes from dar.
-dia|12|No vino ___ estaba enfermo.|porque;por qué;porqué|Da la causa: porque, junto y sin tilde.|It gives the cause: porque, one word, no accent.
-dia|12|¿___ no viniste?|Por qué;Porque;Porqué|Pregunta: por qué, separado y con tilde.|A question: por qué, two words, with an accent.
-dia|13|Nadie sabe el ___ de su enfado.|porqué;porque;por qué|Es un nombre (el motivo): porqué, junto y con tilde.|It is a noun (the reason): porqué, one word, with an accent.
-dia|13|___ no ha llegado el tren.|Aún;Aun|Aún, con tilde, es todavía.|Aún with an accent means still.
-dia|13|___ con frío, salió a correr.|Aun;Aún|Aun, sin tilde, es incluso.|Aun without an accent means even.
-# hom|edad|frase con hueco|buena;mala|porque|why
-hom|8|Mañana vamos ___ jugar al parque.|a;ha;ah|A, sin h: preposición. Ha es de haber.|A without h is a preposition. Ha comes from haber.
-hom|8|El niño ___ comido una pera.|ha;a;ah|Ha, con h, es de haber.|Ha with h comes from haber.
-hom|8|¡___, qué susto!|Ah;Ha;A|Ah es para exclamar.|Ah is an exclamation.
-hom|8|Mi hermana ___ siete años.|tiene;tine;tyene|Se dice y se escribe tie-ne.|It is said and written tie-ne.
-hom|8|Me duele la ___.|mano;manos;mana|Es una sola: la mano.|Only one: la mano.
-hom|8|Los perros ___ en el parque.|corren;corre;corremos|Son varios: corren.|There are several: corren.
-hom|8|La nieve es ___.|blanca;blanco;blancas|Nieve es femenino y singular.|Nieve is feminine and singular.
-hom|8|Ayer ___ a la playa.|fui;voy;iré|Ayer ya pasó: fui.|Yesterday is over: fui.
-hom|8|Hemos visto dos ___.|peces;pezes;pez|Pez, en plural, cambia la z por c: peces.|In the plural, pez changes z to c: peces.
-hom|9|He dibujado tres ___.|lápices;lápizes;lápiz|La z del final pasa a c: lápices.|The final z becomes c: lápices.
-hom|9|___ un gato en el tejado.|Hay;Ahí;Ay|Hay es de haber: existe.|Hay comes from haber: there is.
-hom|9|El libro está ___, en la mesa.|ahí;hay;ay|Ahí es un lugar.|Ahí is a place.
-hom|9|¡___, me he pinchado!|Ay;Hay;Ahí|¡Ay! es una queja.|¡Ay! is a cry of pain.
-hom|9|Ayer ___ mucho frío.|hizo;izo;hiso|Hizo, con h, es de hacer.|Hizo with h comes from hacer.
-hom|9|El barco lanzó una ___ al mar.|red;rez;ret|Red acaba en d: en plural, redes.|Red ends in d: the plural is redes.
-hom|10|Voy a ___ si ha llegado.|ver;haber;a ver|Ver es mirar.|Ver means to look.
-hom|10|Tiene que ___ una solución.|haber;a ver;haver|Haber: existir.|Haber: to exist.
-hom|10|___, enséñame el dibujo.|A ver;Haber;Aver|A ver, separado: vamos a mirar.|A ver, two words: let us see.
-hom|10|El pájaro ___ sobre el lago.|voló;boló;voyó|De volar, con v.|From volar, with v.
-hom|10|He ___ la puerta con llave.|abierto;habierto;avierto|De abrir: sin h y con b.|From abrir: no h, and with b.
-hom|11|Ayer me ___ una abeja.|picó;pico;pica|Pasado: la fuerza va al final, con tilde.|Past tense: the stress is at the end, with an accent.
-hom|11|La ___ rodeaba el castillo.|valla;vaya;baya|Valla es una cerca; vaya, de ir; baya, un fruto.|Valla is a fence; vaya comes from ir; baya is a fruit.
-hom|11|Espero que ___ todo bien.|vaya;valla;baya|Vaya es de ir.|Vaya comes from ir.
-hom|11|El río se ___ con la lluvia.|desbordó;desvordó;desbordo|Con b, de borde, y tilde de pasado.|With b, from borde, and the accent of the past.
-hom|12|No he ___ nada malo.|hecho;echo;hechado|Hecho, con h, es de hacer.|Hecho with h comes from hacer.
-hom|12|Yo ___ sal a la sopa.|echo;hecho;hecho de|Echar no lleva h.|Echar has no h.
-hom|12|___ de clases, nadie quería jugar.|Aparte;A parte;Haparte|Aparte, junto.|Aparte, one word.
-hom|12|___ a mi abuela.|Echo de menos;Hecho de menos;Echo demenos|Echar de menos, sin h.|Echar de menos, without h.
-hom|13|No quiero esto, ___ lo otro.|sino;si no;sinó|Sino, junto, opone una cosa a otra.|Sino, one word, opposes one thing to another.
-hom|13|___ estudias, no aprobarás.|Si no;Sino;Sinó|Si no, separado: condición.|Si no, two words: a condition.
+# dia|edad|frase con hueco|buena;mala|porque|why|en alemán
+dia|10|___ hermano juega al tenis.|Mi;Mí|Mi, sin tilde, dice de quién es.|Mi without an accent tells whose it is.|Mi ohne Akzent sagt, wem etwas gehört.
+dia|10|¿Este regalo es para ___?|mí;mi|Mí, con tilde, es la persona: para mí.|Mí with an accent is the person: para mí.|Mí mit Akzent ist die Person: para mí.
+dia|10|¿Vienes ___ también?|tú;tu|Tú, con tilde, es la persona.|Tú with an accent is the person.|Tú mit Akzent ist die Person.
+dia|10|No olvides ___ mochila.|tu;tú|Tu, sin tilde, dice de quién es.|Tu without an accent tells whose it is.|Tu ohne Akzent sagt, wem etwas gehört.
+dia|10|___ llegó el primero.|Él;El|Él, con tilde, es la persona.|Él with an accent is the person.|Él mit Akzent ist die Person.
+dia|10|___ perro ladra mucho.|El;Él|El, sin tilde, acompaña a un nombre.|El without an accent goes with a noun.|El ohne Akzent begleitet ein Nomen.
+dia|11|___, quiero ir contigo.|Sí;Si|Sí, con tilde, es afirmar.|Sí with an accent means yes.|Sí mit Akzent heißt ja.
+dia|11|___ llueve, no salimos.|Si;Sí|Si, sin tilde, pone una condición.|Si without an accent sets a condition.|Si ohne Akzent stellt eine Bedingung.
+dia|11|Quiero ___ sopa.|más;mas|Más, con tilde, es cantidad.|Más with an accent is a quantity.|Más mit Akzent ist eine Menge.
+dia|11|¿Te apetece un ___?|té;te|Té, con tilde, es la bebida.|Té with an accent is the drink.|Té mit Akzent ist das Getränk.
+dia|11|¿___ hora es?|Qué;Que|En las preguntas, qué lleva tilde.|In questions, qué has an accent.|In Fragen hat qué einen Akzent.
+dia|11|Creo ___ va a nevar.|que;qué|No pregunta nada: sin tilde.|It does not ask anything: no accent.|Es wird nichts gefragt: ohne Akzent.
+dia|11|No ___ la respuesta.|sé;se|Sé, con tilde, es de saber.|Sé with an accent comes from saber.|Sé mit Akzent kommt von saber.
+dia|11|Ana ___ lava las manos.|se;sé|Se, sin tilde, es el pronombre.|Se without an accent is the pronoun.|Se ohne Akzent ist das Pronomen.
+dia|12|¿___ vives?|Dónde;Donde|En las preguntas lleva tilde.|In questions it has an accent.|In Fragen hat es einen Akzent.
+dia|12|Esta es la casa ___ nací.|donde;dónde|No pregunta: sin tilde.|It does not ask: no accent.|Es ist keine Frage: ohne Akzent.
+dia|12|Quiero que me ___ la razón.|dé;de|Dé, con tilde, es de dar.|Dé with an accent comes from dar.|Dé mit Akzent kommt von dar.
+dia|12|No vino ___ estaba enfermo.|porque;por qué;porqué|Da la causa: porque, junto y sin tilde.|It gives the cause: porque, one word, no accent.|Es nennt den Grund: porque, ein Wort, ohne Akzent.
+dia|12|¿___ no viniste?|Por qué;Porque;Porqué|Pregunta: por qué, separado y con tilde.|A question: por qué, two words, with an accent.|Eine Frage: por qué, zwei Wörter, mit Akzent.
+dia|13|Nadie sabe el ___ de su enfado.|porqué;porque;por qué|Es un nombre (el motivo): porqué, junto y con tilde.|It is a noun (the reason): porqué, one word, with an accent.|Es ist ein Nomen (der Grund): porqué, ein Wort, mit Akzent.
+dia|13|___ no ha llegado el tren.|Aún;Aun|Aún, con tilde, es todavía.|Aún with an accent means still.|Aún mit Akzent heißt noch.
+dia|13|___ con frío, salió a correr.|Aun;Aún|Aun, sin tilde, es incluso.|Aun without an accent means even.|Aun ohne Akzent heißt sogar.
+# hom|edad|frase con hueco|buena;mala|porque|why|en alemán
+hom|8|Mañana vamos ___ jugar al parque.|a;ha;ah|A, sin h: preposición. Ha es de haber.|A without h is a preposition. Ha comes from haber.|A ohne h ist eine Präposition. Ha kommt von haber.
+hom|8|El niño ___ comido una pera.|ha;a;ah|Ha, con h, es de haber.|Ha with h comes from haber.|Ha mit h kommt von haber.
+hom|8|¡___, qué susto!|Ah;Ha;A|Ah es para exclamar.|Ah is an exclamation.|Ah ist ein Ausruf.
+hom|8|Mi hermana ___ siete años.|tiene;tine;tyene|Se dice y se escribe tie-ne.|It is said and written tie-ne.|Man sagt und schreibt es tie-ne.
+hom|8|Me duele la ___.|mano;manos;mana|Es una sola: la mano.|Only one: la mano.|Es ist nur eine: la mano.
+hom|8|Los perros ___ en el parque.|corren;corre;corremos|Son varios: corren.|There are several: corren.|Es sind mehrere: corren.
+hom|8|La nieve es ___.|blanca;blanco;blancas|Nieve es femenino y singular.|Nieve is feminine and singular.|Nieve ist weiblich und Einzahl.
+hom|8|Ayer ___ a la playa.|fui;voy;iré|Ayer ya pasó: fui.|Yesterday is over: fui.|Gestern ist vorbei: fui.
+hom|8|Hemos visto dos ___.|peces;pezes;pez|Pez, en plural, cambia la z por c: peces.|In the plural, pez changes z to c: peces.|In der Mehrzahl wird bei pez das z zu c: peces.
+hom|9|He dibujado tres ___.|lápices;lápizes;lápiz|La z del final pasa a c: lápices.|The final z becomes c: lápices.|Das z am Ende wird zu c: lápices.
+hom|9|___ un gato en el tejado.|Hay;Ahí;Ay|Hay es de haber: existe.|Hay comes from haber: there is.|Hay kommt von haber: es gibt.
+hom|9|El libro está ___, en la mesa.|ahí;hay;ay|Ahí es un lugar.|Ahí is a place.|Ahí ist ein Ort.
+hom|9|¡___, me he pinchado!|Ay;Hay;Ahí|¡Ay! es una queja.|¡Ay! is a cry of pain.|¡Ay! ist ein Schmerzensruf.
+hom|9|Ayer ___ mucho frío.|hizo;izo;hiso|Hizo, con h, es de hacer.|Hizo with h comes from hacer.|Hizo mit h kommt von hacer.
+hom|9|El barco lanzó una ___ al mar.|red;rez;ret|Red acaba en d: en plural, redes.|Red ends in d: the plural is redes.|Red endet auf d: Die Mehrzahl ist redes.
+hom|10|Voy a ___ si ha llegado.|ver;haber;a ver|Ver es mirar.|Ver means to look.|Ver heißt sehen.
+hom|10|Tiene que ___ una solución.|haber;a ver;haver|Haber: existir.|Haber: to exist.|Haber: existieren.
+hom|10|___, enséñame el dibujo.|A ver;Haber;Aver|A ver, separado: vamos a mirar.|A ver, two words: let us see.|A ver, zwei Wörter: mal sehen.
+hom|10|El pájaro ___ sobre el lago.|voló;boló;voyó|De volar, con v.|From volar, with v.|Von volar, mit v.
+hom|10|He ___ la puerta con llave.|abierto;habierto;avierto|De abrir: sin h y con b.|From abrir: no h, and with b.|Von abrir: ohne h und mit b.
+hom|11|Ayer me ___ una abeja.|picó;pico;pica|Pasado: la fuerza va al final, con tilde.|Past tense: the stress is at the end, with an accent.|Vergangenheit: betont am Ende, mit Akzent.
+hom|11|La ___ rodeaba el castillo.|valla;vaya;baya|Valla es una cerca; vaya, de ir; baya, un fruto.|Valla is a fence; vaya comes from ir; baya is a fruit.|Valla ist ein Zaun; vaya kommt von ir; baya ist eine Beere.
+hom|11|Espero que ___ todo bien.|vaya;valla;baya|Vaya es de ir.|Vaya comes from ir.|Vaya kommt von ir.
+hom|11|El río se ___ con la lluvia.|desbordó;desvordó;desbordo|Con b, de borde, y tilde de pasado.|With b, from borde, and the accent of the past.|Mit b, von borde, und mit dem Akzent der Vergangenheit.
+hom|12|No he ___ nada malo.|hecho;echo;hechado|Hecho, con h, es de hacer.|Hecho with h comes from hacer.|Hecho mit h kommt von hacer.
+hom|12|Yo ___ sal a la sopa.|echo;hecho;hecho de|Echar no lleva h.|Echar has no h.|Echar hat kein h.
+hom|12|___ de clases, nadie quería jugar.|Aparte;A parte;Haparte|Aparte, junto.|Aparte, one word.|Aparte, ein Wort.
+hom|12|___ a mi abuela.|Echo de menos;Hecho de menos;Echo demenos|Echar de menos, sin h.|Echar de menos, without h.|Echar de menos, ohne h.
+hom|13|No quiero esto, ___ lo otro.|sino;si no;sinó|Sino, junto, opone una cosa a otra.|Sino, one word, opposes one thing to another.|Sino, ein Wort, stellt eines dem anderen gegenüber.
+hom|13|___ estudias, no aprobarás.|Si no;Sino;Sinó|Si no, separado: condición.|Si no, two words: a condition.|Si no, zwei Wörter: eine Bedingung.
 # sin|edad|palabra|sinónimo
 sin|8|contento|alegre
 sin|8|bonito|hermoso

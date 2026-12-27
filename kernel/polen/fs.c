@@ -144,6 +144,7 @@ int fs_mount(const char *path, node_t **root) {
     zpk_t *v = zpks; while (v && strcmp(v->path, path)) v = v->next;
     zpk_t *z = kzalloc(sizeof *z); int r = LE_NOMEM; u8 *ix = 0; node_t **t = 0; zhdr_t h; if (!z) return r;
     strncpy0(z->path, path, sizeof z->path); if ((r = vfs_open(path, O_READ, &z->f))) { kfree(z); return r; }
+    z->f->m->ejecuta = 1;   /* si es una memoria USB y se cae, el nucleo la espera: el programa se lee de ella mientras funciona */
     r = LE_INVAL; if (zread(z, 0, &h, sizeof h) || memcmp(h.magic, "ZPK1", 4) || h.ver != 1 || h.shift < 14 || h.shift > 20 || h.total != z->f->size || h.nnodes > 200000 || h.idxn > (64UL << 20) || h.nch > (1UL << 22)) goto bad;
     r = LE_NOMEM; z->shift = h.shift; z->nch = h.nch; z->data = h.data; z->puesto = ~0UL; z->ctab = kmalloc((h.nch + 1) * 8); z->cb = kmalloc((1UL << h.shift) + 4096); z->db = kmalloc(1UL << h.shift); ix = kmalloc(h.idxn); t = kzalloc((h.nnodes + 1) * 8);
     if (!z->ctab || !z->cb || !z->db || !ix || !t || pg_init()) goto bad;

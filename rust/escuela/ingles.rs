@@ -1,19 +1,19 @@
 //! Inglés: palabras, números, verbos irregulares, gramática, frases que ordenar, falsos amigos y lecturas. Los datos, en `datos/ingles.txt`.
-use crate::{act, di, opciones, Actividad, Azar, Dibujo, Pregunta, Responde};
+use crate::{act, di, opciones, Actividad, Azar, Dibujo, Habla, Pregunta, Responde};
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 pub const DATOS: &str = include_str!("datos/ingles.txt");
 pub const ACTIVIDADES: &[Actividad] = &[
-    act("ing.palabras", "Palabras", "Words", 8, 14),
-    act("ing.escribe", "Escribe en inglés", "Write it in English", 8, 14),
-    act("ing.numeros", "Los números", "Numbers", 8, 11),
-    act("ing.gramatica", "Gramática", "Grammar", 8, 14),
-    act("ing.frases", "Ordena la frase", "Put it in order", 8, 14),
-    act("ing.lectura", "Lee y contesta", "Read and answer", 8, 14),
-    act("ing.verbos", "Verbos irregulares", "Irregular verbs", 10, 14),
-    act("ing.falsos", "Falsos amigos", "False friends", 11, 14),
+    act("ing.palabras", "Palabras", "Words", "Wörter", 8, 14),
+    act("ing.escribe", "Escribe en inglés", "Write it in English", "Schreib auf Englisch", 8, 14),
+    act("ing.numeros", "Los números", "Numbers", "Die Zahlen", 8, 11),
+    act("ing.gramatica", "Gramática", "Grammar", "Grammatik", 8, 14),
+    act("ing.frases", "Ordena la frase", "Put it in order", "Bring den Satz in Ordnung", 8, 14),
+    act("ing.lectura", "Lee y contesta", "Read and answer", "Lies und antworte", 8, 14),
+    act("ing.verbos", "Verbos irregulares", "Irregular verbs", "Unregelmäßige Verben", 10, 14),
+    act("ing.falsos", "Falsos amigos", "False friends", "Falsche Freunde", 11, 14),
 ];
 /// Los renglones de una clase, partidos.
 pub(crate) fn de<'a>(t: &'a str, clase: &str, campos: usize) -> Vec<Vec<&'a str>> { t.lines().map(|l| l.split('|').collect::<Vec<_>>()).filter(|p| p.len() == campos && p[0] == clase).collect() }
@@ -25,8 +25,11 @@ pub(crate) fn para<'a, 'b>(v: &'b [Vec<&'a str>], columna: usize, edad: u32, r: 
 }
 /// Uno al azar de los de su edad.
 pub(crate) fn uno<'a, 'b>(v: &'b [Vec<&'a str>], edad: u32, r: &mut Azar) -> &'b Vec<&'a str> { let c = para(v, 1, edad, r); c[r.n(c.len())] }
-/// (tema, español, inglés)
-pub fn palabras(edad: u32) -> Vec<(&'static str, &'static str, &'static str)> { de(DATOS, "pal", 5).iter().filter(|p| p[1].parse::<u32>().is_ok_and(|e| e <= edad)).map(|p| (p[2], p[3], p[4].split('/').next().unwrap_or(p[4]))).collect() }
+/// En qué columna está la palabra que hay que decir en inglés: en español, y en alemán para quien habla alemán.
+fn suya(idi: Habla) -> usize { if idi == Habla::De { 5 } else { 3 } }
+/// (tema, palabra, inglés). Las que se escriben igual en los dos idiomas (Hand, Arm) no sirven para preguntar.
+pub fn palabras(edad: u32, idi: Habla) -> Vec<(&'static str, &'static str, &'static str)> { todas(idi).iter().filter(|p| p[1].parse::<u32>().is_ok_and(|e| e <= edad)).map(|p| (p[2], p[suya(idi)], p[4].split('/').next().unwrap_or(p[4]))).collect() }
+fn todas(idi: Habla) -> Vec<Vec<&'static str>> { let c = suya(idi); de(DATOS, "pal", 6).into_iter().filter(|p| !p[4].split('/').any(|w| w.to_lowercase() == p[c].to_lowercase())).collect() }
 pub fn numero(n: u32) -> String {
     const U: [&str; 20] = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
     const D: [&str; 10] = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
@@ -51,23 +54,23 @@ pub(crate) fn lectura(datos: &'static str, edad: u32, r: &mut Azar) -> Option<Pr
     let explica = buena.clone();
     Some(Pregunta { pide: q[2].to_string(), grande: String::new(), dibujo: Dibujo::Lectura(t[3]), responde: opciones(buena, o.collect(), r), explica })
 }
-pub fn pregunta(a: &str, edad: u32, nivel: u32, es: bool, r: &mut Azar) -> Option<Pregunta> {
+pub fn pregunta(a: &str, edad: u32, nivel: u32, idi: Habla, r: &mut Azar) -> Option<Pregunta> {
     let nada = |pide: String, grande: String, responde: Responde, explica: String| Some(Pregunta { pide, grande, dibujo: Dibujo::Nada, responde, explica });
-    let todas = de(DATOS, "pal", 5);
+    let (todas, su) = (todas(idi), suya(idi));
     match a {
         "palabras" => {
             let p = uno(&todas, edad, r);
             let al_reves = r.n(2) == 0;
-            let en = |p: &Vec<&str>| if al_reves { p[3] } else { p[4].split('/').next().unwrap_or("") }.to_string();
+            let en = |p: &Vec<&str>| if al_reves { p[su] } else { p[4].split('/').next().unwrap_or("") }.to_string();
             // las malas, del mismo tema si se puede
-            let mut m: Vec<String> = todas.iter().filter(|x| x[2] == p[2] && x[3] != p[3] && x[1].parse::<u32>().is_ok_and(|e| e <= edad + 1)).map(en).collect();
+            let mut m: Vec<String> = todas.iter().filter(|x| x[2] == p[2] && x[su] != p[su] && x[1].parse::<u32>().is_ok_and(|e| e <= edad + 1)).map(en).collect();
             r.baraja(&mut m);
-            let grande = if al_reves { p[4].split('/').next().unwrap_or("") } else { p[3] }.to_string();
-            nada(if al_reves { di(es, "¿Qué significa?", "What does it mean?") } else { di(es, "¿Cómo se dice en inglés?", "How do you say it in English?") }.to_string(), grande, opciones(en(p), m, r), format!("{} = {}", p[3], p[4].replace('/', ", ")))
+            let grande = if al_reves { p[4].split('/').next().unwrap_or("") } else { p[su] }.to_string();
+            nada(if al_reves { di(idi, "¿Qué significa?", "What does it mean?", "Was bedeutet das?") } else { di(idi, "¿Cómo se dice en inglés?", "How do you say it in English?", "Wie heißt das auf Englisch?") }.to_string(), grande, opciones(en(p), m, r), format!("{} = {}", p[su], p[4].replace('/', ", ")))
         }
         "escribe" => {
             let p = uno(&todas, edad, r);
-            nada(di(es, "Escríbelo en inglés", "Write it in English").to_string(), p[3].to_string(), Responde::Escribe { vale: p[4].split('/').map(String::from).collect() }, format!("{} = {}", p[3], p[4].replace('/', ", ")))
+            nada(di(idi, "Escríbelo en inglés", "Write it in English", "Schreib es auf Englisch").to_string(), p[su].to_string(), Responde::Escribe { vale: p[4].split('/').map(String::from).collect() }, format!("{} = {}", p[su], p[4].replace('/', ", ")))
         }
         "numeros" => {
             let hasta = match edad + nivel { 0..=8 => 30, 9 => 100, 10 => 1000, _ => 9999 };
@@ -75,34 +78,35 @@ pub fn pregunta(a: &str, edad: u32, nivel: u32, es: bool, r: &mut Azar) -> Optio
             let mut m = Vec::new();
             for x in [n + 10, n.saturating_sub(10), n + 1, n * 10 % 10000, n + 100, if n > 12 && n < 20 { (n - 10) * 10 } else if n % 10 == 0 && n > 20 && n < 100 { n / 10 + 10 } else { n + 2 }] { if x != n && x > 0 { m.push(x); } }
             r.baraja(&mut m);
-            if r.n(2) == 0 { nada(di(es, "¿Qué número es?", "Which number is it?").to_string(), numero(n), opciones(n.to_string(), m.iter().map(|x| x.to_string()).collect(), r), format!("{} = {n}", numero(n))) }
-            else { nada(di(es, "¿Cómo se dice?", "How do you say it?").to_string(), n.to_string(), opciones(numero(n), m.iter().map(|&x| numero(x)).collect(), r), format!("{n} = {}", numero(n))) }
+            if r.n(2) == 0 { nada(di(idi, "¿Qué número es?", "Which number is it?", "Welche Zahl ist das?").to_string(), numero(n), opciones(n.to_string(), m.iter().map(|x| x.to_string()).collect(), r), format!("{} = {n}", numero(n))) }
+            else { nada(di(idi, "¿Cómo se dice?", "How do you say it?", "Wie sagt man das?").to_string(), n.to_string(), opciones(numero(n), m.iter().map(|&x| numero(x)).collect(), r), format!("{n} = {}", numero(n))) }
         }
         "gramatica" => {
-            let v = de(DATOS, "gra", 6);
+            let v = de(DATOS, "gra", 7);
             let g = uno(&v, edad, r);
             let mut o = g[3].split(';').map(String::from);
             let b = o.next()?;
-            nada(di(es, "¿Qué falta en la frase?", "What is missing?").to_string(), g[2].to_string(), opciones(b, o.collect(), r), g[if es { 4 } else { 5 }].to_string())
+            nada(di(idi, "¿Qué falta en la frase?", "What is missing?", "Was fehlt im Satz?").to_string(), g[2].to_string(), opciones(b, o.collect(), r), g[[4, 5, 6][idi as usize]].to_string())
         }
-        "frases" => { let v = de(DATOS, "fra", 4); let f = uno(&v, edad, r); Some(ordena(f[2], di(es, "Pon las palabras en orden", "Put the words in order"), if es { f[3].to_string() } else { String::new() }, f[2].to_string(), r)) }
+        "frases" => { let v = de(DATOS, "fra", 5); let f = uno(&v, edad, r); Some(ordena(f[2], di(idi, "Pon las palabras en orden", "Put the words in order", "Bring die Wörter in die richtige Reihenfolge"), match idi { Habla::Es => f[3], Habla::En => "", Habla::De => f[4] }.to_string(), f[2].to_string(), r)) }
         "lectura" => lectura(DATOS, edad, r),
         "verbos" => {
-            let v = de(DATOS, "irr", 6);
+            let v = de(DATOS, "irr", 7);
             let i = uno(&v, edad, r);
             let parte = edad + nivel >= 12 && r.n(2) == 0;
             let vale: Vec<String> = i[if parte { 4 } else { 3 }].split('/').map(String::from).collect();
-            let pide = if parte { di(es, "Escribe el participio (I have...)", "Write the past participle (I have...)") } else { di(es, "Escribe el pasado (Yesterday I...)", "Write the past (Yesterday I...)") };
-            nada(pide.to_string(), if es { format!("{} ({})", i[2], i[5]) } else { i[2].to_string() }, Responde::Escribe { vale }, format!("{} - {} - {}", i[2], i[3], i[4]))
+            let pide = if parte { di(idi, "Escribe el participio (I have...)", "Write the past participle (I have...)", "Schreib das Partizip (I have...)") } else { di(idi, "Escribe el pasado (Yesterday I...)", "Write the past (Yesterday I...)", "Schreib die Vergangenheit (Yesterday I...)") };
+            nada(pide.to_string(), match idi { Habla::Es => format!("{} ({})", i[2], i[5]), Habla::En => i[2].to_string(), Habla::De => format!("{} ({})", i[2], i[6]) }, Responde::Escribe { vale }, format!("{} - {} - {}", i[2], i[3], i[4]))
         }
         "falsos" => {
-            let v = de(DATOS, "fal", 5);
+            // cada idioma tiene los suyos
+            let v = if idi == Habla::De { de(DATOS, "fad", 4) } else { de(DATOS, "fal", 5) };
             let f = uno(&v, edad, r);
             let mut o = f[3].split(';').map(String::from);
             let b = o.next()?;
             let engano = o.clone().next().unwrap_or_default();
-            let explica = if es { format!("{} es «{b}», no «{engano}».", f[2]) } else { format!("{}: {}.", f[2], f[4]) };
-            nada(di(es, "Cuidado, se parece a otra. ¿Qué significa?", "Careful, it looks like another word. What does it mean?").to_string(), f[2].to_string(), opciones(b, o.collect(), r), explica)
+            let explica = match idi { Habla::Es => format!("{} es «{b}», no «{engano}».", f[2]), Habla::En => format!("{}: {}.", f[2], f[4]), Habla::De => format!("{} heißt „{b}“, nicht „{engano}“.", f[2]) };
+            nada(di(idi, "Cuidado, se parece a otra. ¿Qué significa?", "Careful, it looks like another word. What does it mean?", "Vorsicht, es ähnelt einem anderen Wort. Was bedeutet es?").to_string(), f[2].to_string(), opciones(b, o.collect(), r), explica)
         }
         _ => None,
     }
@@ -115,18 +119,18 @@ mod pruebas {
     fn numeros() { for (n, t) in [(13, "thirteen"), (30, "thirty"), (45, "forty-five"), (100, "one hundred"), (219, "two hundred and nineteen"), (1000, "one thousand"), (2024, "two thousand and twenty-four"), (9999, "nine thousand nine hundred and ninety-nine")] { assert_eq!(numero(n), t); } }
     #[test]
     fn los_datos_estan_bien_escritos() {
-        let mut es = HashSet::new();
+        let (mut es, mut al) = (HashSet::new(), HashSet::new());
         for l in DATOS.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let p: Vec<&str> = l.split('|').collect();
-            let campos = match p[0] { "pal" => 5, "irr" | "gra" => 6, "fra" | "lec" | "q" => 4, "fal" => 5, x => panic!("{x}: {l}") };
+            let campos = match p[0] { "pal" => 6, "irr" | "gra" => 7, "lec" | "q" | "fad" => 4, "fra" | "fal" => 5, x => panic!("{x}: {l}") };
             assert!(p.len() == campos && p.iter().all(|c| !c.is_empty() && c.trim() == *c), "{l}");
-            if p[0] == "pal" { assert!(es.insert(p[3]), "repetida: {l}"); }
-            if let "gra" | "fal" | "q" = p[0] { let v: Vec<&str> = p[3].split(';').collect(); assert!(v.len() >= 3 && v.iter().collect::<HashSet<_>>().len() == v.len(), "{l}"); }
+            if p[0] == "pal" { assert!(es.insert(p[3]) && al.insert(p[5]), "repetida: {l}"); }
+            if let "gra" | "fal" | "fad" | "q" = p[0] { let v: Vec<&str> = p[3].split(';').collect(); assert!(v.len() >= 3 && v.iter().collect::<HashSet<_>>().len() == v.len(), "{l}"); }
             if p[0] == "gra" { assert_eq!(p[2].matches("___").count(), 1, "{l}"); }
             if p[0] == "q" { assert!(DATOS.contains(&format!("lec|{}|", p[1])), "{l}"); }
         }
         // dos palabras inglesas iguales en el mismo tema darían dos respuestas buenas
         let mut v = HashSet::new();
-        for p in de(DATOS, "pal", 5) { for e in p[4].split('/') { assert!(v.insert((p[2], e)), "{p:?}"); } }
+        for p in de(DATOS, "pal", 6) { for e in p[4].split('/') { assert!(v.insert((p[2], e)), "{p:?}"); } }
     }
 }

@@ -90,7 +90,7 @@ static int download(ent_t *x, const char *dst) { char q[64]; snprintf(q, 64, "fi
     char lg[400]; snprintf(lg, 400, "[prueba] nube descargado %s: %ld bytes", dst, k.got); z_log(lg); return 0; }
 static void save_doc(ent_t *x) { char d[200], p[400]; z_docdir(d); strcat(d, "/Nube"); z_mkdir(d); snprintf(p, 400, "%s/%s", d, x->name);
     zdirent st; for (int n = 2; !z_stat(p, &st) && n < 100; n++) { const char *dot = strrchr(x->name, '.'); int bl = dot ? (int)(dot - x->name) : (int)strlen(x->name); snprintf(p, 400, "%s/%.*s (%d)%s", d, bl, x->name, n, dot ? dot : ""); }
-    if (!download(x, p)) snprintf(msg, 300, "%s %s", tr("Guardado en"), p); }
+    if (!download(x, p)) snprintf(msg, 300, "%s %s", tr("Guardado en"), z_ruta(p)); }
 static void open_file(ent_t *x) { char p[400]; z_mkdir("/rd/tmp/nube"); snprintf(p, 400, "/rd/tmp/nube/%s", x->name); if (download(x, p)) return; if (z_open_path(p) < 0) strcpy(msg, tr("No hay ningún programa para abrir ese archivo")); else snprintf(msg, 300, "%s %s", tr("Abierto"), x->name); }
 static void upload(void) { char p[260]; if (!z_pick_file(tr("Subir a pCloud"), 0, p, 260)) return; long n; char *d = z_readfile(p, &n); if (!d) { strcpy(msg, tr("No se pudo leer")); return; }
     const char *nm = strrchr(p, '/'); nm = nm ? nm + 1 : p; sb_t u = {0}; sb_f(&u, "%s/uploadfile?auth=", srv); enc(&u, auth); sb_f(&u, "&folderid=%lld&nopartial=1&renameifexists=1&filename=", ST[nst - 1].id); enc(&u, nm);

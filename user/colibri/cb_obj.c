@@ -23,8 +23,9 @@ void cb_obj_init(cb_rt *R) {
 
 /* ---------------- tabla de propiedades ---------------- */
 static u32 khash(cbv k) { if (cb_isstr(k)) return cb_hash(cb_s(k)); return (u32)(k >> 4) * 2654435761u; }
+static inline u32 fbit(cbv k) { return 1u << ((cb_isstr(k) ? cb_s(k)->hash : (u32)(k >> 5)) & 31); }
 cb_prop *cb_own(cb_obj *o, cbv key) {
-    if (!o->np) return 0;
+    if (!(o->filtro & fbit(key))) return 0;
     if (!o->idx) { for (u32 i = 0; i < o->np; i++) if (o->props[i].key == key && !(o->props[i].flags & PF_DEL)) return &o->props[i]; return 0; }
     u32 m = o->icap - 1, h = khash(key) & m;
     for (;;) { u32 x = o->idx[h]; if (!x) return 0; cb_prop *p = &o->props[x - 1]; if (p->key == key && !(p->flags & PF_DEL)) return p; h = (h + 1) & m; } }
@@ -36,7 +37,7 @@ static void reindex(cb_obj *o) {
 static void compact(cb_obj *o) { u32 k = 0; for (u32 i = 0; i < o->np; i++) if (!(o->props[i].flags & PF_DEL)) o->props[k++] = o->props[i]; o->np = k; o->ndel = 0; reindex(o); }
 int cb_add_prop(cb_rt *R, cb_obj *o, cbv key, cbv v, u32 flags) {
     if (o->np == o->pcap) { if (o->ndel > o->np / 2) compact(o); if (o->np == o->pcap) { u32 nc = o->pcap ? o->pcap * 2 : 4; cb_prop *np = cb_blob(nc * sizeof(cb_prop)); if (o->np) memcpy(np, o->props, o->np * sizeof(cb_prop)); o->props = np; o->pcap = nc; } }
-    cb_prop *p = &o->props[o->np++]; p->key = key; p->val = v; p->flags = flags;
+    o->filtro |= fbit(key); cb_prop *p = &o->props[o->np++]; p->key = key; p->val = v; p->flags = flags;
     if (o->np > 8) { if (!o->idx || o->np * 2 > o->icap) reindex(o); else { u32 m = o->icap - 1, h = khash(key) & m; while (o->idx[h]) h = (h + 1) & m; o->idx[h] = o->np; } }
     return 0; }
 static void del_prop(cb_obj *o, cb_prop *p) { p->flags = PF_DEL; p->val = CB_UNDEF; o->ndel++; if (o->ndel > 16 && o->ndel > o->np / 2) compact(o); }

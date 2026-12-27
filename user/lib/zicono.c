@@ -9,7 +9,7 @@ static const struct { const char *bin, *d; } IC[] = {
     {"escritor", "F6,4,12,16,1.5 W1.5 -L9,8.5,15,8.5 -L9,12,15,12 -L9,15.5,13,15.5"}, {"hoja", "W1.7 B4,5,16,14,1.5 L4,10,20,10 L4,14.5,20,14.5 L10,5,10,19"}, {"diapos", "W1.8 B4,5,16,11,1 L12,16,12,19.5 L8,19.8,16,19.8 P3,10.3,7.8,10.3,13.2,15,10.5"},
     {"agenda", "W1.8 B4.5,6,15,13.5,1.5 F4.5,6,15,4,1 L8.5,4,8.5,7 L15.5,4,15.5,7 D9,13.5,1.2 D12.5,13.5,1.2 D16,13.5,1.2 D9,16.8,1.2 D12.5,16.8,1.2"}, {"editor", "P5,5,19,6.3,14.2,15.2,5.3,18.7,8.8,9.8,17.7 W1.2 -L13,7.5,16.5,11"},
     {"calc", "F6,4,12,16,1.5 -F8,6,8,3.2,0.5 -D9,12.6,1.1 -D12,12.6,1.1 -D15,12.6,1.1 -D9,16.6,1.1 -D12,16.6,1.1 -D15,16.6,1.1"}, {"pdf", "W1.8 B6,4,12,16,1.5 F8.6,11.5,6.8,5.6,0.6 L9,8,13,8"},
-    {"browser", "W1.5 C12,12,7.7 L4.5,12,19.5,12 L12,4.5,12,19.5 A5.7,12,9.8,-50,50 A18.3,12,9.8,130,230"}, {"apps", "L8.5,8,4.5,12 L4.5,12,8.5,16 L15.5,8,19.5,12 L19.5,12,15.5,16 L13.5,6,10.5,18"},
+    {"browser", "W1.5 C12,12,7.7 L4.5,12,19.5,12 L12,4.5,12,19.5 A5.7,12,9.8,-50,50 A18.3,12,9.8,130,230"}, {"conversor", "W1.8 L7,5.5,4,12 L4,12,7,18.5 L17,5.5,20,12 L20,12,17,18.5 L8.5,12,14.5,12 L12.2,9.2,15,12 L15,12,12.2,14.8"}, {"apps", "L8.5,8,4.5,12 L4.5,12,8.5,16 L15.5,8,19.5,12 L19.5,12,15.5,16 L13.5,6,10.5,18"},
     {"viewer", "W1.8 B4,5,16,14,1.5 D8.8,9.6,1.7 P5,6,17.5,10.5,12.3,13,15,15.5,11.5,18.4,17.5"}, {"player", "D8.2,17,2.7 D16.4,15.3,2.7 L10,17,10,6.5 L18.2,15.3,18.2,5 W3 L10.4,6.8,17.8,5.4"},
     {"grabadora", "F9.5,4,5,9.5,2.5 W1.8 A12,11,5.4,0,180 L12,16.5,12,19.8 L9,19.9,15,19.9"}, {"paint", "W3 L18.3,5.7,11.5,12.5 D8.7,15.4,3.4 D6,18.2,1.8"},
     {"snake", "W2.8 L5,18,13,18 A13,15,3,-90,90 L13,12,10,12 A10,9,3,90,270 L10,6,16,6 D17,6,2.1"}, {"mines", "D11,14,5.4 W1.8 L15,10,17.2,7.8 D18.5,6.2,1.5 -D9.2,12.2,1.3"}, {"blocks", "F3.8,12.2,5.1,5.1,0.6 F9.5,12.2,5.1,5.1,0.6 F15.2,12.2,5.1,5.1,0.6 F9.5,6.5,5.1,5.1,0.6"},
@@ -37,7 +37,8 @@ static double caja(double x, double y, const double *a) { double hx = a[2] / 2, 
 static double seg(double x, double y, const double *a) { double dx = a[2] - a[0], dy = a[3] - a[1], px = x - a[0], py = y - a[1], l = dx * dx + dy * dy, t = l > 0 ? (px * dx + py * dy) / l : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; px -= dx * t; py -= dy * t; return z_sqrt(px * px + py * py); }
 /* dibuja el icono de ese programa, en blanco sobre un cuadro redondeado del color bg, con s puntos de lado */
 void g_icono(zwin *w, int x0, int y0, int s, const char *bin, u32 bg) {
-    if (s < 8 || s > 128) return; static float M[128 * 128]; static struct { const char *d; int s; u8 *m; } G[96]; static int ng;   /* los ya dibujados se guardan */
+    if (s < 8 || s > 128) return; if (!strncmp(bin, "app:", 4) && z_wapp_pinta(w, x0, y0, s, bin + 4)) return;   /* una app web instalada: el suyo */
+    static float M[128 * 128]; static struct { const char *d; int s; u8 *m; } G[96]; static int ng;   /* los ya dibujados se guardan */
     const char *d = 0; for (unsigned i = 0; i < sizeof IC / sizeof *IC && !d; i++) if (!strcmp(IC[i].bin, bin) || IC[i].bin[0] == '*') d = IC[i].d; double k = 24.0 / s, g = 2; int hay = 0; for (int i = 0; i < ng && !hay; i++) if (G[i].d == d && G[i].s == s) { hay = 1; for (int j = 0; j < s * s; j++) M[j] = G[i].m[j] / 255.0f; }
     if (!hay) for (int i = 0; i < s * s; i++) M[i] = 0;
     for (const char *p = hay ? "" : d; *p;) {

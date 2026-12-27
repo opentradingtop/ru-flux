@@ -10,6 +10,8 @@
    La suma de cada apunte sigue a la del anterior: si se va la luz a medias, ese apunte no cuadra y se queda todo como estaba antes de el.
    Cuando mas de la mitad de lo que hay en el disco ya no vale se hace otra base. La anterior, con su diario, se queda como .ANT y .ANJ; si un dia la buena
    esta estropeada, se usa esa y la estropeada se guarda como .MAL (y .MJL). Si el disco da errores al leer no se toca nada sin preguntar.
+   Si falta el disco del sistema no se empieza un perfil vacio: se pide. Y antes de escribir se mira que lo que hay en el disco sea lo que se
+   leyo: a otra base no se le pone detras un diario que no es suyo, y una que no estaba al abrir no se aparta ni se borra.
 
    Para copiar no se para el programa: se lee todo lo cambiado con el en marcha y solo se para para volver a leer lo que haya cambiado
    mientras tanto. Asi las bases de datos quedan coherentes y el paron es de milisegundos. Lo lento, escribir en el disco, va en su hilo. */
@@ -23,7 +25,7 @@ static void of_put(of_t *o, const void *p, long n) { if (o->n + n > o->cap) { lo
 typedef struct { u64 sz, cam, *h; u32 m; } ver_t;                                  /* como es un archivo: tamano, numero de cambio, suma de cada bloque y permisos */
 typedef struct pend { ver_t v; int nr; of_t d; } pend_t;                          /* lo que hay que escribir: nr trozos */
 typedef struct arch { struct arch *sig; ver_t v; pend_t *p; int hecho, visto, toca; char n[]; } arch_t;   /* v: lo que hay en el disco, si hecho */
-typedef struct { arch_t *t[4096]; int n, hay, pide; u64 id, cad, num; long jfin, base; } grupo_t;         /* hay: hay base; jfin: hasta donde vale el diario (0: no hay) */
+typedef struct { arch_t *t[4096]; int n, hay, vio; u64 id, cad, num; long jfin, base; } grupo_t;         /* hay: hay base; vio: al abrir habia una, aunque no se pudiera usar; jfin: hasta donde vale el diario (0: no hay) */
 static grupo_t G[2]; static int vuelta; static char datos[400]; static int d_mal;
 static const char *const EXT[2][4] = {{"DAT", "DIA", "ANT", "ANJ"}, {"EXT", "EXJ", 0, 0}};
 
@@ -43,6 +45,9 @@ static int es_lista(const char *n) { char b[NOMBRE_MAX + 1]; strncpy0(b, n, size
 /* antes de la 0.8.5 las listas iban con los datos: lo que aun este alli y ya tenga el grupo 1 no manda */
 static int ajeno(int gi, const char *n) { return !gi && es_lista(n) && busca(&G[1], n, 0); }
 static void dfile(char *o, const char *x) { char n[40]; int k = 0; for (const char *p = name; *p && k < 30; p++) if ((*p | 32) >= 'a' && (*p | 32) <= 'z') n[k++] = *p & ~32; n[k] = 0; snprintf(o, 120, "/sys/ZUNZUN/POLEN/%s.%s", n, x); }
+#ifndef LX_PRUEBA
+static int hay_disco(void) { zdirent d; return !z_stat("/sys", &d); }
+#endif
 static void casa_de(char *o, const char *rel) { snprintf(o, 1100, "/home/zunzun/%s", rel); }
 /* f(ruta completa) con cada carpeta de datos= */
 static void por_carpeta(void (*f)(const char *, void *), void *x) { char d[440]; strncpy0(d, datos, 400); for (char *p = d; *p;) { char *e = strchr(p, ' '); if (e) *e = 0; char q[460]; snprintf(q, 460, "/home/zunzun/%s", p); f(q, x); if (!e) break; p = e + 1; } }
@@ -91,14 +96,18 @@ static int s_abre(sal_t *s, const char *p, int fl, long desde) { memset(s, 0, si
 static int s_fin(sal_t *s) { s_echa(s); z_close(s->f); free(s->b); if (!s->err) z_sync(); return s->err; }
 static void hecho(grupo_t *g) { CADA(g, a) { if (a->p) { free(a->v.h); a->v = a->p->v; a->p->v.h = 0; a->hecho = 1; p_deja(a); } else if (a->visto != vuelta) olvida(g, a); } }
 static u64 suma_datos(u64 c, const ver_t *v, long de, long n) { for (long i = de / BLO; n > 0; i++, n -= BLO) c = sigue(c, v->h[i]); return c; }
+/* lo estropeado no se borra: lo nuevo queda siempre como .MAL y, de lo que ya hubiera asi, lo mas antiguo, que suele ser lo que mas vale (.MA2 y .MA3) */
+static void aparta(const char *a, int diario) {
+    static const char *const M[2][3] = {{"MAL", "MA2", "MA3"}, {"MJL", "MJ2", "MJ3"}}; char m[120], v[120]; zdirent z; if (z_stat(a, &z)) return; dfile(m, M[diario][0]);
+    if (!z_stat(m, &z)) { for (int i = 1; i < 3; i++) { dfile(v, M[diario][i]); if (z_stat(v, &z) == -2 && !z_rename(m, v)) break; } if (!z_stat(m, &z)) z_unlink(m); } z_rename(a, m); }
 static long escribe_base(int gi) {   /* todos los archivos estan en p */
     grupo_t *g = &G[gi]; char t[120], a[120], b[120], c[120], d[120]; sal_t s; zdirent e; dfile(t, gi ? "NUX" : "NUE"); dfile(a, EXT[gi][0]); dfile(b, EXT[gi][1]); z_unlink(t); if (s_abre(&s, t, O_WRITE | O_CREATE | O_TRUNC, 0)) return -1;
     u64 id = SUMA0; s_put(&s, "ZPD1", 4); CADA(g, x) if (x->p) { struct { u32 l, m; u64 s; } h = {strlen(x->n), x->p->v.m, x->p->v.sz}; s_put(&s, &h, 16); s_put(&s, x->n, h.l); if (h.s) s_put(&s, x->p->d.b + 16, h.s); id = sigue(sigue(sigue(id, (u64)h.l << 32 | h.m), h.s), nsuma(x->n)); id = suma_datos(id, &x->p->v, 0, h.s); }
     struct { u32 l; char q[4]; u64 s; } z = {0, {'Z', 'I', 'D', '1'}, id}; s_put(&s, &z, 16); if (s_fin(&s)) { z_unlink(t); return -1; }
     /* en cada momento hay una base entera con su diario: si se va la luz en medio, d_load la encuentra */
-    dfile(c, g->hay ? "ANT" : "MAL"); dfile(d, g->hay ? "ANJ" : "MJL"); if (!gi) { if (!z_stat(a, &e)) { z_unlink(c); z_unlink(d); z_rename(a, c); } } else z_unlink(a);   /* sin hay: la que esta no se pudo leer bien */
-    if (z_rename(t, a)) { if (!gi) z_rename(c, a); return -1; } if (!gi) z_rename(b, d); else z_unlink(b); z_sync();
-    g->hay = 1; g->id = g->cad = id; g->num = 0; g->jfin = 0; g->base = s.tot; hecho(g); return s.tot; }
+    dfile(c, g->hay ? "ANT" : "MAL"); dfile(d, "ANJ"); if (gi) z_unlink(a); else if (!g->hay) { aparta(a, 0); aparta(b, 1); } else if (!z_stat(a, &e)) { z_unlink(c); z_unlink(d); z_rename(a, c); }   /* sin hay: la que esta no se pudo leer bien */
+    if (z_rename(t, a)) { if (!gi) z_rename(c, a); return -1; } if (gi) z_unlink(b); else if (g->hay) z_rename(b, d); z_sync();
+    g->hay = g->vio = 1; g->id = g->cad = id; g->num = 0; g->jfin = 0; g->base = s.tot; hecho(g); return s.tot; }
 static long escribe_diario(int gi, int cambios) {
     grupo_t *g = &G[gi]; char b[120]; sal_t s; dfile(b, EXT[gi][1]); long desde = g->jfin; if (s_abre(&s, b, O_WRITE | O_CREATE | (desde ? 0 : O_TRUNC), desde)) return -1;
     if (!desde) { struct { char q[4]; u32 v; u64 id; } h = {{'Z', 'P', 'J', '1'}, 1, g->id}; s_put(&s, &h, 16); }
@@ -113,16 +122,24 @@ static int d_avisado;
 static void d_falla(const char *q) { if (!d_avisado) plog("polen: %s", q); d_avisado = 1; }   /* se vuelve a intentar en el siguiente; en el registro, una vez */
 static int sin_pasar(arch_t *x) { arch_t *y; u64 st[18]; char p[1100]; if (!x->hecho || !es_lista(x->n) || ((y = busca(&G[1], x->n, 0)) && y->hecho)) return 0; casa_de(p, x->n); return !L2(6, p, st); }
 static int por_pasar(void) { int n = 0; CADA(&G[0], x) n += sin_pasar(x); return n; }
+static int diario_de(const char *a, u64 id);
+static int mia(int gi) {   /* 1: lo que hay en el disco es lo que se leyo o se escribio la ultima vez; 0: es otra cosa, o no esta; -1: no se sabe */
+    grupo_t *g = &G[gi]; char a[120]; zdirent z; struct { u32 l; char q[4]; u64 s; } h; dfile(a, EXT[gi][0]); int r = z_stat(a, &z); if (r) return r == -2 ? 0 : -1; if ((long)z.size != g->base) return 0;
+    int f = z_open(a, O_READ); if (f < 0) return -1; z_seek(f, g->base - 16, 0); long k = z_read(f, &h, 16); z_close(f); if (k < 0) return -1; if (k != 16 || h.l || (!memcmp(h.q, "ZID1", 4) && h.s != g->id)) return 0;
+    if (!g->jfin) return 1; dfile(a, EXT[gi][1]); r = z_stat(a, &z); return r ? r == -2 ? 0 : -1 : (long)z.size >= g->jfin && diario_de(a, g->id); }
 static int guarda(int gi, int vivo) {   /* vivo: los programas de Linux estan en marcha. 0: no hay nada pendiente */
     grupo_t *g = &G[gi]; if (!gi && por_pasar()) guarda(1, vivo);   /* las listas se borran de aqui cuando ya estan alli */
     int pasar = !gi && por_pasar(); u64 t0 = z_ms(), tp = 0; zsys s; z_sysinfo(&s); d_mal = 0; long pesa = 0; CADA(g, x) pesa += x->v.sz;
-    int todo = !g->hay || (!pasar && g->base + g->jfin > 2 * pesa + (vivo ? DIARIO_MIN : 8 * DIARIO_MIN) && s.mem_free > 2ul * pesa + (256ul << 20));   /* base nueva: mas de la mitad de lo que hay en el disco ya no vale. Al cerrar corre prisa (puede estar apagandose el equipo): casi siempre se deja para otro dia */
+    int es = g->hay ? mia(gi) : 1; if (es < 0) { d_falla("el disco no se deja leer; se intentara despues"); return hay_disco() ? -1 : -28; }
+    if (!gi && !g->hay && !g->vio) { char a[120]; zdirent z; dfile(a, EXT[0][0]); if (!z_stat(a, &z)) { d_falla("en el disco hay otros datos, que no estaban al abrir: no se tocan, y lo de ahora no se guarda"); return -17; } }
+    if (!es) plog("polen: lo que hay en el disco no es lo que se leyo: se escribe todo");
+    int todo = !g->hay || !es || (!pasar && g->base + g->jfin > 2 * pesa + (vivo ? DIARIO_MIN : 8 * DIARIO_MIN) && s.mem_free > 2ul * pesa + (256ul << 20));   /* base nueva: mas de la mitad de lo que hay en el disco ya no vale. Al cerrar corre prisa (puede estar apagandose el equipo): casi siempre se deja para otro dia */
     rec_t r = {gi, 0, todo, 0, 0}; if (vivo) { vuelta++; por_carpeta(recorre, &r); tp = z_ms(); pl_ice(1); } vuelta++; r.parado = 1; por_carpeta(recorre, &r); if (vivo) { pl_ice(0); tp = z_ms() - tp; }
     int n = 0, b = 0; CADA(g, x) { if (pasar && !todo && x->visto != vuelta && sin_pasar(x)) { p_deja(x); x->visto = vuelta; } if (x->visto != vuelta) { p_deja(x); if (x->hecho) b++; else olvida(g, x); } else if (x->p) n++; }
     /* si algo no se ha podido mirar no se sabe que ha cambiado, y una carpeta que de pronto sale vacia no es que se haya borrado todo: lo guardado no se toca */
     if (d_mal || (b > 4 && b == g->n)) { CADA(g, x) p_deja(x); d_falla(d_mal ? "no se han podido leer todos los datos; se intentara despues" : "los datos salen vacios; se conserva lo guardado"); return -1; } if (!n && !b) return 0;
     z_mkdir("/sys/ZUNZUN"); z_mkdir("/sys/ZUNZUN/POLEN"); long k = todo ? escribe_base(gi) : escribe_diario(gi, n + b);
-    if (k < 0) { CADA(g, x) p_deja(x); d_falla("no hay sitio para guardar los datos"); return -28; } d_avisado = 0;
+    if (k < 0) { CADA(g, x) p_deja(x); d_falla(hay_disco() ? "no hay sitio para guardar los datos" : "falta el disco del sistema: los datos no se han guardado"); return -28; } d_avisado = 0;
     plog("polen: datos guardados (%ld KB%s, %d de %d archivos, %lu ms, parado %lu ms)", k >> 10, todo ? " enteros" : "", n + b, g->n, z_ms() - t0, tp); return 0; }
 /* el hilo que guarda: 0 nada que hacer, 1 pedido */
 static volatile u32 d_pide; static int d_hilo; static u64 snext; static int cuantas;
@@ -131,7 +148,8 @@ static void d_bucle(void *x) { for (;;) { while (!d_pide) l_futex(&d_pide, 0, 0)
 static u64 d_cada = 180000;   /* cada 3 minutos (cada= en el paquete lo cambia, en segundos); las listas de Mozilla, cada media hora */
 static void d_auto(void) { if (!datos[0] || d_pide || z_ms() < snext) return; if (!d_hilo) d_hilo = z_thread(d_bucle, 0, 131072) >= 0 ? 1 : -1; snext = z_ms() + d_cada; if (d_hilo < 0) return; d_pide = cuantas++ % 10 ? 1 : 3; l_futex(&d_pide, 1, 99); }
 static void d_save(void) { if (!datos[0]) return; u32 v; while ((v = d_pide)) l_futex(&d_pide, 0, v); d_avisado = 0;   /* al cerrar */
-    while (guarda(0, 0) == -28 && ui_confirm(name, _("No se han podido guardar los últimos cambios porque falta sitio en el disco del sistema. Borra algo y pulsa Aceptar para volver a intentarlo."))) d_avisado = 0;
+    int r; while ((r = guarda(0, 0)) == -28 && ui_confirm(name, hay_disco() ? _("No se han podido guardar los últimos cambios porque falta sitio en el disco del sistema. Borra algo y pulsa Aceptar para volver a intentarlo.") : _("No se han podido guardar los últimos cambios porque el disco del sistema está desconectado. Vuelve a conectarlo y pulsa Aceptar."))) d_avisado = 0;
+    if (r == -17) box(_("Lo de esta sesión no se ha guardado: en el disco hay otros datos guardados que no estaban al abrir, y no se han tocado."));
     guarda(1, 0); }
 
 /* ---------- recuperar ---------- */
@@ -171,11 +189,12 @@ static void carga_diario(int gi, const char *a) {
 static void vacia(const char *dir, void *x) {   /* borra lo que hay dentro */
     long n; char *ns = lista(dir, &n); if (!ns) return; char *p = malloc(1100); for (long i = 0; p && i < n;) { int t = ns[i++]; snprintf(p, 1100, "%s/%s", dir, ns + i); i += strlen(ns + i) + 1; if (t == 4) { vacia(p, x); L1(84, p); } else L1(87, p); } free(p); free(ns); }
 static void tira(int gi) { CADA(&G[gi], x) { char p[1100]; casa_de(p, x->n); if (!ajeno(gi, x->n)) L1(87, p); olvida(&G[gi], x); } }   /* fuera lo leido a medias */
-static int d_sigue(void) { return ui_confirm(name, _("El disco da errores al leer los datos guardados. Si sigues puede faltar lo último que hiciste; si no, no se cambia nada. ¿Abrir de todas formas?")); }
+static int d_otra;   /* el disco se ha ido mientras se leia: se empieza de nuevo cuando vuelva */
+static int d_sigue(void) { if (!hay_disco()) { d_otra = 1; return 0; } return ui_confirm(name, _("El disco da errores al leer los datos guardados. Si sigues puede faltar lo último que hiciste; si no, no se cambia nada. ¿Abrir de todas formas?")); }
 static int carga(int gi, const char *a, const char *t) {   /* la base; si no esta pero hay una nueva entera, se fue la luz justo al cambiarlas */
     if (falta(a) && !d_io && !falta(t)) { if (!carga_base(gi, t)) { z_rename(t, a); return 0; } tira(gi); if (d_io) return -1; z_unlink(t); } int r = carga_base(gi, a); if (r == -2 && !falta(a)) { d_io = 1; r = -1; } if (!r) z_unlink(t); return r; }
-static int d_load(void) {   /* 0 bien; 1 se usa la copia anterior; -1 no hay que abrir el programa */
-    if (!datos[0]) return 0; char a[120], b[120], c[120], d[120], t[120], m[120]; u64 t0 = z_ms(); int res = 0;
+static int d_lee(void) {   /* 0 bien; 1 se usa la copia anterior; -1 no se ha podido */
+    char a[120], b[120], c[120], d[120], t[120]; u64 t0 = z_ms(); int res = 0;
     /* si ya se abrio antes sin reiniciar, en memoria queda lo de entonces: manda lo guardado. Lo temporal no se acumula */
     por_carpeta(vacia, 0); vacia("/home/zunzun/.cache", 0); vacia("/tmp", 0); vacia("/var/tmp", 0); vacia("/dev/shm", 0);
     d_io = 0; dfile(a, "EXT"); dfile(b, "EXJ"); dfile(t, "NUX"); if (!carga(1, a, t)) carga_diario(1, b); else G[1].hay = 0;
@@ -184,10 +203,21 @@ static int d_load(void) {   /* 0 bien; 1 se usa la copia anterior; -1 no hay que
     if (r && !falta(c)) {   /* no esta, o esta estropeada: la anterior, con su diario */
         tira(0); if (!carga_base(0, c)) {
             int mio = diario_de(b, G[0].id), suyo = !mio && diario_de(d, G[0].id); if (d_io && !d_sigue()) return -1;
-            if (r == -1) { dfile(m, "MAL"); z_unlink(m); z_rename(a, m); res = 1; } z_rename(c, a); if (suyo) { dfile(m, "MJL"); z_unlink(m); z_rename(b, m); z_rename(d, b); } plog("polen: se usa la copia anterior"); r = 0; }
+            if (r == -1) { aparta(a, 0); res = 1; } z_rename(c, a); if (suyo) { aparta(b, 1); z_rename(d, b); } plog("polen: se usa la copia anterior"); r = 0; }
         else { if (d_io && !d_sigue()) return -1; tira(0); carga_base(0, a); } } else if (r && d_io && !d_sigue()) return -1;   /* tampoco: lo que se pueda de la primera */
     if (!r) { d_io = 0; int mio = diario_de(b, G[0].id); if (!mio && !d_io && !falta(b)) { z_unlink(d); z_rename(b, d); } if (mio) carga_diario(0, b); if (d_io) { if (!d_sigue()) return -1; r = -1; } }   /* el diario de la otra base se queda con ella */
     if (r) { G[0].hay = 0; CADA(&G[0], x) x->hecho = 0; }   /* lo que hay en el disco no sirve para seguir: se escribira todo de nuevo */
     for (int i = 0; i < 2; i++) CADA(&G[i], x) {   /* las sumas de lo que ha tocado el diario, y por que numero de cambio va cada uno */
         char p[1100]; casa_de(p, x->n); u64 st[18]; if (L2(6, p, st)) { olvida(&G[i], x); continue; } if (x->toca) { int k = x->hecho; x->hecho = x->toca = 0; d_mal = 0; mira(x, p, st, 1, 1); if (x->p) { free(x->v.h); x->v = x->p->v; x->p->v.h = 0; p_deja(x); x->hecho = k; } } else x->v.cam = st[17]; }
-    plog("polen: datos leidos en %lu ms", z_ms() - t0); return res; }
+    if (!hay_disco()) { d_otra = 1; return -1; } G[0].vio = !falta(a); plog("polen: datos leidos en %lu ms", z_ms() - t0); return res; }
+#ifndef LX_PRUEBA
+#define ESPERA_DISCO 100
+#endif
+static int d_load(void) {   /* 0 bien; 1 se usa la copia anterior; -1 no hay que abrir el programa */
+    if (!datos[0]) return 0;
+    for (;;) {
+        for (int i = 0; i < ESPERA_DISCO && !hay_disco(); i++) z_sleep(100);
+        if (!hay_disco()) {   /* un perfil vacio pareceria que se ha perdido todo; y al volver el disco se guardaria encima */
+            plog("polen: falta el disco del sistema"); if (ui_confirm(name, _("El disco del sistema está desconectado, y ahí están tus marcadores, contraseñas e historial. Vuelve a conectarlo y pulsa Aceptar."))) continue;
+            if (!ui_confirm(name, _("¿Abrir sin tus datos? Lo que hagas no se guardará; los tuyos no se tocan."))) return -1; plog("polen: se abre sin datos, y sin guardar"); datos[0] = 0; return 0; }
+        d_otra = 0; int r = d_lee(); if (r >= 0 || !d_otra) return r; for (int i = 0; i < 2; i++) { CADA(&G[i], x) olvida(&G[i], x); G[i].hay = G[i].vio = 0; } } }

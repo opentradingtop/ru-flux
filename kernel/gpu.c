@@ -1,36 +1,43 @@
 /* Brillo: registros PWM de las graficas Intel; si no, atenuacion por software.
    kind: 1 = Sandy/Ivy Bridge, 2 = Haswell y posteriores, 3 = GMA 900/950/3150 (915GM/910GML, 945GM/GSE y Pineview: Asus Eee PC),
    4 = GMA X3100/4500MHD (GM965, GM45). En las 3 y 4 el ciclo esta en BLC_PWM_CTL (0x61254); en las 3 va desplazado un bit y
-   el maximo esta en sus 15 bits altos, en las 4 el maximo esta en BLC_PWM_CTL2 (0x61250). */
+   el maximo esta en sus 15 bits altos, en las 4 el maximo esta en BLC_PWM_CTL2 (0x61250). 5 = un Mac en el que lo lleva otro
+   (rust/nucleo/mac.rs). En las 2 el firmware puede haber dejado que mande el registro del procesador (0x48254) en vez del chipset. */
 #include "kernel.h"
-static volatile u8 *mm; static u32 maxv; static int kind, cur_pct = 100; static const pci_t *gpu;
+static volatile u8 *mm; static u32 maxv, mac_lv; static int kind, cpu_pwm, cur_pct = 100; static const pci_t *gpu;
 #define RD(o) R32(mm + (o))
 extern void wm_set_dim(int);
 static int gma_kind(u16 d) {
     u16 f = d & 0xFF00;
     if (f == 0x0100) return 1;
-    if (f == 0x0400 || f == 0x0A00 || f == 0x0C00 || f == 0x0D00) return 2;
+    if (f == 0x0400 || f == 0x0A00 || f == 0x0C00 || f == 0x0D00 || f == 0x1600) return 2;
     if (d == 0x2592 || d == 0x27A2 || d == 0x27AE || d == 0xA011) return 3;
     if (d == 0x2A02 || d == 0x2A12 || d == 0x2A42) return 4;
     return 0;
 }
 static u32 bl_get(void) {
-    switch (kind) { case 1: return RD(0x48254) & 0xFFFF; case 2: return RD(0xC8254) & 0xFFFF; case 3: return (RD(0x61254) & 0xFFFE) >> 1; case 4: return RD(0x61254) & 0xFFFF; }
+    switch (kind) { case 1: return RD(0x48254) & 0xFFFF; case 2: return RD(cpu_pwm ? 0x48254 : 0xC8254) & 0xFFFF; case 5: return mac_lv; case 3: return (RD(0x61254) & 0xFFFE) >> 1; case 4: return RD(0x61254) & 0xFFFF; }
     return 0;
 }
 static void bl_put(u32 lv) {
     switch (kind) {
     case 1: R32(mm + 0x48254) = (RD(0x48254) & 0xFFFF0000u) | lv; break;
-    case 2: R32(mm + 0xC8254) = (RD(0xC8254) & 0xFFFF0000u) | lv; break;
+    case 2: R32(mm + 0xC8254) = (RD(0xC8254) & 0xFFFF0000u) | lv; if (cpu_pwm) R32(mm + 0x48254) = (RD(0x48254) & 0xFFFF0000u) | lv; break;
+#ifdef __x86_64__
+    case 5: mac_lv = mac_brillo(lv) ? ~0u : lv; break;
+#endif
     case 3: R32(mm + 0x61254) = (RD(0x61254) & ~0xFFFEu) | ((lv << 1) & 0xFFFE); break;   /* el bit 0 (polaridad en Pineview) se respeta */
     case 4: R32(mm + 0x61254) = (RD(0x61254) & 0xFFFF0000u) | lv; break;
     }
 }
 void backlight_init(void) {
+#ifdef __x86_64__
+    if (bi.apple) { int v = mac_brillo_busca(); if (v >= 0) { kind = 5; maxv = 100; mac_lv = cur_pct = v; return; } }
+#endif
     for (int i = 0; i < pci_count; i++) {
         pci_t *p = &pci_devs[i]; if (p->cls != 3 || p->vendor != 0x8086) continue; u16 d = p->device; int k = gma_kind(d); if (!k) continue;
         kind = k; gpu = p; pci_enable(p, 1, 0, 1); mm = ioremap(pci_bar(p, 0), k >= 3 ? 0x80000 : 0x100000);
-        if (k <= 2) maxv = RD(0xC8254) >> 16;
+        if (k <= 2) { maxv = RD(0xC8254) >> 16; cpu_pwm = k == 2 && !(RD(0xC8250) & (1u << 30)) && (RD(0x48250) & (1u << 31)); }
         else if (k == 3) {
             u32 c = RD(0x61254); maxv = c >> 17;
             if ((c & (1 << 16)) && d != 0xA011) { u8 lbpc = pci_read(p, 0xF4) & 0xFF; kprintf("brillo: modo combinado (LBPC=%u): se pone al maximo\n", lbpc); pci_write(p, 0xF4, (pci_read(p, 0xF4) & ~0xFFu) | 0xFF); }
@@ -44,6 +51,9 @@ int backlight_get(void) { return cur_pct | (kind ? 256 : 0); }
 extern void wm_blank(int);
 /* apaga la pantalla: luz de fondo a cero (Intel) y imagen en negro; al encender recupera el brillo */
 int screen_power(int on) {
+#ifdef __x86_64__
+    mac_pantalla(on);
+#endif
     if (!on) { if (kind) bl_put(0); wm_blank(1); }
     else { wm_blank(0); backlight_set(cur_pct); }
     return 0;

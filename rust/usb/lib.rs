@@ -4,6 +4,7 @@
 //! contra el código en C. El enlace con los controladores está en `rust/nucleo/usb/`.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
+pub mod apple;
 pub mod descriptores;
 pub mod disco;
 pub mod hid;

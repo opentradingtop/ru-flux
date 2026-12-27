@@ -62,7 +62,9 @@ class Piloto:
                             if r is not None: return r
                 orden = busca(buena, []); assert orden is not None, (buena, piezas)
                 if falla: orden = orden[::-1]
-                for q in orden: s.pulsa(PIEZA + q); time.sleep(0.05)
+                for q in orden:   # al poner una, las demas se recolocan: hasta que no se dibuja, sus sitios son los de antes
+                    v = s.reg().count('fin de zonas'); s.pulsa(PIEZA + q); t0 = time.time()
+                    while s.reg().count('fin de zonas') == v and time.time() - t0 < 5: time.sleep(0.03)
                 s.pulsa(VALE); bi = not falla
             else: x, y = map(int, s.espera(r'sitio (-?\d+),(-?\d+)', d).groups()); s.punto(x + (170 if x < 400 else -170 if falla else 0), y) if falla else s.punto(x, y); bi = not falla
             m = s.espera(r'contestada (bien|mal)', d); assert (m[1] == 'bien') == bi, f'{ide} {i}: {clase} / {buena} / {pide}: dice {m[1]}'
@@ -205,7 +207,7 @@ if __name__ == '__main__':
     out = os.path.abspath(sys.argv[1]); P = int(os.environ.get('PUERTO', '4340')); PU = {}
     def corre(n, prog, fun, aj='', alto=800, ancho=1280, archivos=None, t='300'):
         img = disco(out, n, archivos or {}, AJ + aj); s = INI + M('term', alto) + ['sleep:1.2', 'click:400,300', 'sleep:0.3', f'type:{prog}\n', 'wait:fin de zonas', f'piloto:{ESTE}|{fun}', 'sleep:0.5']
-        r = vm(out, n, img, s, P + list(T).index(n), timeout=t, mas=() if alto == 800 else ('--size', f'{ancho},{alto}', '--vga', f'VGA,vgamem_mb=32,xres={ancho},yres={alto}')); return img, r
+        r = vm(out, n, img, s, P + (list(T).index(n) if n in T else 20 + ord(n[-1]) % 10), timeout=t, mas=() if alto == 800 else ('--size', f'{ancho},{alto}', '--vga', f'VGA,vgamem_mb=32,xres={ancho},yres={alto}')); return img, r
     def clase(n, prog, edad):
         img, t = corre(n, prog, 'ejercicios', archivos={'ZUNZUN/ESCUELA.TXT': f'edad={edad}\nsonido=1\n'.encode()}); d = lee(img); h = [k for k in d if '.' in k]
         bien(d.get('edad') == str(edad) and len(h) >= 5 and [d[k].split(',')[0] for k in h[:3]] == ['1', '2', '3'] and all(d[k].startswith('3,') for k in h[2:]), f'{n}: {len(h)} actividades a los {edad}, y queda guardado: {d}')
@@ -213,6 +215,8 @@ if __name__ == '__main__':
         img, t = corre(n, 'didacticos', fun, archivos={'ZUNZUN/ESCUELA.TXT': f'edad={13 if n == "juegos3" else 10}\nsonido=1\n'.encode()}); d = lee(img); bien(all('jue.' + i in d for i in ids), f'{n}: guardado {d}')
     def laedad(): img, t = corre('edad', 'mates', 'edad'); d = lee(img); bien(d.get('edad') == '8' and d.get('sonido') == '0' and any(v.startswith('3,') for v in d.values()), f'edad y sonido guardados: {d}')
     def eningles(): img, t = corre('en', 'geografia', 'ejercicios', aj='idioma=1\nlang=en\n', archivos={'ZUNZUN/ESCUELA.TXT': b'edad=12\nsonido=0\n'}); d = lee(img); bien(len(d) > 6, f'en ingles: {d}')
+    def enaleman():
+        for p in ('geografia', 'informatica'): img, t = corre('de' + p[0], p, 'ejercicios', aj='idioma=2\n', archivos={'ZUNZUN/ESCUELA.TXT': b'edad=12\nsonido=0\n'}); d = lee(img); bien(len(d) > 5, f'en aleman, {p}: {d}')
     def nino():
         """en la sesion de los ninos: la edad de Configuracion, sin poder cambiarla, y lo suyo aparte"""
         img = disco(out, 'nino', {'ZUNZUN/NINOS.TXT': b'activo=1\nedad=13\nweb=lista\nprogramas=snake\n', 'ZUNZUN/ESCUELA.TXT': b'edad=9\nsonido=1\nmat.calculo=1,0,1,5\n', 'ZUNZUN/SESION.TXT': pin('4321')}, AJ)
@@ -220,6 +224,6 @@ if __name__ == '__main__':
         a, b = lee(img), lee(img, 'NINOS/ZUNZUN/ESCUELA.TXT'); bien(a.get('mat.calculo') == '1,0,1,5' and len(a) == 3 and any(v.startswith('3,') for v in b.values()), f'lo suyo, aparte: {b}')
     T = {'mates': lambda: clase('mates', 'mates', 11), 'ingles': lambda: clase('ingles', 'ingles', 12), 'lengua': lambda: clase('lengua', 'lengua', 12), 'geografia': lambda: clase('geografia', 'geografia', 9), 'informatica': lambda: clase('informatica', 'informatica', 12),
         'juegos1': lambda: unos('juegos1', 'juegos1', ['robot']), 'juegos2': lambda: unos('juegos2', 'juegos2', ['rapido', 'parejas', 'palabra', 'mecano']), 'juegos3': lambda: unos('juegos3', 'juegos3', ['sopa', 'cifras', 'explorador']),
-        'edad': laedad, 'en': eningles, 'netbook': lambda: corre('netbook', 'mates', 'pequena', alto=600, ancho=1024), 'edge': lambda: corre('edge', 'mates', 'pequena', alto=768, ancho=1024), 'nino': nino}
+        'edad': laedad, 'en': eningles, 'de': enaleman, 'netbook': lambda: corre('netbook', 'mates', 'pequena', alto=600, ancho=1024), 'edge': lambda: corre('edge', 'mates', 'pequena', alto=768, ancho=1024), 'nino': nino}
     with concurrent.futures.ThreadPoolExecutor(5) as e: [f.result() for f in [e.submit(T[x]) for x in sys.argv[2:] or T]]
     fin('escuela_test')

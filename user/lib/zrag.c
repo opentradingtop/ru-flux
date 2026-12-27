@@ -11,11 +11,11 @@ void z_llano(const char *s, char *o, int cap) { int k = 0; while (*s && k < cap 
 int z_letra(u32 c) {   /* minusculas y sin tildes, para comparar palabras */
     if (c >= 'A' && c <= 'Z') return c + 32;
     static const u16 m[][2] = {{0xE1,'a'},{0xE0,'a'},{0xE2,'a'},{0xE4,'a'},{0xC1,'a'},{0xC0,'a'},{0xE9,'e'},{0xE8,'e'},{0xEA,'e'},{0xEB,'e'},{0xC9,'e'},{0xED,'i'},{0xEC,'i'},{0xEF,'i'},{0xCD,'i'},
-        {0xF3,'o'},{0xF2,'o'},{0xF4,'o'},{0xF6,'o'},{0xD3,'o'},{0xFA,'u'},{0xF9,'u'},{0xFC,'u'},{0xDA,'u'},{0xDC,'u'},{0xF1,'n'},{0xD1,'n'},{0xE7,'c'},{0xC7,'c'},{0xE3,'a'},{0xC3,'a'},{0xF5,'o'},{0xD5,'o'},{0xE5,'a'},{0xC5,'a'},{0xF8,'o'},{0xD8,'o'},{0xCA,'e'},{0xC8,'e'}};
+        {0xF3,'o'},{0xF2,'o'},{0xF4,'o'},{0xF6,'o'},{0xD3,'o'},{0xFA,'u'},{0xF9,'u'},{0xFC,'u'},{0xDA,'u'},{0xDC,'u'},{0xF1,'n'},{0xD1,'n'},{0xE7,'c'},{0xC7,'c'},{0xE3,'a'},{0xC3,'a'},{0xF5,'o'},{0xD5,'o'},{0xE5,'a'},{0xC5,'a'},{0xF8,'o'},{0xD8,'o'},{0xCA,'e'},{0xC8,'e'},{0xDF,'s'}};
     for (unsigned i = 0; i < sizeof m / sizeof *m; i++) if (m[i][0] == c) return m[i][1];
     return c < 128 ? (int)c : 0; }
 static const char *STOP[] = {"que","los","las","del","con","una","por","para","como","mas","pero","sus","este","esta","esto","son","fue","ser","han","hay","muy","sin","sobre","entre","cuando","todo","tambien",
-    "donde","desde","porque","cual","the","and","for","with","that","this","from","are","was","were","what","which","you","your","how","not","but","have","has","into","about","its","de","la","el","en","y","a","se"};
+    "donde","desde","porque","cual","the","and","for","with","that","this","from","are","was","were","what","which","you","your","how","not","but","have","has","into","about","its","de","la","el","en","y","a","se","der","die","das","und","ist","ein","eine","einen","nicht","mit","fur","von","auf","wie","ich","sie","den","dem","des","sich","auch","aber","oder","bei","zum","zur","wird","sind","uber","nach"};
 static int stopw(const char *w) { for (unsigned i = 0; i < sizeof STOP / sizeof *STOP; i++) if (!strcmp(w, STOP[i])) return 1; return 0; }
 /* palabras de un texto: devuelve cuantas, en o[][24] (sin repetir si uniq) */
 static int words(const char *s, long n, char (*o)[24], int max, int uniq) { int k = 0; char w[24]; int l = 0; const char *p = s, *e = s + n;

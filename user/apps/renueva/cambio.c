@@ -10,6 +10,9 @@
 #define ANT "/sys/PROGRAMAS/FIREFOX.ANT"
 #define NUE "/sys/PROGRAMAS/FIREFOX.NUE"
 #define HAC "/sys/PROGRAMAS/FIREFOX.HAC"
+/* Firefox en aleman: el paquete solo trae el espanol y el ingles, y el aleman va suelto, uno por version, junto al perfil. Lo trae renueva.c y lo pone polen.c */
+#define DE_CAR "/sys/ZUNZUN/POLEN"
+#define DE_XPI DE_CAR "/DE-%s.XPI"
 static int hay(const char *p) { zdirent d; return !z_stat(p, &d); }
 static int hoy(void) { u32 t[6]; z_time(t); return t[5] * 372 + t[4] * 31 + t[3]; }   /* un numero que crece con los dias: vale para contarlos por encima */
 static int ff_est(void) { return z_cfg_get("firefox_nuevo", 0); }

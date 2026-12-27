@@ -5,29 +5,32 @@ es|12|ruido jamás justo noble breve denso opaco tenue audaz sagaz vigor honor p
 en|8|apple bread water house table chair horse sheep mouse tiger zebra green black white brown happy music pizza lemon juice plate spoon knife train plane truck beach river cloud storm grass plant tooth mouth smile dance party phone clock paper
 en|10|earth ocean night light heart brain blood world globe stone metal glass sugar flour berry peach grape onion shirt skirt dress shoes scarf glove uncle aunts child woman queen crown sword magic ghost witch
 en|12|dream truth peace pride brave quiet noisy angry proud silly sharp blunt early later never above below round field wheat ocean space orbit laser robot mouse cable virus pixel error input
-# temas para la sopa de letras
-sopa|8|animales|animals|PERRO GATO CABALLO VACA OVEJA CERDO CONEJO PATO LEON TIGRE RANA OSO MONO|DOG CAT HORSE COW SHEEP PIG RABBIT DUCK LION TIGER FROG BEAR MONKEY
-sopa|8|frutas|fruit|PERA MANZANA NARANJA LIMON FRESA UVA MELON SANDIA PIÑA CEREZA KIWI|PEAR APPLE ORANGE LEMON GRAPE MELON CHERRY KIWI BANANA PEACH PLUM
-sopa|8|colores|colours|ROJO AZUL VERDE AMARILLO NEGRO BLANCO ROSA GRIS MARRON NARANJA|RED BLUE GREEN YELLOW BLACK WHITE PINK GREY BROWN ORANGE PURPLE
-sopa|9|el tiempo|the weather|LLUVIA NIEVE VIENTO SOL NUBE TRUENO RAYO NIEBLA GRANIZO TORMENTA|RAIN SNOW WIND SUN CLOUD THUNDER FOG HAIL STORM LIGHTNING
-sopa|10|el sistema solar|the Solar System|MERCURIO VENUS TIERRA MARTE JUPITER SATURNO URANO NEPTUNO LUNA SOL|MERCURY VENUS EARTH MARS JUPITER SATURN URANUS NEPTUNE MOON SUN
-sopa|10|instrumentos|instruments|PIANO VIOLIN FLAUTA TAMBOR GUITARRA TROMPETA ARPA OBOE GAITA|PIANO VIOLIN FLUTE DRUM GUITAR TRUMPET HARP OBOE CELLO
-sopa|11|el cuerpo por dentro|inside the body|CORAZON PULMON HIGADO RIÑON CEREBRO HUESO MUSCULO SANGRE NERVIO|HEART LUNG LIVER KIDNEY BRAIN BONE MUSCLE BLOOD NERVE
-sopa|12|informática|computing|RATON TECLADO PANTALLA MEMORIA DISCO RED PROGRAMA ARCHIVO CLAVE|MOUSE KEYBOARD SCREEN MEMORY DISK NETWORK PROGRAM FILE PASSWORD
-sopa|13|elementos|elements|HIERRO COBRE ORO PLATA OXIGENO CARBONO HELIO SODIO PLOMO ZINC NEON|IRON COPPER GOLD SILVER OXYGEN CARBON HELIUM SODIUM LEAD ZINC NEON
-# mecanografía: nivel, español, inglés
-mec|1|asdf ñlkj asdf ñlkj|asdf jkl; asdf jkl;
-mec|1|sala lada dala falla|a sad lad; a fall; ask dad
-mec|1|la sala dala la falda|all lads fall; dad asks
-mec|2|la ola salada llega a la playa|the red fox had a good rest
-mec|2|el loro rojo quiere pera|we like to read good letters
-mec|2|todo el pueblo sale a pasear|you are quite right for once
-mec|3|el gato duerme encima del sofá|the cat sleeps on top of the sofa
-mec|3|mañana comeremos arroz con pollo|tomorrow we will eat rice and chicken
-mec|3|un barco cruza la bahía con viento|a boat crosses the bay in the wind
-mec|4|El zorro veloz saltó por encima del perro dormido.|The quick fox jumped over the sleeping dog.
-mec|4|Mi abuela guarda cartas, fotos y un reloj viejo.|My grandmother keeps letters, photos and an old clock.
-mec|4|¿Vienes a jugar? Trae la pelota y 2 raquetas.|Are you coming to play? Bring the ball and 2 rackets.
-mec|5|En 1969, dos personas pisaron la Luna por primera vez.|In 1969, two people walked on the Moon for the first time.
-mec|5|Un kilo de hierro y un kilo de paja pesan lo mismo.|A kilo of iron and a kilo of straw weigh the same.
-mec|5|Quien lee mucho y anda mucho, ve mucho y sabe mucho.|A bird in the hand is worth two in the bush.
+de|8|apfel birne blume wiese sonne regen nebel katze hunde pferd tiger vogel fisch biene affen adler hasen zebra nacht abend licht feuer stern insel stadt stuhl tisch lampe kanne tasse pizza torte kekse honig suppe salat bauch beine zunge boote farbe lesen malen essen gehen rufen spiel puppe
+de|10|meere wolke sturm hagel blitz linie punkt summe ernte weide stall ziege kamel panda robbe otter hafen route karte stift tafel pause jacke schal berge fluss brief
+de|12|mutig stolz leise stark traum macht kraft angst zeuge recht regel seite kette kabel daten datei pixel virus maske eisen laser radar motor modul orbit krone juwel perle wille treue ruhig
+# temas para la sopa de letras: edad, tema en español y en inglés, palabras en español y en inglés, y tema y palabras en alemán
+sopa|8|animales|animals|PERRO GATO CABALLO VACA OVEJA CERDO CONEJO PATO LEON TIGRE RANA OSO MONO|DOG CAT HORSE COW SHEEP PIG RABBIT DUCK LION TIGER FROG BEAR MONKEY|Tiere|HUND KATZE PFERD KUH SCHAF SCHWEIN HASE ENTE LÖWE TIGER FROSCH BÄR AFFE
+sopa|8|frutas|fruit|PERA MANZANA NARANJA LIMON FRESA UVA MELON SANDIA PIÑA CEREZA KIWI|PEAR APPLE ORANGE LEMON GRAPE MELON CHERRY KIWI BANANA PEACH PLUM|Obst|BIRNE APFEL ORANGE ZITRONE ERDBEERE TRAUBE MELONE KIRSCHE KIWI ANANAS PFLAUME
+sopa|8|colores|colours|ROJO AZUL VERDE AMARILLO NEGRO BLANCO ROSA GRIS MARRON NARANJA|RED BLUE GREEN YELLOW BLACK WHITE PINK GREY BROWN ORANGE PURPLE|Farben|ROT BLAU GRÜN GELB SCHWARZ ROSA GRAU BRAUN ORANGE LILA
+sopa|9|el tiempo|the weather|LLUVIA NIEVE VIENTO SOL NUBE TRUENO RAYO NIEBLA GRANIZO TORMENTA|RAIN SNOW WIND SUN CLOUD THUNDER FOG HAIL STORM LIGHTNING|Wetter|REGEN SCHNEE WIND SONNE WOLKE DONNER BLITZ NEBEL HAGEL STURM
+sopa|10|el sistema solar|the Solar System|MERCURIO VENUS TIERRA MARTE JUPITER SATURNO URANO NEPTUNO LUNA SOL|MERCURY VENUS EARTH MARS JUPITER SATURN URANUS NEPTUNE MOON SUN|Sonnensystem|MERKUR VENUS ERDE MARS JUPITER SATURN URANUS NEPTUN MOND SONNE
+sopa|10|instrumentos|instruments|PIANO VIOLIN FLAUTA TAMBOR GUITARRA TROMPETA ARPA OBOE GAITA|PIANO VIOLIN FLUTE DRUM GUITAR TRUMPET HARP OBOE CELLO|Instrumente|KLAVIER GEIGE FLÖTE TROMMEL GITARRE TROMPETE HARFE OBOE CELLO
+sopa|11|el cuerpo por dentro|inside the body|CORAZON PULMON HIGADO RIÑON CEREBRO HUESO MUSCULO SANGRE NERVIO|HEART LUNG LIVER KIDNEY BRAIN BONE MUSCLE BLOOD NERVE|Im Körper|HERZ LUNGE LEBER NIERE GEHIRN KNOCHEN MUSKEL BLUT NERV
+sopa|12|informática|computing|RATON TECLADO PANTALLA MEMORIA DISCO RED PROGRAMA ARCHIVO CLAVE|MOUSE KEYBOARD SCREEN MEMORY DISK NETWORK PROGRAM FILE PASSWORD|Computer|MAUS TASTATUR SPEICHER DISK NETZ PROGRAMM DATEI PASSWORT DRUCKER
+sopa|13|elementos|elements|HIERRO COBRE ORO PLATA OXIGENO CARBONO HELIO SODIO PLOMO ZINC NEON|IRON COPPER GOLD SILVER OXYGEN CARBON HELIUM SODIUM LEAD ZINC NEON|Elemente|EISEN KUPFER GOLD SILBER HELIUM NATRIUM BLEI ZINK NEON SCHWEFEL
+# mecanografía: nivel, español, inglés, alemán
+mec|1|asdf ñlkj asdf ñlkj|asdf jkl; asdf jkl;|asdf jklö asdf jklö
+mec|1|sala lada dala falla|a sad lad; a fall; ask dad|das lass falls das
+mec|1|la sala dala la falda|all lads fall; dad asks|alles da als das fass
+mec|2|la ola salada llega a la playa|the red fox had a good rest|der rote Ort hat dort gute Leute
+mec|2|el loro rojo quiere pera|we like to read good letters|wir holen die gute rote Torte
+mec|2|todo el pueblo sale a pasear|you are quite right for once|leise lesen wir gute Texte
+mec|3|el gato duerme encima del sofá|the cat sleeps on top of the sofa|die Katze schläft auf dem Sofa
+mec|3|mañana comeremos arroz con pollo|tomorrow we will eat rice and chicken|morgen kochen wir Reis mit Huhn
+mec|3|un barco cruza la bahía con viento|a boat crosses the bay in the wind|ein Boot fährt im Wind über die Bucht
+mec|4|El zorro veloz saltó por encima del perro dormido.|The quick fox jumped over the sleeping dog.|Der flinke Fuchs sprang über den schlafenden Hund.
+mec|4|Mi abuela guarda cartas, fotos y un reloj viejo.|My grandmother keeps letters, photos and an old clock.|Meine Oma sammelt Briefe, Fotos und alte Uhren.
+mec|4|¿Vienes a jugar? Trae la pelota y 2 raquetas.|Are you coming to play? Bring the ball and 2 rackets.|Kommst du spielen? Bring den Ball und 2 Schläger mit.
+mec|5|En 1969, dos personas pisaron la Luna por primera vez.|In 1969, two people walked on the Moon for the first time.|1969 betraten zwei Menschen zum ersten Mal den Mond.
+mec|5|Un kilo de hierro y un kilo de paja pesan lo mismo.|A kilo of iron and a kilo of straw weigh the same.|Ein Kilo Eisen und ein Kilo Stroh wiegen gleich viel.
+mec|5|Quien lee mucho y anda mucho, ve mucho y sabe mucho.|A bird in the hand is worth two in the bush.|Lieber den Spatz in der Hand als die Taube auf dem Dach.

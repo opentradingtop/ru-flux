@@ -81,6 +81,9 @@ void ui_button(zwin *w, int x, int y, int a, int b, const char *s, int st) {
     g_round(w, x, y, a, b, 3, UI_LINE); g_round(w, x + 1, y + 1, a - 2, b - 2, 2, bg); s = tr(s);
     g_text(w, x + (a - g_textw(s)) / 2, y + (b - 16) / 2, s, fg);
 }
+int ui_barra_x(const char *const *B, int i, int an, int hueco) { int x = 6; for (int k = 0; k < i; k++) x += MAX(an, g_textw(tr(B[k])) + 10) + hueco; return x; }
+int ui_barra_en(const char *const *B, int n, int an, int hueco, int px) { for (int i = 0; i < n; i++) if (px < ui_barra_x(B, i + 1, an, hueco)) return i; return -1; }
+void ui_barra(zwin *w, int y, int al, const char *const *B, int n, int an, int hueco, int fuerte) { for (int i = 0; i < n; i++) { int x = ui_barra_x(B, i, an, hueco); ui_button(w, x, y, ui_barra_x(B, i + 1, an, hueco) - hueco - x, al, B[i], i == fuerte ? 2 : 0); } }
 /* casillas de una linea: el ancla de la seleccion se guarda aparte, por direccion del texto, para no cambiar
    la forma de llamar a ui_input/ui_input_key en todos los programas */
 static struct { const char *b; int a; } ANC[24];

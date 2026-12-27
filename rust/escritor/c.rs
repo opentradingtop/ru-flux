@@ -142,6 +142,9 @@ fn extension(ruta: &str) -> String {
 
 // -------------------------------------------------------------------- crear, abrir y guardar
 
+/// El idioma de lo que el Escritor pone por su cuenta en la hoja.
+#[unsafe(no_mangle)]
+pub extern "C" fn re_idioma(n: c_int) { ru_escritor::pon_idioma(n as u8) }
 /// Un documento en blanco, con las letras del sistema.
 #[unsafe(no_mangle)]
 pub extern "C" fn re_crea() -> *mut Estado {

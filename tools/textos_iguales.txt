@@ -1,0 +1,91 @@
+  Ricoh, Xerox, OKI.
+/usr/lib/firefox-esr/browser/extensions/langpack-de@firefox.mozilla.org.xpi
+AIFF
+Base64
+Brother
+CPU
+CPU (s)
+Canon
+Data URI
+ERR
+ERR|
+Epson
+FAT16
+FAT32
+Ff
+Firefox
+Gmail
+HP
+ISO 8601
+JPG
+Kyocera
+LUMEN
+Lexmark
+MP3
+Mono (Liberation Mono)
+OKI
+OpenRouter
+PCI
+PDF
+PID
+PNG
+Panel
+Pantum
+PostScript
+Ricoh
+Samsung
+Sans
+Sans (Liberation Sans)
+Serif
+Serif (Liberation Serif)
+Sesion
+Tony Fluxa
+WAV
+WEP
+WPA
+WPA2
+WPA3
+WhatsApp
+WiFi
+Xerox
+Yahoo
+ZunzunOS
+ZunzúnOS
+ab
+abc
+aiff
+ans
+base64
+color
+cos
+datauri
+decode
+docx
+exFAT
+ext2
+frames
+hex
+html
+iCloud
+iPhone
+image/svg+xml
+jpg
+ln
+log
+md
+menu
+odt
+pCloud
+pdf
+pi
+png
+polen
+rtf
+sha256
+simbolos
+sin
+sqrt
+tabla
+tan
+tgz
+txt

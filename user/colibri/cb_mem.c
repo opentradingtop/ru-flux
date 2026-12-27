@@ -24,7 +24,8 @@ void *cb_stack_top(void) { return stack_top; }
 void cb_root(cbv *p) { if (nroots == caproots) { caproots = caproots * 2 + 16; roots = realloc(roots, caproots * sizeof *roots); } roots[nroots++] = p; }
 void cb_unroot(cbv *p) { for (u32 i = 0; i < nroots; i++) if (roots[i] == p) { roots[i] = roots[--nroots]; return; } }
 
-static int sc_of(u64 n) { for (u32 i = 0; i < NSC; i++) if (SCS[i] >= n) return (int)i; return -1; }
+static u8 sc_tab[2048 / 8 + 1];
+static int sc_of(u64 n) { if (n > 2048) return -1; if (!sc_tab[2048 / 8]) for (u32 k = 0; k <= 2048 / 8; k++) for (u32 i = 0; i < NSC; i++) if (SCS[i] >= k * 8) { sc_tab[k] = (u8)i; break; } return sc_tab[(n + 7) / 8]; }
 static void add_page(int sc) {
     u8 *b = malloc(PAGE); if (!b) return;
     if (npages == cappages) { cappages = cappages * 2 + 64; pages = realloc(pages, cappages * sizeof *pages); }
@@ -82,13 +83,16 @@ static void scan_stack_regs(void) {
     sp = (u64)&sp; scan_range((void *)regs, (void *)(regs + 8));
     cb_coro_scan(scan_range);   /* pilas de las corrutinas (y la principal si estamos en una) */
     if (!cb_in_coro()) scan_range((void *)sp, stack_top); }
+int cb_marcado(cb_obj *o) { return o->h.mark; }
+void cb_marca(cb_obj *o) { push_cell(&o->h); }
 void cb_gc(cb_rt *R) {
     if (cb_gc_off) return; nm = 0;
     scan_range(R, R + 1);
     for (u32 i = 0; i < nroots; i++) scan_word(*roots[i]);
     cb_atoms_mark(push_cell);
     scan_stack_regs();
-    while (nm) { cb_cell *c = mstack[--nm]; trace(c); }
+    do while (nm) { cb_cell *c = mstack[--nm]; trace(c); } while (R->gc_marca && R->gc_marca(R));
+    if (R->gc_limpia) R->gc_limpia(R);
     u64 live = 0;
     for (u32 i = 0; i < npages; i++) { page_t *p = &pages[i]; for (u8 *a = p->base; a < p->end; a += p->cs) { cb_cell *c = (cb_cell *)a; if (c->type == CT_FREE) continue; if (c->mark) { c->mark = 0; live += p->cs; continue; } c->type = CT_FREE; *(cb_cell **)(c + 1) = freel[p->sc]; freel[p->sc] = c; } }
     u32 k = 0; for (u32 i = 0; i < nbigs; i++) { cb_cell *c = (cb_cell *)bigs[i].p; if (c->mark) { c->mark = 0; live += bigs[i].n; bigs[k++] = bigs[i]; } else free(c); } nbigs = k;

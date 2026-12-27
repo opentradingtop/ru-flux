@@ -94,7 +94,7 @@ impl Rodaje {
         let mut flujo = cam.ap.continuo(trato.alterna.punto, trato.alterna.por_marco as usize)?;
         cam.interfaz(trato.alterna.alterna)?;
         flujo.anda()?;
-        registro!("camara {}: encendida, {:?} de {}x{}, {} por segundo, {} bytes cada vez", cam.nombre.texto(), t.formato, t.ancho, t.alto, 10_000_000 / trato.ritmo.max(1), trato.alterna.por_marco);
+        registro!("camara {}: encendida, {:?}{} de {}x{}, {} por segundo, {} bytes cada vez", cam.nombre.texto(), t.formato, if t.al_reves() { " (UYVY)" } else { "" }, t.ancho, t.alto, 10_000_000 / trato.ritmo.max(1), trato.alterna.por_marco);
         let r = Comun::nuevo(Dentro { cam: cam.clone(), trato, ultima: Turno::nuevo(Foto { mem: a, n: 0 }), num: AtomicU64::new(0), basta: AtomicBool::new(false), acabado: AtomicBool::new(false) });
         lanza(c"camara", (r.clone(), flujo, b), rueda);
         Ok(Rodaje { r })

@@ -1,0 +1,20 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Aparatos</title>
+<style>body{margin:0;background:#fff;font:16px sans-serif}select,input,button{position:absolute;left:20px;height:30px;width:220px;margin:0}@media print{button{display:none}}</style>
+<select id="s" style="top:20px"><option>uno<option>dos<option>tres</select><input id="f" type="file" accept=".txt" style="top:70px"><button id="p" style="top:120px">Imprimir</button><button id="q" style="top:170px">Preguntar</button><h1 style="margin:220px 20px">Hoja de prueba</h1>
+<script>
+const L = (...a) => console.log(...a), S = 'http://10.0.2.2:8931', $ = i => document.getElementById(i);
+$('s').onchange = e => L('elegido', e.target.value); $('p').onclick = () => { print(); L('tras imprimir'); };
+$('f').onchange = async e => { const a = e.target.files[0]; L('archivo', a.name, a.size, (await a.text()).trim()); };
+$('q').onclick = () => { const n = prompt('Nombre', 'Ana'); L('dice', n, confirm('¿Seguro?')); };
+(async () => {
+  const w = new WebSocket(S.replace('http', 'ws') + '/eco'), r = []; w.binaryType = 'arraybuffer'; w.onopen = () => { w.send('hola ñ'); w.send(new Uint8Array([1, 2, 3])); w.send('x'.repeat(70000)); };
+  w.onmessage = e => { r.push(typeof e.data === 'string' ? e.data.length > 99 ? e.data.length : e.data : [...new Uint8Array(e.data)].join('')); if (r.length === 3) { L('ws', r.join(' ')); w.close(1000); } }; w.onclose = e => L('ws cerrado', e.code, e.wasClean); w.onerror = () => L('ws error');
+  const b = await new Promise((s, n) => { const q = indexedDB.open('casa', 1); q.onupgradeneeded = () => q.result.createObjectStore('notas', { keyPath: 'id', autoIncrement: true }).createIndex('t', 't'); q.onsuccess = () => s(q.result); q.onerror = n; });
+  const t = b.transaction('notas', 'readwrite').objectStore('notas'); t.add({ t: 'ñ', d: new Date(5), o: new Uint8Array([7, 8]) }); const c = t.index('t').getAll('ñ'); c.onsuccess = () => L('idb', c.result.length, c.result[0].d.getTime(), c.result[0].o[1]);
+  const j = await (await fetch(S + '/post', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Uno': '2' }, body: JSON.stringify({ ñ: 1 }) })).json(); L('post', j.m, j.x, j.b);
+  const g = (await fetch(S + '/goteo')).body.getReader(); let n = 0, k = ''; for (;;) { const { done, value } = await g.read(); if (done) break; n++; k += new TextDecoder().decode(value); } L('goteo', k, n > 1 ? 'a trozos' : 'de golpe');
+  const x = new AudioContext(), o = x.createOscillator(), v = x.createGain(); o.frequency.value = 440; v.gain.value = .4; o.connect(v).connect(x.destination); o.start(); o.stop(x.currentTime + 1.5); o.onended = () => L('sonido acabado', x.state);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ dato: 'ñ' })], { type: 'application/json' })); a.download = 'copia de hoy.json'; a.click();
+  const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = 20; c.height = 10; const d = c.getContext('2d'); d.drawImage(i, 0, 0, 20, 10); L('lienzo', [...d.getImageData(5, 5, 1, 1).data].join(), c.toDataURL().slice(0, 22)); c.toBlob(q => L('blob', q.type, q.size > 60)); }; i.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="#0a0"/></svg>');
+})().catch(e => L('MAL', e.message));
+</script></html>

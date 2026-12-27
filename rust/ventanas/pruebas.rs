@@ -330,3 +330,55 @@ fn capturas_a_la_barra() {
     assert_eq!(a_barra, [0x46, 0x105, 0x106]);
     assert!(g.m.ev.iter().any(|e| e.1.tipo == E_TECLA && e.1.ventana != 2 && e.1.tecla == 0x20));
 }
+
+#[test]
+fn ventanas_de_dentro() {
+    // un marco de una app web: no se ve, no coge el foco, y la de fuera recoge su imagen y le pasa los sucesos
+    let mut g = nuevo();
+    let m = abre(&mut g, pedido(100, 100, 400, 300, N), 5);
+    let otra = abre(&mut g, pedido(500, 100, 200, 200, N), 6);
+    let (antes, foco) = (g.lista().count(), g.foco);
+    g.m.ev.clear();
+    let d = abre(&mut g, pedido(m, 0, 300, 2000, F_DENTRO), 7);
+    assert_eq!((g.lista().count(), g.foco), (antes, foco));
+    assert!(g.m.ev.is_empty(), "nadie se entera de que se abre");
+    let recados = |g: &mut G| -> Vec<(i32, i32, u32)> { let v = g.m.ev.iter().filter(|e| e.1.tipo == E_DENTRO).map(|e| (e.0, e.1.x, e.1.tecla)).collect(); g.m.ev.clear(); v };
+    // dibuja: un solo aviso hasta que recogen la imagen, que puede ser más alta que la pantalla
+    g.presenta(d as usize - 1, 0, 0, 0, 0);
+    g.presenta(d as usize - 1, 5, 5, 10, 10);
+    assert_eq!(recados(&mut g), [(50, d, 0)]);
+    assert!(g.imagen(d, 6).is_none() && g.imagen(m, 5).is_none());
+    assert_eq!(g.imagen(d, 5).map(|(l, w, h)| (l.len(), w, h)), Some((600_000, 300, 2000)));
+    g.presenta(d as usize - 1, 0, 0, 0, 0);
+    assert_eq!(recados(&mut g), [(50, d, 0)]);
+    // sucesos: la de fuera manda lo que quiera; la de dentro, solo recados, y nadie más
+    let baja = Evento { x: 7, y: 9, ..Evento::de(E_BAJA) };
+    assert_eq!(g.manda(d, &baja, 5), 0);
+    let ultimo = g.m.ev.pop().unwrap();
+    assert_eq!((ultimo.0, ultimo.1.tipo, ultimo.1.ventana, ultimo.1.x, ultimo.1.y), (70, E_BAJA, d as u32, 7, 9));
+    assert_eq!((g.manda(d, &baja, 6), g.manda(m, &baja, 7), g.manda(otra, &Evento { tecla: 1, ..Evento::de(E_DENTRO) }, 7)), (SIN_PERMISO, SIN_PERMISO, SIN_PERMISO));
+    assert_eq!(g.manda(m, &Evento { tecla: 1, letra: 33, x: 99, ..Evento::de(E_DENTRO) }, 7), 0);
+    assert_eq!(recados(&mut g), [(50, d, 1)]);
+    // dónde está: lo dice la de fuera, y solo ella
+    assert_eq!((g.orden_de(d, 3, 20, 30, 5), g.orden_de(d, 3, 1, 1, 6), g.orden_de(d, 1, 0, 0, 7), g.orden_de(d, 9, 1, 0, 7)), (0, NO_VALE, NO_VALE, NO_VALE));
+    let (f, i) = (g.info(m).unwrap(), g.info(d).unwrap());
+    assert_eq!((i.x, i.y, i.an, i.al), (f.x + 20, f.y + 30, 300, 2000));
+    // marcos dentro de marcos, hasta tres; y de quién son
+    let d2 = abre(&mut g, pedido(d, 0, 50, 50, F_DENTRO), 8);
+    let d3 = abre(&mut g, pedido(d2, 0, 50, 50, F_DENTRO), 9);
+    assert!(g.vale_madre(m) && g.vale_madre(d) && g.vale_madre(d2) && !g.vale_madre(d3) && !g.vale_madre(60) && !g.vale_madre(0));
+    assert_eq!((g.madre_de(9), g.madre_de(8), g.madre_de(7), g.madre_de(5)), (Some(8), Some(7), Some(5), None));
+    // se cierra uno: se avisa a la de fuera. Se cierra la de fuera: hay que cerrar los de dentro
+    g.m.ev.clear();
+    g.cierra(d3 as usize - 1);
+    assert_eq!(recados(&mut g), [(80, d3, FIN)]);
+    assert!(g.huerfana().is_none());
+    g.cierra(m as usize - 1);
+    assert_eq!(g.huerfana(), Some((d as usize - 1, 7)));
+    g.cierra(d as usize - 1);
+    assert_eq!(g.huerfana(), Some((d2 as usize - 1, 8)));
+    // Win+D y el dibujo no se enteran de ellas
+    let mut px = vec![0u32; (AN * AL) as usize];
+    g.ensucia_todo();
+    g.compon(&mut px);
+}

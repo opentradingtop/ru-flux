@@ -1,0 +1,9 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Cuaderno &mdash; prueba</title><meta name="theme-color" content="#0f766e">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%230f766e'/><text y='.9em' font-size='70' x='8'>📓</text></svg>">
+<link rel="stylesheet" href="lib/estilo.css"><script src="lib/uno.js"></script><script src="http://10.0.2.2:8931/lib/fuera.js"></script></head>
+<body><h1>Cuaderno</h1><p>Visitas: <b id="n"></b></p><img src="lib/dibujo.svg" width="80"><textarea id="t" rows="4" cols="40"></textarea><p id="r"></p>
+<button id="g" onclick="localStorage.nota=document.getElementById('t').value;document.getElementById('r').textContent='Guardado '+UNO+' '+(window.FUERA||'sin fuera');console.log('guardado',localStorage.nota)">Guardar</button>
+<script>let n=+(localStorage.n||0)+1;localStorage.n=n;document.getElementById('n').textContent=n;document.getElementById('t').value=localStorage.nota||'';console.log('visitas',n,UNO,window.FUERA||'sin fuera',localStorage.nota||'vacio');
+document.querySelector('img').onload=e=>console.log('dibujo',e.target.naturalWidth);const q=e=>{const r=document.getElementById(e).getBoundingClientRect();return Math.round(r.x+r.width/2)+','+Math.round(r.y+r.height/2)};onload=()=>console.log('sitios t '+q('t')+' g '+q('g')+' v '+screenX+','+screenY+' '+innerWidth+'x'+innerHeight);
+addEventListener('beforeunload',e=>console.log('se va'));addEventListener('keydown',e=>{if(e.key==='F2')Promise.allSettled([1,2,3,4].map(i=>fetch('http://93.184.216.34/x'+i))).then(v=>console.log(v.some(x=>x.status==='fulfilled')?'salio':'no salio'))});
+fetch('lib/datos.json').then(r=>r.json()).then(d=>console.log('datos',d.a));</script></body></html>

@@ -18,7 +18,7 @@
 #define MAXS 500
 typedef struct { char uuid[48], name[120], url[480], cc[4], tags[120]; int kbps; long clicks; } st_t;
 typedef struct { char name[80], code[4]; long n; } cat_t;
-static zwin *W; static char msg[300], fixed_srv[128], mycc[4] = "ES", query[120]; static int qcur, qfoc;
+static zwin *W; static char msg[300], fixed_srv[128], mycc[4], query[120]; static int qcur, qfoc, cc_mio;   /* cc_mio: el pais lo ha elegido el usuario */
 static st_t *S, *FV; static int ns, nfv, top, sel = -1; static cat_t *C; static int nc;
 static int view;   /* 0 Populares, 1 Mi pais, 2 Paises, 3 Generos, 4 Favoritas, 5 Busqueda, 6 un pais o genero elegido */
 static char vtitle[120];
@@ -34,14 +34,22 @@ static int avisando(void) { return z_ms() < fl_until; }
 /* ---------- favoritas y ajustes ---------- */
 static void cfg_load(void) { nfv = 0; char *t = z_readfile(CFG, 0);
     for (char *p = t; p && *p; ) { char *e = strchr(p, '\n'); if (e) *e = 0;
-        if (!strncmp(p, "servidor=", 9)) strncpy0(fixed_srv, p + 9, 128); else if (!strncmp(p, "pais=", 5)) strncpy0(mycc, p + 5, 4);
+        if (!strncmp(p, "servidor=", 9)) strncpy0(fixed_srv, p + 9, 128); else if (!strncmp(p, "pais=", 5)) strncpy0(mycc, p + 5, 4); else if (!strncmp(p, "pais_elegido=1", 14)) cc_mio = 1;
         else if (!strncmp(p, "fav=", 4) && nfv < MAXS) { char *f[6]; int k = 0; f[k++] = p + 4; for (char *q = p + 4; *q && k < 6; q++) if (*q == '\t') { *q = 0; f[k++] = q + 1; }
             if (k == 6) { st_t *s = &FV[nfv++]; memset(s, 0, sizeof *s); strncpy0(s->uuid, f[0], 48); strncpy0(s->name, f[1], 120); strncpy0(s->url, f[2], 480); strncpy0(s->cc, f[3], 4); s->kbps = atoi(f[4]); strncpy0(s->tags, f[5], 120); } }
         p = e ? e + 1 : 0; } free(t); }
-static int cfg_save(void) { sb_t b = {0}; if (fixed_srv[0]) sb_f(&b, "servidor=%s\n", fixed_srv); sb_f(&b, "pais=%s\n", mycc);
+static int cfg_save(void) { sb_t b = {0}; if (fixed_srv[0]) sb_f(&b, "servidor=%s\n", fixed_srv); if (cc_mio) sb_f(&b, "pais=%s\npais_elegido=1\n", mycc);
     for (int i = 0; i < nfv; i++) { st_t *s = &FV[i]; sb_f(&b, "fav=%s\t%s\t%s\t%s\t%d\t%s\n", s->uuid, s->name, s->url, s->cc, s->kbps, s->tags); }
     z_mkdir("/sys/ZUNZUN"); int e = z_writefile(CFG, b.p, b.n); free(b.p); z_sync(); return e < 0 ? e : 0; }
 static int fav_idx(const char *uuid) { for (int i = 0; i < nfv; i++) if (!strcmp(FV[i].uuid, uuid)) return i; return -1; }
+
+/* el nombre de un pais por su codigo, en el idioma del sistema */
+#include "radio/paises.h"
+static const char *pais(const char *cc, const char *si_no) { for (unsigned i = 0; i < sizeof PAIS / sizeof *PAIS; i++) if (!strcasecmp(PAIS[i].c, cc)) return PAIS[i].n[TH.lang == L_DE ? 2 : TH.lang == L_EN ? 1 : 0]; return si_no; }
+/* sin pais elegido: el del idioma, afinado con la zona horaria */
+static void pais_mio(void) {
+    if (mycc[0] && (cc_mio || strcmp(mycc, "ES"))) { cc_mio = 1; return; } static const char *const Z[][3] = {{"de", "Europe/Vienna", "AT"}, {"de", "Europe/Zurich", "CH"}, {"en", "Europe/London", "GB"}}; char z[64]; z_zona(z, 64);
+    strcpy(mycc, Z3("ES", "US", "DE")); for (int i = 0; i < 3; i++) if (!strcmp(Z[i][0], Z3("es", "en", "de")) && !strcmp(Z[i][1], z)) strcpy(mycc, Z[i][2]); }
 
 /* ---------- catalogo (Radio Browser): varios servidores; si uno falla se prueba el siguiente ---------- */
 static const char *SV[] = {"de1", "fi1", "de2", "nl1", "at1"}; static int sv0;
@@ -63,7 +71,7 @@ static void load_cats(int countries) {
     snprintf(msg, 300, "%s", tr("Cargando...")); draw(); char *b = 0; long n = 0; nc = 0; top = 0; sel = -1;
     if (cat_get(countries ? "/json/countries?order=stationcount&reverse=true&hidebroken=true" : "/json/tags?order=stationcount&reverse=true&hidebroken=true&limit=200", &b, &n)) return;
     const char *e = b + n; for (int i = 0; nc < 300; i++) { const char *it = zj_item(b, e, i); if (!it) break; cat_t *c = &C[nc]; memset(c, 0, sizeof *c);
-        jstr(it, e, "name", c->name, 80); jstr(it, e, "iso_3166_1", c->code, 4); c->n = jnum(zj_get(it, e, "stationcount"), e); if (c->name[0] && c->n > 0) nc++; }
+        jstr(it, e, "name", c->name, 80); jstr(it, e, "iso_3166_1", c->code, 4); if (countries && c->code[0]) { char nm[80]; strncpy0(nm, pais(c->code, c->name), 80); strcpy(c->name, nm); } c->n = jnum(zj_get(it, e, "stationcount"), e); if (c->name[0] && c->n > 0) nc++; }
     free(b); snprintf(msg, 300, countries ? tr("%d países") : tr("%d géneros"), nc); char lg[120]; snprintf(lg, 120, "[prueba] radio %s: %d", countries ? "paises" : "generos", nc); z_log(lg); }
 
 /* ---------- reproduccion ---------- */
@@ -80,7 +88,7 @@ static int rfd = -1, rec_want; static u8 *RB; static long rn, rtot, rsmp; static
 #define RBC 49152
 static int rec_flush(void) { if (rfd < 0 || !rn) return 0; long w = z_write(rfd, RB, rn); int ok = w == rn; rn = 0; if (z_ms() - rsync_t > 20000) { z_sync(); rsync_t = z_ms(); } return ok ? 0 : -1; }
 static void rec_time(char *o, int cap) { long t = rate ? rsmp / rate : 0; if (t >= 3600) snprintf(o, cap, "%ld:%02ld:%02ld", t / 3600, t / 60 % 60, t % 60); else snprintf(o, cap, "%02ld:%02ld", t / 60, t % 60); }
-static void rec_size(char *o, int cap) { long k = (rtot + rn) / 1024; if (k < 1024) snprintf(o, cap, "%ld KB", k); else snprintf(o, cap, TH.lang ? "%ld.%ld MB" : "%ld,%ld MB", k / 1024, k % 1024 * 10 / 1024); }
+static void rec_size(char *o, int cap) { long k = (rtot + rn) / 1024; if (k < 1024) snprintf(o, cap, "%ld KB", k); else snprintf(o, cap, "%ld%c%ld MB", k / 1024, COMA, k % 1024 * 10 / 1024); }
 static void rec_stop(const char *why) { rec_want = 0; if (rfd < 0) return; int bad = rec_flush(); z_close(rfd); rfd = -1; z_sync(); char t[24], z[24]; rec_time(t, 24); rec_size(z, 24);
     if (!rsmp) { z_unlink(rpath); snprintf(msg, 300, "%s", tr("No se grabó nada.")); return; }
     if (why || bad) snprintf(msg, 300, "%s %s (%s)", why ? why : tr("No se pudo seguir grabando (¿disco lleno?)."), rname, t); else { snprintf(msg, 300, "%s (%s, %s): %s", tr("Grabación guardada"), t, z, rname); aviso(0); }
@@ -200,11 +208,11 @@ static void rec_toggle(void) { if (rfd >= 0 || rec_want) { rec_stop(0); return; 
     if (view != 2 && view != 3 && sel >= 0 && sel < nrows()) { next_st = *row_st(sel); want_next = 1; rec_want = 1; } else snprintf(msg, 300, "%s", tr("Elige primero una emisora de la lista.")); }
 static void go_view(int v) { view = v; top = 0; sel = -1;
     if (v == 0) load_stations("", tr("Las más escuchadas del mundo"));
-    else if (v == 1) { char f[40], t[80]; snprintf(f, 40, "&countrycode=%s", mycc); snprintf(t, 80, "%s (%s)", tr("Mi país"), mycc); load_stations(f, t); }
+    else if (v == 1) { char f[40], t[80]; snprintf(f, 40, "&countrycode=%s", mycc); snprintf(t, 80, "%s: %s", tr("Mi país"), pais(mycc, mycc)); load_stations(f, t); }
     else if (v == 2) load_cats(1); else if (v == 3) load_cats(0); else if (v == 4) { snprintf(msg, 300, tr("%d favoritas"), nfv); } }
 static void search(void) { if (!query[0]) return; sb_t f = {0}; sb_s(&f, "&name="); enc(&f, query); char t[160]; snprintf(t, 160, "%s: %s", tr("Buscar"), query); view = 5; load_stations(f.p, t); free(f.p); qfoc = 0; }
 static void pick_cat(int i) { cat_t *c = &C[i]; sb_t f = {0}; char t[120];
-    if (view == 2) { if (c->code[0]) { sb_s(&f, "&countrycode="); enc(&f, c->code); strncpy0(mycc, c->code, 4); cfg_save(); } else { sb_s(&f, "&countryExact=true&country="); enc(&f, c->name); } snprintf(t, 120, "#%s", c->name); }
+    if (view == 2) { if (c->code[0]) { sb_s(&f, "&countrycode="); enc(&f, c->code); strncpy0(mycc, c->code, 4); cc_mio = 1; cfg_save(); } else { sb_s(&f, "&countryExact=true&country="); enc(&f, c->name); } snprintf(t, 120, "%s", c->name); }
     else { sb_s(&f, "&tagExact=true&tag="); enc(&f, c->name); snprintf(t, 120, "%s: %s", tr("Género"), c->name); }
     view = 6; load_stations(f.p, t); free(f.p); }
 /* devuelve 1 si hay que cortar la emision en curso (otra emisora, Parar o cerrar) */
@@ -227,7 +235,7 @@ static int handle(zevent *e) {
 int main(const char *a) {
     zsys s; z_sysinfo(&s); W = zw_new("Radio", -1, 0, MIN(960, (int)s.scr_w - 40), MIN(640, (int)s.scr_h - 80), WF_DECOR | WF_RESIZE); if (!W) return 1;
     S = malloc(MAXS * sizeof *S); FV = malloc(MAXS * sizeof *FV); C = malloc(300 * sizeof *C); B = malloc(BCAP);
-    char card[64]; has_card = z_audio_info(card, 64); vol = z_audio_vol(-1); cfg_load(); if (!fixed_srv[0]) sv0 = (int)(z_ms() % 5);
+    char card[64]; has_card = z_audio_info(card, 64); vol = z_audio_vol(-1); cfg_load(); pais_mio(); if (!fixed_srv[0]) sv0 = (int)(z_ms() % 5);
     z_log("[prueba] radio abierta"); go_view(nfv ? 4 : 0); draw();
     { int sx, sy; zw_screen(W, 200, list_y() + RH / 2, &sx, &sy); int px, py; zw_screen(W, BX + 102 + 35, BY + 15, &px, &py); int fx, fy; zw_screen(W, BX + 102 + 93, BY + 15, &fx, &fy); int gx, gy; zw_screen(W, BX + 48, BY + 15, &gx, &gy); int t2x, t2y; zw_screen(W, tx(2) + tw(2) / 2, 20, &t2x, &t2y);
         char lg[300]; snprintf(lg, 300, "[prueba] radio lista (fila0 en %d,%d) (parar en %d,%d) (favorita en %d,%d) (paises en %d,%d) (grabar en %d,%d) (fila2 en %d,%d) (populares en %d,%d)", sx, sy, px, py, fx, fy, t2x, t2y, gx, gy, sx, sy + 2 * RH, t2x - tx(2) - tw(2) / 2 + tx(0) + tw(0) / 2, t2y); z_log(lg); }

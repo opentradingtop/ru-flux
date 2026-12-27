@@ -66,7 +66,7 @@ static void ident(void) { zsys sy; z_sysinfo(&sy); u8 *hm = sy.hwmac; static con
         char *o = z_readfile(OLD_IDF, 0); if (o) { char om[16]; kvs(o, "mac", om, 16); if (!om[0] || !strcmp(om, mymac)) { kvs(o, "id", myid, 12); kvs(o, "nombre", myname, 32); z_rename(OLD_CFG, CFG); z_unlink(OLD_IDF); z_log("[prueba] red identidad anterior adoptada"); } free(o); } }
     else { kvs(t, "id", myid, 12); kvs(t, "nombre", myname, 32); id_extra(t); free(t); }
     if (strlen(myid) != 8) { u8 r[40], h[32]; zc_random(r, 32); memcpy(r + 32, sy.hwmac, 6); zc_hash(256, r, 38, h); hex(h, 4, myid); }
-    if (!myname[0]) snprintf(myname, 32, "Equipo-%c%c%c%c", toupper(myid[4]), toupper(myid[5]), toupper(myid[6]), toupper(myid[7]));
+    if (!myname[0]) snprintf(myname, 32, "%s-%c%c%c%c", Z3("Equipo", "Computer", "Rechner"), toupper(myid[4]), toupper(myid[5]), toupper(myid[6]), toupper(myid[7]));
     z_mkdir("/sys/ZUNZUN"); ident_save(); }
 /* el servicio vuelve a leer los ajustes de Internet (la ventana los cambia) */
 static void id_reload(void) { char *t = z_readfile(IDF, 0); if (t) { id_extra(t); free(t); } }
@@ -209,7 +209,7 @@ static int cconnect(conn_t *c, const char *id, char *err) { return cconnect2(c, 
 static long request(const char *id, const char *hdr, const void *pay, long pn, u8 **resp, char *err) { conn_t c; if (cconnect(&c, id, err)) return -1;
     if (csends(&c, hdr) || (pay && csend(&c, pay, pn))) { z_close(c.s); strcpy(err, tr_("se cortó la conexión")); return -1; }
     long n = crecv(&c, resp, 30000); z_close(c.s); if (n < 0) { strcpy(err, tr_("sin respuesta")); return -1; }
-    if (strncmp((char *)*resp, "OK", 2)) { snprintf(err, 120, "%s", (char *)*resp + (strncmp((char *)*resp, "ERR|", 4) ? 0 : 4)); free(*resp); *resp = 0; return -1; } return n; }
+    if (strncmp((char *)*resp, "OK", 2)) { snprintf(err, 120, "%s", tr((char *)*resp + (strncmp((char *)*resp, "ERR|", 4) ? 0 : 4))); free(*resp); *resp = 0; return -1; } return n; }
 
 /* impresoras de este equipo (las de IMPRESORAS.TXT, sin las que vienen de la red) */
 static int local_printers(zprinter *o, int max) { zprinter all[32]; int n = zp_printers(all, 32), k = 0; for (int i = 0; i < n && k < max; i++) if (strncmp(all[i].uri, "red://", 6)) o[k++] = all[i]; return k; }
@@ -258,7 +258,7 @@ static void notify(const char *t) { strncpy0(note_t, t, 600); zsys s; z_sysinfo(
      el que recibe: FIN cuando todo esta guardado y comprobado (o ERR|...) */
 typedef struct { char path[200], name[100]; long size; char sha[65]; } att_t;
 static void adj_dir(char *o, int cap) { char d[120]; z_docdir(d); snprintf(o, cap, "%s/Red", d); z_mkdir(o); strncat0(o, "/Adjuntos", cap); z_mkdir(o); }
-static void base_name(const char *p, char *o, int cap) { const char *b = strrchr(p, '/'); strncpy0(o, b ? b + 1 : p, cap); safe(o); for (char *q = o; *q; q++) if ((u8)*q < 32 || *q == '/' || *q == '\\' || *q == ':') *q = '_'; while (o[0] == '.') memmove(o, o + 1, strlen(o)); if (!o[0]) strcpy(o, "adjunto"); }
+static void base_name(const char *p, char *o, int cap) { const char *b = strrchr(p, '/'); strncpy0(o, b ? b + 1 : p, cap); safe(o); for (char *q = o; *q; q++) if ((u8)*q < 32 || *q == '/' || *q == '\\' || *q == ':') *q = '_'; while (o[0] == '.') memmove(o, o + 1, strlen(o)); if (!o[0]) strcpy(o, Z3("adjunto", "attachment", "anhang")); }
 static int file_sha(const char *path, long size, char *hx) { int fd = z_open(path, O_READ); if (fd < 0) return -1; zsha256 c; sha256_init(&c); u8 *b = malloc(65536); long got = 0;
     while (got < size) { long r = z_read(fd, b, MIN(65536L, size - got)); if (r <= 0) break; sha256_up(&c, b, r); got += r; } z_close(fd); free(b); if (got != size) return -1; u8 h[32]; sha256_end(&c, h); hex(h, 32, hx); return 0; }
 static int att_info(const char *path, att_t *a) { zdirent d; memset(a, 0, sizeof *a); if (z_stat(path, &d) || d.is_dir) return -1; if ((i64)d.size > MAXAF) return -2; strncpy0(a->path, path, 200); base_name(path, a->name, 100); a->size = d.size; return file_sha(path, a->size, a->sha); }
@@ -276,7 +276,7 @@ static int send_msg(conn_t *c, const char *conv, const char *msgid, const char *
     sb_t h = {0}; sb_f(&h, "MENSAJE2|%s|%s|%d\n%s\n", conv, msgid, na, text); for (int i = 0; i < na; i++) sb_f(&h, "%s|%ld|%s\n", A[i].name, A[i].size, A[i].sha);
     int e = csend(c, h.p, h.n); free(h.p); u8 *r = 0; if (e || crecv(c, &r, 30000) < 0) { strcpy(err, tr_("se cortó la conexión")); return -1; }
     if (!strcmp((char *)r, "YA")) { free(r); return 0; } if (!strncmp((char *)r, "ERR|peticion desconocida", 24)) { free(r); return 1; }
-    if (strncmp((char *)r, "OK", 2)) { snprintf(err, 120, "%s", (char *)r + (strncmp((char *)r, "ERR|", 4) ? 0 : 4)); free(r); return -1; }
+    if (strncmp((char *)r, "OK", 2)) { snprintf(err, 120, "%s", tr((char *)r + (strncmp((char *)r, "ERR|", 4) ? 0 : 4))); free(r); return -1; }
     long off[MAXADJ] = {0}, total = 0, done = 0; { char *q = (char *)r + 2; for (int i = 0; i < na && q && *q == '|'; i++) { off[i] = atol(q + 1); if (off[i] < 0 || off[i] > A[i].size) off[i] = 0; q = strchr(q + 1, '|'); } } free(r);
     for (int i = 0; i < na; i++) total += A[i].size - off[i];
     u8 *b = malloc(65536); int bad = 0;
@@ -285,7 +285,7 @@ static int send_msg(conn_t *c, const char *conv, const char *msgid, const char *
         for (long o = off[i]; o < A[i].size; ) { long n = z_read(fd, b, MIN(65536L, A[i].size - o)); if (n <= 0 || csend(c, b, n)) { bad = 1; break; } o += n; done += n; if (pf) pf(done, total, A[i].name); }
         z_close(fd); }
     free(b); if (bad) { if (bad == 1) strcpy(err, tr_("se cortó la conexión")); return -1; }
-    if (crecv(c, &r, 60000) < 0) { strcpy(err, tr_("sin respuesta")); return -1; } int ok = !strcmp((char *)r, "FIN"); if (!ok) snprintf(err, 120, "%s", (char *)r + (strncmp((char *)r, "ERR|", 4) ? 0 : 4)); free(r); return ok ? 0 : -1; }
+    if (crecv(c, &r, 60000) < 0) { strcpy(err, tr_("sin respuesta")); return -1; } int ok = !strcmp((char *)r, "FIN"); if (!ok) snprintf(err, 120, "%s", tr((char *)r + (strncmp((char *)r, "ERR|", 4) ? 0 : 4))); free(r); return ok ? 0 : -1; }
 /* mensajes ya recibidos (por si el que envia reintenta despues de un corte al final) */
 #define RECIB "/sys/ZUNZUN/RED-RECIBIDOS.TXT"
 static int msg_seen(const char *id) { char *t = z_readfile(RECIB, 0); int r = 0; for (char *p = t; p && *p; ) { if (!strncmp(p, id, 16) && p[16] == '\n') { r = 1; break; } p = strchr(p, '\n'); if (p) p++; } free(t); return r; }
@@ -578,7 +578,7 @@ static void push_to(char (*ids)[12], int n) { R.ver++; cfg_save(); sb_t b = {0};
         if (!csends(&c, h) && !csend(&c, b.p, b.n) && crecv(&c, &r, 15000) > 0 && !strncmp((char *)r, "OK", 2)) ok++; else fail++; free(r); z_close(c.s); }
     free(b.p); snprintf(msg, 300, tr_("Cambios enviados a %d equipos%s"), ok, fail ? tr_(" (algunos no respondieron; los recibirán al volver)") : ""); char lg[80]; snprintf(lg, 80, "[prueba] red configuracion enviada %d", R.ver); z_log(lg); }
 static void push_config(void) { char ids[MAXM][12]; for (int i = 0; i < R.nm; i++) strcpy(ids[i], R.m[i].id); push_to(ids, R.nm); }
-static void create_net(void) { char n[40] = "Mi red"; if (!ui_prompt("Crear una red local", "Nombre de la red:", n, 38) || !n[0]) return; safe(n); memset(&R, 0, sizeof R); u8 r[4]; zc_random(r, 4); hex(r, 4, R.net); strcpy(R.netname, n); zc_random(R.key, 32); strcpy(R.admin, myid); R.ver = 1;
+static void create_net(void) { char n[40]; strncpy0(n, _("Mi red"), 38); if (!ui_prompt("Crear una red local", "Nombre de la red:", n, 38) || !n[0]) return; safe(n); memset(&R, 0, sizeof R); u8 r[4]; zc_random(r, 4); hex(r, 4, R.net); strcpy(R.netname, n); zc_random(R.key, 32); strcpy(R.admin, myid); R.ver = 1;
     strcpy(R.m[0].id, myid); strcpy(R.m[0].name, myname); R.nm = 1; cfg_save(); snprintf(msg, 300, tr_("Red \"%s\" creada. Ahora invita a los demás equipos."), n); char lg[80]; snprintf(lg, 80, "[prueba] red creada %s", R.net); z_log(lg); }
 static void invite(peer_t *p) { msg[0] = 0; u8 priv[32], pub[32], bpub[32], sh[32]; zc_random(priv, 32); x25519_base(pub, priv); conn_t c; memset(&c, 0, sizeof c); c.s = z_socket(1);
     if (z_connect(c.s, p->ip, PTCP, 5000)) { z_close(c.s); snprintf(msg, 300, "%s: %s", p->name, tr_("no se pudo conectar")); return; }
@@ -601,7 +601,7 @@ static void remove_member(int i) { if (i <= 0 || i >= R.nm || !strcmp(R.m[i].id,
     memcpy(R.key, nk, 32); free(b.p); cfg_save(); snprintf(msg, 300, tr_("Equipo sacado de la red. Clave nueva enviada a %d equipos (los apagados necesitarán otra invitación)."), sent); }
 static void add_share(void) { const char *it[MAXM]; int map[MAXM], n = 0; for (int i = 0; i < R.nm; i++) if (online(R.m[i].id)) { map[n] = i; it[n++] = R.m[i].name; } if (!n) return;
     int sx, sy; zw_screen(W, 200, 120, &sx, &sy); int r = n == 1 ? 0 : ui_menu(sx, sy, it, n); if (r < 0) return; share_t s; memset(&s, 0, sizeof s); strcpy(s.host, R.m[map[r]].id);
-    strcpy(s.name, "Compartida"); if (!ui_prompt("Carpeta compartida", "Nombre que verán los demás:", s.name, 38) || !s.name[0]) return; safe(s.name);
+    strncpy0(s.name, _("Compartida"), 38); if (!ui_prompt("Carpeta compartida", "Nombre que verán los demás:", s.name, 38) || !s.name[0]) return; safe(s.name);
     strcpy(s.path, "/sys/DOCS/Compartida"); char q[200]; snprintf(q, 200, tr_("Carpeta en el equipo %s:"), R.m[map[r]].name); if (!ui_prompt("Carpeta compartida", q, s.path, 158) || s.path[0] != '/') return; safe(s.path);
     static const char *rw[] = {"Solo lectura", "Lectura y escritura"}; int k = ui_menu(sx, sy + 40, rw, 2); if (k < 0) return; s.rw = k; u8 rr[3]; zc_random(rr, 3); hex(rr, 3, s.id);
     if (R.ns < MAXS) R.s[R.ns++] = s; mk_shares(); push_config(); char lg[160]; snprintf(lg, 160, "[prueba] red carpeta %s en %s", s.name, mname(s.host)); z_log(lg); }
@@ -862,7 +862,7 @@ static void click(zevent *e) { for (int i = nhz - 1; i >= 0; i--) { hz_t *h = &H
         else if (id == B_ADDP) add_printer();
         else if (id >= B_ENT) { int k = id - B_ENT; if (k >= nent) break; ent_t *en = &E[k]; if (en->d == 'D') { if (strlen(cwd) + strlen(en->name) < 290) { if (cwd[0]) strcat(cwd, "/"); strcat(cwd, en->name); } list_dir(); break; }
             static const char *it[] = {"Abrir", "Guardar en Documentos", "Cambiar nombre", "Borrar"}; int sx, sy; zw_screen(W, e->x, e->y, &sx, &sy); int r = ui_menu(sx, sy, it, R.s[sel_sh].rw ? 4 : 2); char dst[400], rel[400]; snprintf(rel, 400, "%s%s%s", cwd, cwd[0] ? "/" : "", en->name);
-            if (r == 0 && !fetch(en, dst, 400, 1)) { z_open_path(dst); snprintf(msg, 300, "%s %s", tr_("Abierto"), en->name); } else if (r == 1 && !fetch(en, dst, 400, 0)) snprintf(msg, 300, "%s %s", tr_("Guardado en"), dst);
+            if (r == 0 && !fetch(en, dst, 400, 1)) { z_open_path(dst); snprintf(msg, 300, "%s %s", tr_("Abierto"), en->name); } else if (r == 1 && !fetch(en, dst, 400, 0)) snprintf(msg, 300, "%s %s", tr_("Guardado en"), z_ruta(dst));
             else if (r == 2) { char n[200]; strcpy(n, en->name); if (ui_prompt("Cambiar nombre", "Nombre nuevo:", n, 190) && n[0]) simple("RENOMBRA", rel, n); } else if (r == 3) { char q[300]; snprintf(q, 300, tr_("¿Borrar %s del otro equipo?"), en->name); if (ui_confirm("Borrar", q)) simple("BORRA", rel, 0); } }
         else if (id >= B_SHDEL) { int k = id - B_SHDEL; char q[200]; snprintf(q, 200, tr_("¿Dejar de compartir %s? Los archivos no se borran."), R.s[k].name); if (ui_confirm("Dejar de compartir", q)) { memmove(&R.s[k], &R.s[k + 1], (R.ns - k - 1) * sizeof R.s[0]); R.ns--; push_config(); } }
         else if (id >= B_SH) { sel_sh = id - B_SH; cwd[0] = 0; list_dir(); }

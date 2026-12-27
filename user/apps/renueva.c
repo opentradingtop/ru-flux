@@ -27,7 +27,7 @@ static zwin *W; static int est, paso, parte = -1, quiere_parar, fuera, trabaja, 
 static void rlog(const char *f, ...) { char b[400]; int n = snprintf(b, 400, "[prueba] renueva "); va_list a; va_start(a, f); vsnprintf(b + n, 400 - n, f, a); va_end(a); z_log(b); }
 static u64 mide(const char *p) { zdirent d; return z_stat(p, &d) ? 0 : d.size; }
 static int firefox_abierto(void) { zproc p[64]; int n = z_procs(p, 64); for (int i = 0; i < n; i++) if (!strcmp(p[i].name, "polen")) return 1; return 0; }
-static const char *mb(u64 b, char *o) { u64 d = b * 10 >> 20; if (d < 100) snprintf(o, 24, "%lu%c%lu MB", d / 10, TH.lang ? '.' : ',', d % 10); else snprintf(o, 24, "%lu MB", d / 10); return o; }
+static const char *mb(u64 b, char *o) { u64 d = b * 10 >> 20; if (d < 100) snprintf(o, 24, "%lu%c%lu MB", d / 10, COMA, d % 10); else snprintf(o, 24, "%lu MB", d / 10); return o; }
 static const char *b_si(void) { return est == HAY ? "Actualizar" : est == MAL || est == AL_DIA || est == VUELTO ? "Buscar otra vez" : est == PREPARADO && !firefox_abierto() ? "Abrir Firefox" : 0; }
 static int se_vuelve(void) { return !trabaja && antes[0] && (est == AL_DIA || est == HAY || est == MAL || est == PREPARADO); }
 static void dibuja(void) {
@@ -78,13 +78,16 @@ static int trae(const char *url, char **b, long *n) { zhttp_info inf; memset(&in
 
 /* ---------- buscar ---------- */
 static const char *const REPO[2] = {"community", "main"};
+static int solo_de;   /* Firefox al dia, y lo que falta es su idioma aleman */
+static int sin_aleman(const char *ver) { char r[80]; snprintf(r, 80, DE_XPI, ver); return TH.lang == L_DE && ver[0] && !hay(r); }
 static void busca(void) {
     trabaja = 1; quiere_parar = 0; t_ini = z_ms(); C = (pa_cuentas){0}; int r = pa_abre(ZPK); if (r) { trabaja = 0; rlog("paquete %d", r); di(MAL, _("No se puede leer el FIREFOX.ZPK de este equipo: puede que esté dañado. Cópialo de nuevo.")); return; }
     di(MIRANDO, _("Preguntando a Alpine Linux, de donde sale el Firefox de Ru Flux, qué versiones hay..."));
     for (int i = 0; i < 2 && !r; i++) { char u[300], *b; long n; snprintf(u, 300, "%s/%s/x86_64/APKINDEX.tar.gz", espejo, REPO[i]); if (!(r = trae(u, &b, &n))) { rlog("indice %s %ld", REPO[i], n); r = pa_indice(i, (u8 *)b, n, es_de_alpine); free(b); } }
     if (!r) r = pa_calcula(&C, nueva, sizeof nueva); trabaja = 0; if (r) { fallo(r); return; }
     z_cfg_set("firefox_mirado", hoy()); rlog("puesta %s, hay %s, %u paquetes, %lu KB", puesta, nueva, C.paquetes, C.bytes >> 10);
-    char m[600], a[24]; if (!C.paquetes) { snprintf(m, 600, _("Firefox está al día: la %s es la última de su clase (ESR, la de soporte largo, que recibe los arreglos de seguridad cada mes)."), puesta); di(AL_DIA, m); return; }
+    char m[600], a[24]; solo_de = !C.paquetes && sin_aleman(puesta); if (solo_de) { snprintf(m, 600, _("Firefox está al día: es el %s. Falta ponerlo en alemán: el idioma se descarga de Mozilla y ocupa medio mega."), puesta); rlog("falta el aleman"); di(HAY, m); return; }
+    if (!C.paquetes) { snprintf(m, 600, _("Firefox está al día: la %s es la última de su clase (ESR, la de soporte largo, que recibe los arreglos de seguridad cada mes)."), puesta); di(AL_DIA, m); return; }
     if (C.firefox) snprintf(m, 600, _("Hay una versión nueva de Firefox: la %s. Se descargan %s."), nueva, mb(C.bytes, a)); else snprintf(m, 600, _("Firefox ya es el último, el %s, pero hay %u componentes suyos con arreglos. Se descargan %s."), puesta, C.paquetes, mb(C.bytes, a));
     int l = strlen(m); snprintf(m + l, 600 - l, "\n%s", _("Tus marcadores, contraseñas y ajustes no se tocan, y la versión de ahora se guarda por si quieres volver a ella. Puedes seguir usando Firefox mientras tanto."));
     char f[32]; z_cfg_gets("firefox_fallo", f, sizeof f); if (f[0] && !strcmp(f, nueva)) { l = strlen(m); snprintf(m + l, 600 - l, "\n%s", _("La última vez que se puso esta versión no llegó a abrirse y se volvió sola a la anterior.")); rlog("ya fallo %s", f); } di(HAY, m); }
@@ -96,15 +99,24 @@ static int bj_sigue(zbaja *x) {
 static int hd_di(void *x, u64 a, u64 b) { (void)x; parte = (int)(a * 1000 / MAX(b, 1)); int p = parte >= 667 ? 2 : 1; if (p != paso) { paso = p; t_dib = 0; } return atiende(); }
 static void limpia(int todo) {   /* lo que quede en la carpeta de otro dia */
     zdirent d; for (int i = 0; !z_readdir(CAR, i, &d);) { char n[140], p[200]; int r, vale = 0; u64 t; for (u32 k = 0; !todo && pa_uno(k, n, 140, &r, &t); k++) if (!strcmp(n, d.name)) vale = 1; if (vale || d.is_dir) { i++; continue; } snprintf(p, 200, CAR "/%s", d.name); if (z_unlink(p)) i++; } }
-/* el idioma de Mozilla tiene que ser de la misma version, y se comprueba con las sumas que publica */
-static int trae_idioma(void) {
-    char u[400], *s, *b, *p; long n, m; snprintf(u, 400, "%s/%sesr/SHA256SUMS", mozilla, nueva); int e = trae(u, &s, &n); if (e) return e; p = strstr(s, "  linux-x86_64/xpi/es-ES.xpi\n"); if (!p || p - s < 64) { free(s); return PA_FALTA; }
-    snprintf(u, 400, "%s/%sesr/linux-x86_64/xpi/es-ES.xpi", mozilla, nueva); if (!(e = trae(u, &b, &m))) { zsha256 h; u8 o[32]; char x[65]; sha256_init(&h); sha256_up(&h, b, m); sha256_end(&h, o); for (int i = 0; i < 32; i++) snprintf(x + 2 * i, 3, "%02x", o[i]); e = strncmp(x, p - 64, 64) ? PA_SUMA : z_writefile(XPI, b, m) ? PA_ESCRITURA : 0; free(b); } free(s); return e; }
+/* un idioma de Mozilla: tiene que ser de la misma version, y se comprueba con las sumas que publica */
+static int trae_idioma(const char *ver, const char *cual, const char *ruta) {
+    char u[400], l[80], *s, *b, *p; long n, m; snprintf(u, 400, "%s/%sesr/SHA256SUMS", mozilla, ver); int e = trae(u, &s, &n); if (e) return e; snprintf(l, 80, "  linux-x86_64/xpi/%s.xpi\n", cual); p = strstr(s, l); if (!p || p - s < 64) { free(s); return PA_FALTA; }
+    snprintf(u, 400, "%s/%sesr/linux-x86_64/xpi/%s.xpi", mozilla, ver, cual); if (!(e = trae(u, &b, &m))) { zsha256 h; u8 o[32]; char x[65]; sha256_init(&h); sha256_up(&h, b, m); sha256_end(&h, o); for (int i = 0; i < 32; i++) snprintf(x + 2 * i, 3, "%02x", o[i]); e = strncmp(x, p - 64, 64) ? PA_SUMA : z_writefile(ruta, b, m) ? PA_ESCRITURA : 0; free(b); } free(s); return e; }
+/* el aleman de una version, y fuera los de las que ya no estan */
+static int trae_aleman(const char *ver) {
+    char r[80], q[3][80]; zdirent d; z_mkdir("/sys/ZUNZUN"); z_mkdir(DE_CAR); const char *const v[3] = {ver, puesta, antes}; for (int i = 0; i < 3; i++) snprintf(q[i], 80, DE_XPI, v[i]);
+    for (int i = 0; !z_readdir(DE_CAR, i, &d);) { int n = strlen(d.name); snprintf(r, 80, DE_CAR "/%.40s", d.name); if (d.is_dir || n < 8 || n > 40 || strncmp(d.name, "DE-", 3) || strcmp(d.name + n - 4, ".XPI") || !strcmp(r, q[0]) || !strcmp(r, q[1]) || !strcmp(r, q[2]) || z_unlink(r)) i++; }
+    int e = trae_idioma(ver, "de", q[0]); rlog("aleman de la %s: %d", ver, e); z_sync(); return e; }
 static int descarga(void) {
     char n[140], p[200], u[500]; int r, e; u64 t; bj_antes = 0; z_mkdir("/sys/ZUNZUN"); z_mkdir(CAR); limpia(0);
     for (u32 i = 0; pa_uno(i, n, 140, &r, &t); i++) { snprintf(p, 200, CAR "/%s", n); snprintf(u, 500, "%s/%s/x86_64/%s", espejo, REPO[r], n); bj_nom = n;
         for (int v = 0;; v++) { zbaja x = {.url = u, .ruta = p, .total = t, .sigue = bj_sigue}; if ((e = z_baja(&x))) return x.mal == -28 ? -28 : e; e = pa_mira(i, p); if (!e) break; rlog("%s: %d", n, e); z_unlink(p); if (v || e != PA_SUMA) return e; } bj_antes += t; }
-    rlog("descargado"); return C.firefox ? trae_idioma() : 0; }
+    rlog("descargado"); int e2 = C.firefox ? trae_idioma(nueva, "es-ES", XPI) : 0; const char *q = C.firefox ? nueva : puesta; if (!e2 && sin_aleman(q)) trae_aleman(q);   /* si el aleman no llega, se actualiza igual y se ofrece otro dia */
+    return e2; }
+static void pon_aleman(void) {
+    trabaja = 1; quiere_parar = 0; t_ini = z_ms(); di(MIRANDO, _("Descargando el alemán de Firefox...")); int e = trae_aleman(puesta); trabaja = 0; if (e) { fallo(e); return; } solo_de = 0;
+    di(PREPARADO, firefox_abierto() ? _("Ya está. Cierra Firefox y vuelve a abrirlo para verlo en alemán.") : _("Ya está. La próxima vez que abras Firefox saldrá en alemán.")); }
 static void actualiza(void) {
     zmount mn[24]; int k = z_mounts(mn, 24); u64 falta = mide(ZPK) + C.bytes * 2 + (32 << 20), libre = 0; char m[500], a[24], b[24]; for (int i = 0; i < k; i++) if (!strcmp(mn[i].name, "sys") || !strcmp(mn[i].name, "/sys")) libre = mn[i].free_b;
     if (ff_est() == 3 && hay(ANT) && libre < falta) { libre += mide(ANT); z_unlink(ANT); }   /* la que no se abria */
@@ -129,6 +141,6 @@ int main(const char *args) {
     z_theme_get(&TH); zsys s; z_sysinfo(&s); W = zw_new(_("Actualizar Firefox"), ((int)s.scr_w - AW) / 2, ((int)s.scr_h - AH) / 2, AW, AH, WF_DECOR); if (!W) return 1; lee_sitios(); if (ff_recupera()) rlog("cambio a medias, acabado"); z_unlink(HAC);
     if (z_sess(0, 0, 0) & 2) di(MAL, _("Los programas de Linux no se pueden abrir en la sesión de invitado.")); else if (!hay(ZPK)) di(MAL, _("Firefox no está instalado en el disco del sistema, así que no hay nada que actualizar. Se instala abriendo FIREFOX.ZPK."));
     else { pa_version(ZPK, puesta, sizeof puesta); if (ff_hay_antes()) pa_version(ANT, antes, sizeof antes); if (hay(NUE) && !pa_version(NUE, nueva, sizeof nueva)) { char m[300]; if (!antes[0]) strcpy(antes, puesta); snprintf(m, 300, _("Firefox %s ya está preparado: se pone solo la próxima vez que se abra Firefox."), nueva); di(PREPARADO, m); } else busca(); }
-    while (!fuera) { if (accion) { int a = accion; accion = 0; if (a == 3) break; if (a == 2 && se_vuelve()) vuelve(); else if (a == 1 && est == HAY) actualiza(); else if (a == 1 && est == PREPARADO) { z_spawn("/rd/bin/polen", ""); break; } else if (a == 1 && b_si() && puesta[0]) busca(); continue; }
+    while (!fuera) { if (accion) { int a = accion; accion = 0; if (a == 3) break; if (a == 2 && se_vuelve()) vuelve(); else if (a == 1 && est == HAY) { if (solo_de) pon_aleman(); else actualiza(); } else if (a == 1 && est == PREPARADO) { z_spawn("/rd/bin/polen", ""); break; } else if (a == 1 && b_si() && puesta[0]) busca(); continue; }
         zevent e; if (z_event(&e, 1000)) evento(&e); else if (est == PREPARADO) dibuja(); }
     pa_cierra(); zw_close(W); return 0; }

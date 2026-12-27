@@ -3,15 +3,18 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 mod aparatos;
+mod brcm;
 mod bus;
 mod c;
 mod cara;
 mod cerrojo;
 mod cpu;
 mod entrada;
+mod mac;
 mod memoria;
 mod microfono;
 mod ninos;
+mod nforce;
 mod nucleos;
 mod pci;
 mod procesos;

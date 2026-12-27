@@ -8,6 +8,7 @@
 //! depende de la tarjeta (las órdenes en bytes, las tramas, WPA2, la estación) está en `rust/wifi`, probado en el Mac.
 
 use crate::aparatos::{lanza, Caja, Dma, Registros};
+use crate::brcm::Broadcom;
 use crate::c::{self, TarjetaRed};
 use crate::cerrojo::Turno;
 use crate::cpu::{rdtsc, udelay};
@@ -18,6 +19,7 @@ use crate::nucleos::PILA;
 use crate::tareas::{msleep, pila_usada, pinta_pila};
 use core::ffi::{c_void, CStr};
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::*};
+use ru_broadcom::programa::{Programa, JUEGOS};
 use ru_wifi::cifra::{cabecera_datos, clave_de_red};
 use ru_wifi::estado::{Estacion, Estado, Radio};
 use ru_wifi::firmware::{self, Firmware};
@@ -25,7 +27,6 @@ use ru_wifi::modelos::{self, Modelo};
 use ru_wifi::ordenes::{self as o, aviso, codigo, Canal, Envio, Rxon};
 use ru_wifi::simulada::{self, Aire};
 use ru_wifi::tramas::{self, Red};
-
 
 // Registros de la tarjeta.
 const HW_IF_CONFIG: usize = 0x000;
@@ -155,24 +156,42 @@ const DMA_CLK: u32 = 1 << 9;
 pub enum Hay { Nada = 0, Lista = 1, SinFirmware = 2, Arrancando = 3, Fallo = 4, Apagada = 5 }
 static HAY: AtomicU32 = AtomicU32::new(Hay::Nada as u32);
 fn hay(h: Hay) { HAY.store(h as u32, Relaxed) }
+/// De quién es la tarjeta del equipo: 0 no hay, 1 Intel, 2 Broadcom (a la que hay que bajarle el programa: `user/apps/brcm.c`).
+static DE: AtomicU32 = AtomicU32::new(0);
 
 /// Lo que llega por la radio y espera a la estación (las tramas, en memoria aparte: no caben en la pila).
 const LLEGADA: usize = 2400;
-struct Llegadas { mem: Dma, n: [(u16, u8, i8); 24], ini: usize, cuantas: usize, perdidas: u32 }
-/// Lo que la estación ha sacado para el sistema (Ethernet).
-struct Salidas { mem: Dma, n: [u16; 40], ini: usize, cuantas: usize, perdidas: u32 }
-impl Salidas {
-    fn mete(&mut self, e: &[u8]) {
+const LLEGADAS: usize = 64;
+struct Llegadas { mem: Dma, n: [(u16, u8, i8); LLEGADAS], ini: usize, cuantas: usize, perdidas: u32 }
+/// Paquetes (Ethernet) que esperan entre la red y la radio, en orden: los que ha sacado la estación para el sistema, y los que el
+/// sistema quiere mandar y aún no caben en la tarjeta. Una ráfaga entera de una conexión son 45, y Firefox abre varias a la vez: si
+/// se tiran los últimos acuses, el servidor se queda callado hasta que le vence su reloj (uno o dos segundos).
+struct Paquetes { mem: Dma, n: [u16; PAQUETES], ini: usize, cuantas: usize, perdidas: u32, leida: u64 }
+const PAQUETES: usize = 192;
+impl Paquetes {
+    fn nueva() -> Result<Paquetes, &'static str> { Ok(Paquetes { mem: dma(PAQUETES * 1514)?, n: [0; PAQUETES], ini: 0, cuantas: 0, perdidas: 0, leida: 0 }) }
+    /// Con el cable puesto, el sistema no lee lo que llega por el WiFi (avisos de la red, para todos): si se llena y nadie ha mirado en
+    /// dos segundos, fuera lo viejo. No es una pérdida, y al quitar el cable lo que hay es reciente.
+    fn mete_o_vacia(&mut self, e: &[u8]) {
+        if self.cuantas == self.n.len() && ahora() > self.leida + 2000 {
+            (self.ini, self.cuantas) = (0, 0);
+        }
+        self.mete(e);
+    }
+    /// `false`: no cabe.
+    fn mete(&mut self, e: &[u8]) -> bool {
         if self.cuantas == self.n.len() || e.len() > 1514 {
             self.perdidas += 1;
-            return;
+            return false;
         }
         let i = (self.ini + self.cuantas) % self.n.len();
         self.mem.mete(i * 1514, e);
         self.n[i] = e.len() as u16;
         self.cuantas += 1;
+        true
     }
     fn saca(&mut self, o: &mut [u8]) -> usize {
+        self.leida = ahora();
         if self.cuantas == 0 {
             return 0;
         }
@@ -1201,13 +1220,14 @@ impl Tarjeta {
 /// La tarjeta de verdad, o el aire de mentira con el que se prueba en QEMU (`rust/wifi/simulada.rs`).
 /// La tarjeta va en memoria del núcleo, no en la pila: es grande, y la pila de la tarea es de 32 KB (la 0.8.3 se pasó al
 /// llegar a buscar redes en el X220 y paró el sistema).
-enum Placa { Intel(Caja<Tarjeta>), Simulada(Caja<Aire>, u32) }
+enum Placa { Intel(Caja<Tarjeta>), Broadcom(Caja<Broadcom>), Simulada(Caja<Aire>, u32) }
 impl Placa {
     fn sondea(&mut self) {
         match self {
             Placa::Intel(t) => {
                 t.sondea();
             }
+            Placa::Broadcom(t) => t.sondea(),
             Placa::Simulada(a, _) => a.tiempo(ahora()),
         }
     }
@@ -1226,12 +1246,29 @@ impl Placa {
                 l.cuantas -= 1;
                 Some((n as usize, canal, senal))
             }
+            Placa::Broadcom(t) => t.llegada(o),
             Placa::Simulada(a, _) => a.saca(o),
+        }
+    }
+    /// Si cabe otra trama de datos (siempre queda sitio para las de la propia red: claves, avisos...).
+    fn cabe(&self) -> bool {
+        match self {
+            Placa::Intel(k) => k.en_vuelo < TRAMAS as u32 - 8,
+            Placa::Broadcom(k) => k.cabe(),
+            Placa::Simulada(..) => true,
+        }
+    }
+    /// Las que han llegado y se han tirado por no tener dónde guardarlas.
+    fn tiradas(&self) -> u32 {
+        match self {
+            Placa::Intel(k) => k.llegan.perdidas,
+            _ => 0,
         }
     }
     fn manda_trama(&mut self, t: &[u8], velocidad: u8) -> bool {
         match self {
             Placa::Intel(k) => k.manda_trama(t, velocidad),
+            Placa::Broadcom(k) => k.manda_trama(t, velocidad),
             Placa::Simulada(a, n) => {
                 *n += 1;
                 a.recibe(t, ahora());
@@ -1249,12 +1286,14 @@ impl Placa {
                 }
                 t.buscando
             }
+            Placa::Broadcom(t) => t.buscando(),
             Placa::Simulada(a, _) => a.buscando(ahora()),
         }
     }
     fn busca(&mut self, asociada: Option<u16>) -> Result<(), &'static str> {
         match self {
             Placa::Intel(t) => t.busca(asociada),
+            Placa::Broadcom(t) => t.busca(asociada.is_some()),
             Placa::Simulada(a, _) => {
                 a.busca(ahora());
                 Ok(())
@@ -1264,10 +1303,45 @@ impl Placa {
     fn enviadas(&self) -> u32 {
         match self {
             Placa::Intel(t) => t.enviadas,
+            Placa::Broadcom(t) => t.enviadas(),
             Placa::Simulada(_, n) => *n,
         }
     }
     fn interruptor(&self) -> bool { !matches!(self, Placa::Intel(t) if !t.interruptor) }
+    fn mac(&self) -> [u8; 6] {
+        match self {
+            Placa::Intel(t) => t.mac,
+            Placa::Broadcom(t) => t.mac(),
+            Placa::Simulada(..) => MAC_SIMULADA,
+        }
+    }
+    /// Cómo se llama en Ajustes.
+    fn tipo(&self) -> &'static CStr {
+        match self {
+            Placa::Intel(t) => t.m.tipo,
+            Placa::Broadcom(_) => c"WiFi BCM4322",
+            Placa::Simulada(..) => c"WiFi simulada",
+        }
+    }
+    /// La tarjeta ha dejado de funcionar: hay que arrancarla otra vez.
+    fn fallo(&self) -> bool {
+        match self {
+            Placa::Intel(t) => t.fallo,
+            Placa::Broadcom(t) => t.fallo,
+            Placa::Simulada(..) => false,
+        }
+    }
+    fn rearranca(&mut self) -> Result<(), &'static str> {
+        match self {
+            Placa::Intel(t) => {
+                t.fallo = false;
+                t.para();
+                t.arranca(false).and_then(|_| t.ajusta())
+            }
+            Placa::Broadcom(t) => t.rearranca(),
+            Placa::Simulada(..) => Ok(()),
+        }
+    }
 }
 
 /// La placa vista por la estación.
@@ -1282,18 +1356,21 @@ impl Radio for Hierro<'_> {
     fn sintoniza(&mut self, r: &Red) {
         match &mut *self.0 {
             Placa::Intel(t) => t.sintoniza(r),
+            Placa::Broadcom(t) => t.sintoniza(r),
             Placa::Simulada(a, _) => a.sintoniza(r.bssid),
         }
     }
     fn asociada(&mut self, r: &Red, aid: u16) {
         match &mut *self.0 {
             Placa::Intel(t) => t.asociada(r, aid),
+            Placa::Broadcom(t) => t.asociada(r),
             Placa::Simulada(..) => registro!("wifi: asociada (canal {}, señal {} dBm, simulada)", r.canal, r.senal),
         }
     }
     fn suelta(&mut self) {
         match &mut *self.0 {
             Placa::Intel(t) => t.suelta(),
+            Placa::Broadcom(t) => t.suelta(),
             Placa::Simulada(a, _) => a.suelta(),
         }
     }
@@ -1444,8 +1521,32 @@ struct Dentro {
     cuenta_dicha: u32,
     redes_dichas: usize,
     buscando: bool,
+    /// Lo que quiere mandar el sistema y todavía no cabe en la tarjeta.
+    esperan: Paquetes,
 }
 impl Dentro {
+    /// Cifra un paquete del sistema y lo manda. `false`: no sale (sin red, o la tarjeta no lo quiere).
+    fn envia(&mut self, e: &[u8]) -> bool {
+        let t = self.e.envia(e);
+        !t.is_empty() && self.t.manda_trama(t, 108)
+    }
+    /// Que se pueda volver a probar sola con las redes recordadas, como mucho dentro de `ms`.
+    fn sin_veto(&mut self, ms: u64) {
+        let t = ahora() + ms;
+        self.veto.iter_mut().for_each(|v| *v = (*v).min(t));
+    }
+    /// Los que no cabían, en cuanto hay sitio.
+    #[inline(never)]
+    fn salen(&mut self) {
+        if self.e.estado != Estado::Conectada {
+            self.esperan.cuantas = 0; // eran para la red de antes
+        }
+        let mut e = [0u8; 1514];
+        while self.esperan.cuantas > 0 && self.t.cabe() {
+            let n = self.esperan.saca(&mut e);
+            self.envia(&e[..n]);
+        }
+    }
     /// Lo que se hace a menudo: lo que llega, las esperas de la estación y buscar redes si no hay ninguna.
     #[inline(never)]
     fn trabaja(&mut self, w: &Wifi) {
@@ -1455,9 +1556,10 @@ impl Dentro {
         while let Some((n, canal, senal)) = self.t.llegada(&mut t) {
             let m = self.e.recibe(&mut t[..n], canal, senal, &mut Hierro(&mut self.t), &mut eth);
             if m > 0 {
-                w.sale.coge().mete(&eth[..m]);
+                w.sale.coge().mete_o_vacia(&eth[..m]);
             }
         }
+        self.salen();
         // mientras se buscan redes la radio va de canal en canal: entrar en una red espera a que acabe
         let buscando = self.t.buscando();
         let quieta = !(buscando && self.e.estado == Estado::Libre);
@@ -1523,6 +1625,9 @@ impl Dentro {
             match (est, self.e.aviso) {
                 (Estado::Libre, a) if nuevo && !a.is_empty() => registro!("wifi: {} ({a})", est.nombre()),
                 _ => registro!("wifi: {}", est.nombre()),
+            }
+            if est == Estado::Libre && self.e.aviso == ru_wifi::estado::NO_CONTESTA {
+                self.sin_veto(10_000); // puede haber sido mala suerte: se prueba otra vez pronto
             }
         }
         if est == Estado::Conectada && self.antes != Estado::Conectada {
@@ -1640,28 +1745,59 @@ impl Dentro {
     }
 }
 
-struct Wifi { d: Turno<Option<Dentro>>, sale: Turno<Salidas>, pide: Turno<Pide>, foto: Turno<Foto>, conectada: AtomicBool }
+struct Wifi { d: Turno<Option<Dentro>>, sale: Turno<Paquetes>, pide: Turno<Pide>, foto: Turno<Foto>, conectada: AtomicBool }
 static WIFI: Turno<Option<&'static Wifi>> = Turno::nuevo(None);
 
+/// Las tarjetas que se saben llevar.
+#[derive(Clone, Copy)]
+enum Cual { Intel(&'static Modelo), Broadcom }
+impl Cual {
+    fn es(p: &Pci) -> Option<Cual> {
+        let (f, a) = p.id();
+        modelos::de(f, a).map(Cual::Intel).or(ru_broadcom::se_sabe(f, a).then_some(Cual::Broadcom))
+    }
+    /// Quién la hace y cómo se llama.
+    fn nombre(self) -> (&'static str, &'static str) {
+        match self {
+            Cual::Intel(m) => ("Intel", m.nombre),
+            Cual::Broadcom => ("Broadcom", "BCM4322"),
+        }
+    }
+}
+/// Algo de azar para las claves: el reloj del procesador, que con lo que ha tardado cada cosa no hay quien lo adivine.
+fn azar() -> [u8; 32] {
+    let mut azar = [0u8; 32];
+    for (k, b) in azar.chunks_mut(8).enumerate() {
+        b.copy_from_slice(&(rdtsc().rotate_left(k as u32 * 13) ^ ahora()).to_le_bytes());
+        udelay(3);
+    }
+    azar
+}
 /// Busca la tarjeta y, si está, echa a andar su tarea.
 #[unsafe(no_mangle)]
 extern "C" fn wifi_init() {
     // qué tarjetas hay, con quién las montó: así un diagnóstico dice cuál es aunque no se sepa llevar
     for p in pci::todos().iter().filter(|p| p.clase() == (0x02, 0x80)) {
         let ((f, a), s) = (p.id(), p.lee(0x2C));
-        registro!("wifi: tarjeta {f:04x}:{a:04x} de {:04x}:{:04x}: {}", s & 0xffff, s >> 16, modelos::de(f, a).map_or("todavía no se sabe llevar", |m| m.nombre));
+        registro!("wifi: tarjeta {f:04x}:{a:04x} de {:04x}:{:04x}: {}", s & 0xffff, s >> 16, Cual::es(p).map_or("todavía no se sabe llevar", |c| c.nombre().1));
     }
-    let Some((p, m)) = pci::todos().iter().find_map(|p| Some((p, modelos::de(p.id().0, p.id().1)?))) else {
+    let Some((p, cual)) = pci::todos().iter().find_map(|p| Some((p, Cual::es(p)?))) else {
         // sin tarjeta: las memorias de prueba (QEMU) pueden pedir el aire de mentira
         lanza(c"wifi", (), |()| simulada());
         return;
     };
-    registro!("wifi: Intel {} ({:04x}), en marcha aparte", m.nombre, p.id().1);
+    let (de, nombre) = cual.nombre();
+    registro!("wifi: {de} {nombre} ({:04x}), en marcha aparte", p.id().1);
+    DE.store(if matches!(cual, Cual::Broadcom) { 2 } else { 1 }, Relaxed);
     hay(Hay::Arrancando);
-    lanza(c"wifi", (p, m), |(p, m)| {
+    lanza(c"wifi", (p, cual), |(p, cual)| {
         pinta_pila();
         // primero se arranca la tarjeta y, ya terminado eso (y libre su sitio en la pila), se atiende
-        if let Err(e) = empieza(p, m).and_then(|(placa, mac, azar)| corre(placa, mac, azar)) {
+        let placa = match cual {
+            Cual::Intel(m) => empieza(p, m),
+            Cual::Broadcom => empieza_broadcom(p),
+        };
+        if let Err(e) = placa.and_then(|placa| corre(placa, azar())) {
             registro!("wifi: {e}");
             if HAY.load(Relaxed) != Hay::SinFirmware as u32 {
                 hay(Hay::Fallo);
@@ -1669,6 +1805,7 @@ extern "C" fn wifi_init() {
         }
     });
 }
+const MAC_SIMULADA: [u8; 6] = [0x02, 0x5a, 0x5a, 0, 0, 1];
 /// El aire de mentira de las pruebas, si la memoria lleva `ZUNZUN/WIFI-SIMULADA.TXT` (se mira medio minuto, mientras se monta).
 fn simulada() {
     pinta_pila();
@@ -1692,23 +1829,27 @@ fn simulada() {
         registro!("wifi: simulada para las pruebas (no hay tarjeta)");
         if let Some(m) = pide_fw {
             // la prueba de buscar el archivo de Intel (tools/wifi_test.py, si el Mac tiene el archivo): se busca como en el X220
-            let fw = firmware(m);
+            let fw = firmware(&Archivo::de(m));
             let ok = firmware::lee(fw).is_ok();
             registro!("wifi: prueba del archivo de Intel: {} ({} bytes)", if ok { "bien" } else { "MAL" }, fw.len());
         }
-        let mac = [0x02, 0x5a, 0x5a, 0, 0, 1];
-        let aire = Caja::nueva(Aire::nuevo(mac, clave_de_red(simulada::CONTRASENA, simulada::WPA2)));
+        let aire = Caja::nueva(Aire::nuevo(MAC_SIMULADA, clave_de_red(simulada::CONTRASENA, simulada::WPA2)));
         hay(Hay::Lista);
-        if let Err(e) = corre(Placa::Simulada(aire, 0), mac, [0x3c; 32]) {
+        if let Err(e) = corre(Placa::Simulada(aire, 0), [0x3c; 32]) {
             registro!("wifi: {e}");
         }
         return;
     }
 }
-/// Lee el archivo de Intel de `camino` si está y es el bueno. Si no es el bueno, se libera y se avisa una vez. La tarjeta lee y
+/// Un archivo del fabricante de la tarjeta, de los que van en `ZUNZUN/FIRMWARE/`: de quién es, su versión y su huella SHA-256.
+struct Archivo<'a> { nombre: &'a str, de: &'a str, version: &'a str, huella: &'a [u8; 32] }
+impl Archivo<'_> {
+    fn de(m: &Modelo) -> Archivo<'_> { Archivo { nombre: m.archivo, de: "Intel", version: m.version, huella: &m.huella } }
+}
+/// Lee el archivo de `camino` si está y es el bueno. Si no es el bueno, se libera y se avisa una vez. La tarjeta lee y
 /// escribe en toda la memoria del equipo, así que solo se le carga el archivo exacto de su modelo (por su huella SHA-256): uno
 /// cambiado (por ejemplo, en una memoria USB ajena) no se usa.
-fn lee_firmware(m: &Modelo, camino: &CStr, avisado: &mut bool) -> Option<&'static [u8]> {
+fn lee_firmware(m: &Archivo, camino: &CStr, avisado: &mut bool) -> Option<&'static [u8]> {
     let mut n = 0u64;
     // SEGURIDAD: camino terminado en cero; `n` es nuestro.
     let p = unsafe { c::vfs_slurp(camino.as_ptr(), &mut n) };
@@ -1720,10 +1861,10 @@ fn lee_firmware(m: &Modelo, camino: &CStr, avisado: &mut bool) -> Option<&'stati
     let mut h = [0u8; 32];
     // SEGURIDAD: `b` mide `n` bytes y `h` 32.
     unsafe { c::sha256(b.as_ptr(), n as i64, h.as_mut_ptr()) };
-    if h != m.huella {
+    if h != *m.huella {
         if !*avisado {
             *avisado = true;
-            registro!("wifi: {} no es el archivo de Intel {} (huella {:02x}{:02x}{:02x}{:02x}...): no se usa", camino.to_str().unwrap_or("?"), m.version, h[0], h[1], h[2], h[3]);
+            registro!("wifi: {} no es el archivo de {} {} (huella {:02x}{:02x}{:02x}{:02x}...): no se usa", camino.to_str().unwrap_or("?"), m.de, m.version, h[0], h[1], h[2], h[3]);
         }
         // SEGURIDAD: lo dio `vfs_slurp` con `kmalloc` y ya no se usa.
         unsafe { crate::memoria::kfree(p.cast()) };
@@ -1732,9 +1873,9 @@ fn lee_firmware(m: &Modelo, camino: &CStr, avisado: &mut bool) -> Option<&'stati
     // el bueno se queda para siempre: hace falta cada vez que se vuelve a arrancar la tarjeta
     Some(b)
 }
-/// Busca el archivo de Intel: primero en el disco del sistema y, si no está, en cualquier otro disco (por ejemplo, la memoria
-/// USB cuando el sistema arranca del disco de dentro). Espera hasta que aparezca.
-fn firmware(modelo: &Modelo) -> &'static [u8] {
+/// Busca un archivo del fabricante: primero en el disco del sistema y, si no está, en cualquier otro disco (por ejemplo, la
+/// memoria USB cuando el sistema arranca del disco de dentro).
+fn en_los_discos(modelo: &Archivo, avisado: &mut bool) -> Option<&'static [u8]> {
     // «/disco/ZUNZUN/FIRMWARE/archivo», terminado en cero
     fn camino<'a>(o: &'a mut [u8; 96], disco: &[u8], archivo: &str) -> Option<&'a CStr> {
         let mut n = 0;
@@ -1744,41 +1885,100 @@ fn firmware(modelo: &Modelo) -> &'static [u8] {
         }
         CStr::from_bytes_until_nul(o).ok()
     }
+    let mut o = [0u8; 96];
+    if let Some(b) = camino(&mut o, b"sys", modelo.nombre).and_then(|c| lee_firmware(modelo, c, avisado)) {
+        return Some(b);
+    }
+    let mut m = [c::Montado { nombre: [0; 16], tipo: [0; 8], etiqueta: [0; 16], total: 0, libre: 0, aparato: [0; 16], solo_lectura: 0, relleno: 0 }; 16];
+    // SEGURIDAD: caben 16.
+    let n = unsafe { c::vfs_mounts(m.as_mut_ptr(), 16) }.clamp(0, 16) as usize;
+    for d in &m[..n] {
+        let nombre = CStr::from_bytes_until_nul(&d.nombre).map(|s| s.to_bytes()).unwrap_or(b"");
+        if nombre.is_empty() || nombre == b"sys" || !d.tipo.starts_with(b"fat") {
+            continue;
+        }
+        let mut o = [0u8; 96];
+        if let Some(b) = camino(&mut o, nombre, modelo.nombre).and_then(|c| lee_firmware(modelo, c, avisado)) {
+            registro!("wifi: {} está en /{}", modelo.nombre, core::str::from_utf8(nombre).unwrap_or("?"));
+            return Some(b);
+        }
+    }
+    None
+}
+/// Cuántas veces se mira, una por segundo, antes de decir que falta: lo que puede tardar en aparecer una memoria USB.
+const AVISO: u32 = 25;
+/// Lo que se hace entre una búsqueda y la siguiente: al principio se mira cada segundo y luego, ya avisado, cada cinco.
+fn sigue_mirando(k: u32, falta: impl FnOnce() -> ru_comun::Cadena<120>) {
+    if k == 0 {
+        registro!("wifi: esperando a la memoria USB para leer el programa de la tarjeta");
+    }
+    if k == AVISO {
+        hay(Hay::SinFirmware);
+        registro!("wifi: falta ZUNZUN/FIRMWARE/{} (en el disco del sistema o en una memoria USB); se sigue mirando", falta().texto());
+    }
+    msleep(if k < AVISO { 1000 } else { 5000 });
+}
+/// Espera hasta que aparezca un archivo del fabricante.
+fn firmware(modelo: &Archivo) -> &'static [u8] {
     let mut avisado = false;
     for k in 0u32.. {
-        let mut o = [0u8; 96];
-        if let Some(b) = camino(&mut o, b"sys", modelo.archivo).and_then(|c| lee_firmware(modelo, c, &mut avisado)) {
+        if let Some(b) = en_los_discos(modelo, &mut avisado) {
             return b;
         }
-        let mut m = [c::Montado { nombre: [0; 16], tipo: [0; 8], etiqueta: [0; 16], total: 0, libre: 0, aparato: [0; 16], solo_lectura: 0, relleno: 0 }; 16];
-        // SEGURIDAD: caben 16.
-        let n = unsafe { c::vfs_mounts(m.as_mut_ptr(), 16) }.clamp(0, 16) as usize;
-        for d in &m[..n] {
-            let nombre = CStr::from_bytes_until_nul(&d.nombre).map(|s| s.to_bytes()).unwrap_or(b"");
-            if nombre.is_empty() || nombre == b"sys" || !d.tipo.starts_with(b"fat") {
-                continue;
-            }
-            let mut o = [0u8; 96];
-            if let Some(b) = camino(&mut o, nombre, modelo.archivo).and_then(|c| lee_firmware(modelo, c, &mut avisado)) {
-                registro!("wifi: el programa de la tarjeta está en /{}", core::str::from_utf8(nombre).unwrap_or("?"));
-                return b;
-            }
-        }
-        if k == 0 {
-            registro!("wifi: esperando a la memoria USB para leer el programa de la tarjeta");
-        }
-        if k == 60 {
-            hay(Hay::SinFirmware);
-            registro!("wifi: falta ZUNZUN/FIRMWARE/{} (en el disco del sistema o en una memoria USB); se sigue mirando", modelo.archivo);
-        }
-        msleep(if k < 60 { 1000 } else { 5000 });
+        sigue_mirando(k, || {
+            let mut t = ru_comun::Cadena::nueva();
+            let _ = core::fmt::Write::write_str(&mut t, modelo.nombre);
+            t
+        });
     }
     unreachable!()
+}
+/// Los archivos del programa de la tarjeta de Broadcom que se han ido encontrando, de cada juego.
+#[derive(Default)]
+struct Encontrados { archivos: [[Option<&'static [u8]>; 3]; 2], avisado: [[bool; 3]; 2] }
+impl Encontrados {
+    /// Mira otra vez los que falten del juego `j`. Dice si ya están todos.
+    fn mira(&mut self, j: usize) -> bool {
+        let juego = &JUEGOS[j];
+        for ((nombre, huella), (o, avisado)) in juego.archivos.iter().zip(self.archivos[j].iter_mut().zip(&mut self.avisado[j])) {
+            if o.is_none() {
+                *o = en_los_discos(&Archivo { nombre, de: "Broadcom", version: juego.version, huella }, avisado);
+            }
+        }
+        self.archivos[j].iter().flatten().count() == juego.archivos.len()
+    }
+    /// Espera a que haya uno entero: el de esta tarjeta o, si a los pocos segundos no ha aparecido y no se ha probado ya, el otro.
+    fn espera(&mut self, solo: bool) -> Result<(usize, Programa<'static>), &'static str> {
+        const PACIENCIA: u32 = 5;
+        let mut otro = 0;
+        for k in if solo { AVISO } else { 0 }.. {
+            let j = if self.mira(0) {
+                0
+            } else {
+                otro += (!solo && self.mira(1)) as u32;
+                if otro <= PACIENCIA {
+                    sigue_mirando(k, || {
+                        let mut t = ru_comun::Cadena::nueva();
+                        for (n, (a, _)) in JUEGOS[0].archivos.iter().zip(&self.archivos[0]).filter(|(_, o)| o.is_none()).map(|(a, _)| a).enumerate() {
+                            let _ = core::fmt::Write::write_fmt(&mut t, format_args!("{}{a}", if n > 0 { ", " } else { "" }));
+                        }
+                        t
+                    });
+                    continue;
+                }
+                1
+            };
+            let mut a = [&[][..]; 3];
+            let n = self.archivos[j].iter().flatten().zip(&mut a).map(|(b, a)| *a = b).count();
+            return Programa::nuevo(&JUEGOS[j], &a[..n]).map(|p| (j, p)).ok_or("el programa de la tarjeta no se entiende");
+        }
+        unreachable!()
+    }
 }
 /// Enciende la tarjeta y la deja lista. Devuelve la placa para `corre`, que se llama después (no desde aquí: así las dos no
 /// ocupan la pila a la vez).
 #[inline(never)]
-fn empieza(p: &'static Pci, m: &'static Modelo) -> Result<(Placa, [u8; 6], [u8; 32]), &'static str> {
+fn empieza(p: &'static Pci, m: &'static Modelo) -> Result<Placa, &'static str> {
     // la tarjeta, por memoria y sin interrupciones (se sondea)
     p.pon(0x40, p.lee(0x40) & !0xff00);
     p.enciende(true, false);
@@ -1800,7 +2000,7 @@ fn empieza(p: &'static Pci, m: &'static Modelo) -> Result<(Placa, [u8; 6], [u8; 
         }
         c = ((v >> 8) & 0xfc) as i32;
     }
-    let fw = firmware(m);
+    let fw = firmware(&Archivo::de(m));
     let ind = firmware::lee(fw).map_err(|_| "el archivo del programa de la tarjeta no es el que toca")?;
     let v = firmware::version(ind.version);
     registro!("wifi: programa de Intel {}.{}.{}.{} ({} bytes)", v[0], v[1], v[2], v[3], fw.len());
@@ -1816,7 +2016,7 @@ fn empieza(p: &'static Pci, m: &'static Modelo) -> Result<(Placa, [u8; 6], [u8; 
         ordenes: Cola { q: 4, anillo: dma(256 * 128)?, ranuras: dma(256 * RANURA_ORDEN)?, cur: 0 },
         datos: Cola { q: 0, anillo: dma(256 * 128)?, ranuras: dma(TRAMAS * RANURA_TRAMA)?, cur: 0 },
         sched_base: 0, viva: None, calibrada: false, calib: dma(5 * CALIB)?, calib_n: [0; 5], respondida: None,
-        llegan: Llegadas { mem: dma(24 * LLEGADA)?, n: [(0, 0, 0); 24], ini: 0, cuantas: 0, perdidas: 0 }, tmp: Caja::ceros(),
+        llegan: Llegadas { mem: dma(LLEGADAS * LLEGADA)?, n: [(0, 0, 0); LLEGADAS], ini: 0, cuantas: 0, perdidas: 0 }, tmp: Caja::ceros(),
         en_vuelo: 0, buscando: false, busqueda_desde: 0, fallo: false, errptr: 0, dichas: [(0, 0); 32], n_dichas: 0, paso: 0, saltar: 0,
         con_calma: false, radio_linux: false, interruptor: true, fisica: (0, -127), rxon: Rxon::default(), enviadas: 0,
         no_llegan: 0,
@@ -1891,27 +2091,52 @@ fn empieza(p: &'static Pci, m: &'static Modelo) -> Result<(Placa, [u8; 6], [u8; 
         }
     }
     registro!("wifi: lista{}{}", sin.texto(), if t.radio_linux { ", con la radio descrita como en Linux" } else { "" });
-    let mut azar = [0u8; 32];
-    for (k, b) in azar.chunks_mut(8).enumerate() {
-        b.copy_from_slice(&(rdtsc().rotate_left(k as u32 * 13) ^ ahora()).to_le_bytes());
-        udelay(3);
+    Ok(Placa::Intel(t))
+}
+/// Lo mismo, con la de Broadcom de los Mac.
+#[inline(never)]
+fn empieza_broadcom(p: &'static Pci) -> Result<Placa, &'static str> {
+    let (mut archivos, mut solo) = (Encontrados::default(), false);
+    loop {
+        let (j, programa) = archivos.espera(solo)?;
+        hay(Hay::Arrancando);
+        let mut t = Broadcom::nueva(p, programa)?;
+        // con el programa de otras tarjetas, una vez de cada manera y ya
+        let veces = if j == 0 { 4 } else { 2 };
+        for intento in 1..=veces {
+            let Err(e) = t.arranca() else {
+                hay(Hay::Lista);
+                registro!("wifi: lista");
+                return Ok(Placa::Broadcom(t));
+            };
+            // que no se quede usando una memoria que ya no va a ser suya
+            t.para();
+            if intento < veces {
+                registro!("wifi: {e}; intento {} de {veces}", intento + 1);
+                t.otra_manera();
+                msleep(500);
+            } else if j == 0 || t.anduvo {
+                return Err(e);
+            } else {
+                registro!("wifi: {e}: el {} es para otras más nuevas. Hace falta el {}", JUEGOS[j].version, JUEGOS[0].version);
+            }
+        }
+        solo = true;
     }
-    let mac = t.mac;
-    Ok((Placa::Intel(t), mac, azar))
 }
 /// Monta lo de la estación (en memoria del núcleo) y la apunta en la red. Aparte de `corre` para que lo que se construye aquí
 /// no se quede ocupando su pila.
 #[inline(never)]
-fn monta(t: Placa, mac: [u8; 6], azar: [u8; 32]) -> Result<&'static Wifi, &'static str> {
-    let tipo = if let Placa::Intel(t) = &t { t.m.tipo } else { c"WiFi simulada" };
-    let sale = Salidas { mem: dma(40 * 1514)?, n: [0; 40], ini: 0, cuantas: 0, perdidas: 0 };
+fn monta(t: Placa, azar: [u8; 32]) -> Result<&'static Wifi, &'static str> {
+    let (mac, tipo) = (t.mac(), t.tipo());
+    let (sale, esperan) = (Paquetes::nueva()?, Paquetes::nueva()?);
     let recuerdo = Recuerdo::lee();
     if recuerdo.n > 0 {
         registro!("wifi: {} redes recordadas", recuerdo.n);
     }
     let d = Dentro {
         t, e: Caja::nueva(Estacion::nueva(mac, azar)), ultima_busqueda: 0, ultima_foto: 0, recuerdo, pedida: None, a_mano: false, veto: [0; 16],
-        ultimo_auto: 0, antes: Estado::Libre, cuenta_dicha: 0, redes_dichas: usize::MAX, buscando: false,
+        ultimo_auto: 0, antes: Estado::Libre, cuenta_dicha: 0, redes_dichas: usize::MAX, buscando: false, esperan,
     };
     let w = Caja::nueva(Wifi {
         d: Turno::nuevo(Some(d)), sale: Turno::nuevo(sale), pide: Turno::nuevo(Pide::Busca), foto: Turno::nuevo(Foto { estado: [0; 128], lista: [0; 32 * 48], n: 0 }),
@@ -1924,10 +2149,14 @@ fn monta(t: Placa, mac: [u8; 6], azar: [u8; 32]) -> Result<&'static Wifi, &'stat
 }
 /// Pone en marcha la estación con la placa y atiende la radio para siempre (si la tarjeta falla, la vuelve a arrancar).
 #[inline(never)]
-fn corre(t: Placa, mac: [u8; 6], azar: [u8; 32]) -> Result<(), &'static str> {
-    let w = monta(t, mac, azar)?;
+fn corre(t: Placa, azar: [u8; 32]) -> Result<(), &'static str> {
+    if matches!(t, Placa::Broadcom(_)) {
+        SE_APAGA.store(1, Release);
+    }
+    let w = monta(t, azar)?;
     registro!("wifi: pila usada {} KB de {}", pila_usada() / 1024, PILA / 1024);
     let (mut reinicios, mut pila_dicha, mut mira_pila) = (0, pila_usada(), ahora() + 10_000);
+    let (mut ultimo, mut tirados) = (0, 0);
     loop {
         // cuánto llega a usar de su pila: se dice si crece (y se avisa si se acerca al final)
         if ahora() >= mira_pila {
@@ -1937,34 +2166,71 @@ fn corre(t: Placa, mac: [u8; 6], azar: [u8; 32]) -> Result<(), &'static str> {
                 pila_dicha = u;
                 registro!("wifi: pila usada {} KB de {}{}", u / 1024, PILA / 1024, if u > PILA * 3 / 4 { " (¡demasiada!)" } else { "" });
             }
+            // y lo que se ha tirado por falta de sitio, cada vez que se dobla
+            if let Some(d) = w.d.coge().as_ref() {
+                let (entran, salen) = (w.sale.coge().perdidas + d.t.tiradas(), d.esperan.perdidas);
+                if entran + salen > 2 * tirados {
+                    tirados = entran + salen;
+                    registro!("wifi: sin sitio para {entran} paquetes que llegaban y {salen} que salían");
+                }
+            }
+        }
+        if SE_APAGA.load(Acquire) == 2 {
+            if let Some(Dentro { t: Placa::Broadcom(t), .. }) = w.d.coge().as_mut() {
+                t.para();
+                t.fallo = true; // y que nadie la toque ya
+            }
+            SE_APAGA.store(3, Release);
+            return Ok(());
         }
         let mut fallo = false;
         if let Some(d) = w.d.coge().as_mut() {
             d.trabaja(w);
-            fallo = matches!(&d.t, Placa::Intel(t) if t.fallo);
+            fallo = d.t.fallo();
         }
         if fallo {
-            reinicios += 1;
+            // los que cuentan son los seguidos: si lleva un buen rato bien, se empieza de nuevo
+            reinicios = if ahora() - ultimo > 600_000 { 1 } else { reinicios + 1 };
+            ultimo = ahora();
             registro!("wifi: la tarjeta ha fallado; se vuelve a arrancar ({reinicios})");
             if reinicios > 5 {
                 hay(Hay::Fallo);
+                if let Some(Dentro { t: Placa::Broadcom(t), .. }) = w.d.coge().as_mut() {
+                    t.para();
+                    SE_APAGA.store(3, Release);
+                }
                 return Err("la tarjeta falla una y otra vez; se deja apagada");
             }
             hay(Hay::Arrancando);
             if let Some(d) = w.d.coge().as_mut() {
                 d.e.desconecta(&mut Hierro(&mut d.t));
-                if let Placa::Intel(t) = &mut d.t {
-                    t.fallo = false;
-                    t.para();
-                    match t.arranca(false).and_then(|_| t.ajusta()) {
-                        Ok(()) => hay(Hay::Lista),
-                        Err(e) => registro!("wifi: no vuelve: {e}"),
+                match d.t.rearranca() {
+                    Ok(()) => {
+                        hay(Hay::Lista);
+                        d.sin_veto(0); // no era culpa de la red
                     }
+                    Err(e) => registro!("wifi: no vuelve: {e}"),
                 }
             }
         }
         msleep(1);
     }
+}
+
+/// 1: hay una tarjeta de Broadcom en marcha; 2: se le ha pedido a su tarea que la pare; 3: ya está.
+static SE_APAGA: AtomicU32 = AtomicU32::new(0);
+/// El equipo se va a apagar o a reiniciar. La tarjeta de Broadcom se deja parada: si se la pilla en marcha, después de reiniciar puede no
+/// dejarse llevar hasta que se le quite la corriente (con el controlador de Linux pasa).
+#[unsafe(no_mangle)]
+extern "C" fn wifi_apaga() {
+    if SE_APAGA.compare_exchange(1, 2, AcqRel, Acquire).is_err() {
+        return;
+    }
+    let t0 = ahora();
+    while SE_APAGA.load(Acquire) == 2 && ahora() - t0 < 2000 {
+        msleep(5);
+    }
+    registro!("wifi: {} en {} ms", if SE_APAGA.load(Acquire) == 3 { "tarjeta parada" } else { "la tarjeta no se ha podido parar" }, ahora() - t0);
 }
 
 // Lo que llama la red (`kernel/net.c`). SEGURIDAD de las cuatro: `n` es la tarjeta nuestra, que no se borra nunca, y los
@@ -1973,15 +2239,10 @@ unsafe fn la_de<'a>(n: *const TarjetaRed) -> &'a Wifi { unsafe { &*(*n).mio.cast
 unsafe extern "C" fn manda(n: *mut TarjetaRed, p: *const c_void, l: u32) -> i32 {
     let (w, e) = unsafe { (la_de(n), core::slice::from_raw_parts(p.cast::<u8>(), l as usize)) };
     let mut g = w.d.coge();
-    let Some(d) = g.as_mut() else { return -1 };
-    let t = d.e.envia(e);
-    if t.is_empty() {
-        return -1;
-    }
-    let mut copia = [0u8; 1600];
-    let n = t.len();
-    copia[..n].copy_from_slice(t);
-    if d.t.manda_trama(&copia[..n], 108) { 0 } else { -1 }
+    let Some(d) = g.as_mut().filter(|d| d.e.estado == Estado::Conectada) else { return -1 };
+    // en orden: si ya hay alguno esperando, detrás de él
+    let bien = if d.esperan.cuantas == 0 && d.t.cabe() { d.envia(e) } else { d.esperan.mete(e) };
+    if bien { 0 } else { -1 }
 }
 unsafe extern "C" fn recibe(n: *mut TarjetaRed, o: *mut c_void) -> i32 {
     let (w, o) = unsafe { (la_de(n), &mut *o.cast::<[u8; 1514]>()) };
@@ -2011,6 +2272,7 @@ extern "C" fn wifi_sys(op: i64, a: i64, b: i64, c_: i64) -> i64 {
                 Some(w) => o = w.foto.coge().estado,
                 None => o[0] = HAY.load(Relaxed) as u8,
             }
+            o[117] = DE.load(Relaxed) as u8;
             if crate::aparatos::a_usuario(a as *mut u8, &o) { 0 } else { c::E_FAULT }
         }
         1 => {

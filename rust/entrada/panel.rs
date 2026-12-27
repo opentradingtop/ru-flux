@@ -1,4 +1,4 @@
-//! El panel táctil Synaptics con el sistema al mando: el panel solo dice dónde están los dedos y aquí se decide qué hacen.
+//! El panel táctil (Synaptics, y los de Apple) con el sistema al mando: el panel solo dice dónde están los dedos y aquí se decide qué hacen.
 //! Un dedo mueve el puntero, un toque es una pulsación, dos dedos deslizan la página y tres que se separan o se juntan la
 //! acercan o la alejan. Todo con números enteros (lo usa el núcleo) y en micras, para que dé igual el tamaño del panel.
 use crate::Suceso;
@@ -67,7 +67,7 @@ const BORDE: i32 = 5_000;
 const BOTONES: i32 = 9_000;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Fase { Nada, Puntero, Dos, Desliza, Tres, Borde, Espera, Palma }
+enum Fase { Nada, Puntero, Dos, Desliza, Tres, Pellizca, Borde, Espera, Palma }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 struct Punto { x: i32, y: i32 }
@@ -80,6 +80,8 @@ impl Punto {
 pub struct Panel {
     m: Medidas,
     sabe: Sabe,
+    /// Dice con exactitud dónde está cada dedo, y todos en el mismo paquete.
+    fino: bool,
     pub gustos: Gustos,
     fase: Fase,
     /// Dedos ahora, y los que ha llegado a haber en este contacto.
@@ -103,7 +105,7 @@ impl Panel {
     pub const fn nuevo() -> Self {
         let p = Punto { x: 0, y: 0 };
         Panel {
-            m: Medidas::NORMAL, sabe: Sabe { clic: false, segundo: false, cuenta: false }, gustos: Gustos { como_movil: false },
+            m: Medidas::NORMAL, sabe: Sabe { clic: false, segundo: false, cuenta: false }, fino: false, gustos: Gustos { como_movil: false },
             fase: Fase::Nada, n: 0, max: 0, empezo: 0, ultimo: 0, tecla: 0, hundido_en: 0, cambio: 0, no_toque: false,
             antes: p, antes2: p, desde: p, sin_ref: true, con2: false, segundo: None, contados: 0, velocidad: 0, resto: p,
             distancia: 0, primero: true, panel: 0, punto: 0, toque: 0, suelta: 0, dichos: 0,
@@ -112,6 +114,11 @@ impl Panel {
     pub fn prepara(&mut self, m: Medidas, sabe: Sabe) {
         let g = self.gustos;
         *self = Panel { m, sabe, gustos: g, ..Panel::nuevo() };
+    }
+    /// Un panel de Apple, de esas medidas en micras. Los paquetes se le dan con `marco`.
+    pub fn prepara_fino(&mut self, ancho: i32, alto: i32) {
+        self.prepara(Medidas { x0: 0, x1: ancho, y0: 0, y1: alto, rx: 1000, ry: 1000 }, Sabe { clic: true, segundo: true, cuenta: true });
+        self.fino = true;
     }
     pub fn sabe(&self) -> Sabe { self.sabe }
     pub fn dedos(&self) -> u8 { self.n }
@@ -191,6 +198,34 @@ impl Panel {
             self.sigue(aqui, t, dt, sale);
         }
     }
+    /// Todos los dedos a la vez, en micras desde la esquina de arriba a la izquierda, y si el panel está hundido.
+    pub fn marco(&mut self, dedos: &[(i32, i32)], hundido: bool, t: u64, sale: &mut impl FnMut(Suceso)) {
+        // el orden en que vienen puede cambiar: cada uno es el que está más cerca de donde estaba
+        let mut d = [Punto::default(); 5];
+        let n = dedos.len().min(d.len());
+        for (d, q) in d.iter_mut().zip(dedos) {
+            *d = Punto { x: q.0, y: q.1 };
+        }
+        let d = &mut d[..n];
+        if self.n > 0 {
+            for (i, era) in [self.antes, self.antes2].into_iter().enumerate().take(self.n.min(2) as usize) {
+                if let Some(k) = (i..n).min_by_key(|k| d[*k].menos(era).largo()) {
+                    d.swap(i, k);
+                }
+            }
+        }
+        let aqui = d.first().copied().unwrap_or(self.antes);
+        self.segundo = d.get(1).map(|q| (*q, t));
+        self.hunde(hundido as i32, n as u8, aqui, t, sale);
+        let dt = (t.saturating_sub(self.ultimo)).clamp(8, 40) as i32;
+        self.ultimo = t;
+        if n as u8 != self.n {
+            self.dedos_a(n as u8, t, aqui, sale);
+        }
+        if n > 0 {
+            self.sigue(aqui, t, dt, sale);
+        }
+    }
     /// De unidades del panel a micras desde su esquina de arriba a la izquierda (la y hacia abajo, como en la pantalla).
     fn micras(&self, x: i32, y: i32) -> Punto { Punto { x: (x - self.m.x0) * 1000 / self.m.rx, y: (self.m.y1 - y) * 1000 / self.m.ry } }
     fn abajo(&self) -> i32 { (self.m.y1 - self.m.y0) * 1000 / self.m.ry }
@@ -200,6 +235,8 @@ impl Panel {
     fn hunde(&mut self, b: i32, n: u8, aqui: Punto, t: u64, sale: &mut impl FnMut(Suceso)) {
         let b = match (self.sabe.clic, b, self.panel) {
             (false, ..) | (true, 0, _) => b,
+            // como en macOS: con dos dedos es el botón derecho, y con uno, el izquierdo en cualquier sitio
+            (true, _, 0) if self.fino => if n >= 2 { 2 } else { 1 },
             (true, _, 0) => {
                 let otro = self.segundo.map(|(q, _)| q);
                 let boton = [Some(aqui), otro].into_iter().flatten().filter(|q| q.y > self.abajo() - BOTONES).max_by_key(|q| q.y);
@@ -244,7 +281,7 @@ impl Panel {
             }
         }
         self.max = self.max.max(n);
-        if n < 2 && matches!(self.fase, Fase::Dos | Fase::Desliza) {
+        if n < 2 && matches!(self.fase, Fase::Dos | Fase::Desliza | Fase::Pellizca) {
             self.acaba_de_deslizar(sale);
             self.fase = Fase::Espera;
         }
@@ -262,7 +299,7 @@ impl Panel {
             return;
         }
         match (self.fase, n) {
-            (Fase::Palma | Fase::Tres, _) => {} // hasta levantarlos todos
+            (Fase::Palma | Fase::Tres | Fase::Pellizca, _) => {} // hasta levantarlos todos
             (_, 3..) => {
                 self.acaba_de_deslizar(sale);
                 (self.fase, self.primero, self.no_toque) = (Fase::Tres, true, true);
@@ -321,9 +358,13 @@ impl Panel {
                 self.resto = Punto { x: x % UNO, y: y % UNO };
                 self.mueve(x / UNO, y / UNO, sale);
             }
+            Fase::Dos if self.fino && (separados(aqui, segundo) - self.distancia).abs() > PRIMER_ZOOM.max(lejos.largo() * 2) => {
+                (self.fase, self.no_toque) = (Fase::Pellizca, true); // se separan o se juntan sin ir a ningún sitio
+                self.acerca(separados(aqui, segundo), PRIMER_ZOOM, sale);
+            }
             Fase::Dos => {
                 avanza(self);
-                if lejos.x.abs().max(lejos.y.abs()) > EMPIEZA_A_DESLIZAR {
+                if lejos.x.abs().max(lejos.y.abs()) > EMPIEZA_A_DESLIZAR && !(self.fino && (separados(aqui, segundo) - self.distancia).abs() > lejos.largo()) {
                     self.fase = Fase::Desliza;
                     self.no_toque = true;
                     self.desliza(lejos, lejos, sale); // también lo que se ha movido hasta decidirlo
@@ -342,15 +383,22 @@ impl Panel {
                 if segundo.is_none() && t < self.cambio + 60 {
                     return; // la posición del segundo dedo puede llegar en el paquete siguiente
                 }
-                let paso = if self.primero { PRIMER_ZOOM } else { PASO_ZOOM };
-                let pasos = ((separados(aqui, segundo) - self.distancia) / paso).signum();
-                if pasos != 0 {
-                    self.distancia += pasos * paso;
-                    self.primero = false;
-                    sale(Suceso::Zoom(pasos));
-                }
+                self.acerca(separados(aqui, segundo), if self.primero { PRIMER_ZOOM } else { PASO_ZOOM }, sale);
+            }
+            Fase::Pellizca => {
+                avanza(self);
+                self.acerca(separados(aqui, segundo), PASO_ZOOM, sale);
             }
             Fase::Nada | Fase::Espera | Fase::Palma => avanza(self),
+        }
+    }
+    /// Un paso de zoom si los dedos se han separado o juntado bastante desde el anterior.
+    fn acerca(&mut self, d: i32, paso: i32, sale: &mut impl FnMut(Suceso)) {
+        let pasos = ((d - self.distancia) / paso).signum();
+        if pasos != 0 {
+            self.distancia += pasos * paso;
+            self.primero = false;
+            sale(Suceso::Zoom(pasos));
         }
     }
     /// Dos dedos bajan: la página baja, como con la rueda. Si va casi recto, recto.
@@ -612,6 +660,93 @@ mod pruebas {
         let mut m = Mano::nueva(X220);
         m.van(&[(650, 100)], &[(650, 300)], 400);
         solo_puntero(&m.levanta());
+    }
+    /// Un panel de Apple: todos los dedos en cada paquete, 125 por segundo, y a veces en otro orden.
+    struct Fina { p: Panel, t: u64, salen: Vec<Suceso>, hundido: bool }
+    impl Fina {
+        fn nueva() -> Fina {
+            let mut p = Panel::nuevo();
+            p.prepara_fino(105_000, 75_000);
+            Fina { p, t: 10_000, salen: vec![], hundido: false }
+        }
+        fn dedos(&mut self, d: &[(i32, i32)]) {
+            let mut d: Vec<_> = d.iter().map(|q| (q.0 * 100, q.1 * 100)).collect();
+            if self.t % 3 == 0 { d.reverse() }
+            let s = &mut self.salen;
+            self.p.marco(&d, self.hundido, self.t, &mut |x| s.push(x));
+            self.t += 8;
+            self.p.pulso(self.t, &mut |x| s.push(x));
+        }
+        fn van(&mut self, a: &[(i32, i32)], b: &[(i32, i32)], ms: i32) {
+            let n = ms / 8;
+            for k in 0..=n {
+                let d: Vec<_> = a.iter().zip(b).map(|(a, b)| (a.0 + (b.0 - a.0) * k / n, a.1 + (b.1 - a.1) * k / n)).collect();
+                self.dedos(&d);
+            }
+        }
+        fn levanta(&mut self) -> Vec<Suceso> {
+            self.dedos(&[]);
+            for _ in 0..80 {
+                self.t += 8;
+                let s = &mut self.salen;
+                self.p.pulso(self.t, &mut |x| s.push(x));
+            }
+            core::mem::take(&mut self.salen)
+        }
+    }
+    #[test]
+    fn panel_de_apple() {
+        let mut m = Fina::nueva();
+        m.van(&[(300, 300)], &[(500, 300)], 400);
+        let s = m.levanta();
+        assert!((180..300).contains(&puntero(&s).0) && botones(&s) == [0], "{s:?}");
+        solo_puntero(&s);
+        for _ in 0..8 { m.dedos(&[(300, 300)]) }
+        assert_eq!(botones(&m.levanta()), [1, 0], "un toque");
+        for _ in 0..8 { m.dedos(&[(300, 300), (500, 310)]) }
+        assert_eq!(botones(&m.levanta()), [2, 0], "un toque con dos dedos");
+        // la página, con los dos dedos cambiando de orden
+        m.dedos(&[(300, 200)]);
+        m.van(&[(300, 200), (500, 210)], &[(300, 400), (500, 410)], 400);
+        m.dedos(&[(300, 400)]);
+        let s = m.levanta();
+        assert!(pagina(&s).0 == 0 && (17_000..=20_500).contains(&pagina(&s).1), "{:?}", pagina(&s));
+        assert_eq!((puntero(&s), botones(&s), zoom(&s)), ((0, 0), vec![], 0));
+        // el pellizco con dos dedos, y al revés
+        let (junto, abierto) = ([(480, 350), (580, 350)], [(300, 250), (760, 450)]);
+        m.van(&junto, &abierto, 500);
+        let s = m.levanta();
+        assert!((5..=8).contains(&zoom(&s)) && pagina(&s) == (0, 0) && puntero(&s) == (0, 0), "{} {:?}", zoom(&s), pagina(&s));
+        m.van(&abierto, &junto, 500);
+        let s = m.levanta();
+        assert!((-8..=-5).contains(&zoom(&s)) && pagina(&s) == (0, 0));
+        // tres dedos
+        m.van(&[(400, 400), (500, 400), (450, 300)], &[(200, 500), (800, 500), (450, 100)], 500);
+        assert!(zoom(&m.levanta()) >= 5);
+    }
+    #[test]
+    fn hundir_el_panel_de_apple() {
+        let mut m = Fina::nueva();
+        let mut hunde = |d: &[(i32, i32)]| {
+            for h in [false, true, true, true, false] {
+                m.hundido = h;
+                m.dedos(d);
+                m.dedos(d);
+            }
+            m.levanta()
+        };
+        assert_eq!(botones(&hunde(&[(300, 200)])), [1, 0]);
+        assert_eq!(botones(&hunde(&[(950, 720)])), [1, 0], "abajo a la derecha es el izquierdo, como en macOS");
+        assert_eq!(botones(&hunde(&[(300, 400), (500, 400)])), [2, 0]);
+        // arrastrar: un dedo hunde y otro mueve
+        m.hundido = true;
+        m.van(&[(300, 500)], &[(300, 500)], 150);
+        m.van(&[(300, 500), (500, 300)], &[(300, 500), (700, 300)], 400);
+        m.hundido = false;
+        m.dedos(&[(300, 500)]);
+        let s = m.levanta();
+        assert!(puntero(&s).0 > 150 && pagina(&s) == (0, 0) && zoom(&s) == 0, "{s:?}");
+        assert_eq!(botones(&s), [1, 0]);
     }
     #[test]
     fn medidas() {

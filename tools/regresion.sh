@@ -10,6 +10,7 @@ STICK="-device usb-ehci,id=e -device usb-kbd,bus=e.0 -device usb-tablet,bus=e.0 
 mkstick() { cp build/zunzun.img "$K/stick.img"; }
 export NUCLEOS="${NUCLEOS:-4}"   # todo se prueba con varios nucleos en paralelo (tools/vm.py), y lo basico tambien con uno
 filt() { grep -E 'FALLO|PANICO|fallo de pagina|excepcion|Traceback|termino: -' | grep -v 'prueba-fs\|\[prueba\] .*: FALLO$' ; }
+ok "textos sin traducir"; python3 -I tools/textos_test.py | filt
 ok "piezas en Rust"; make rust-probar 2>&1 | grep -E "FAILED|error|panicked"; python3 -I tools/rust_test.py "$S/r-rust" 2>&1 | filt
 ok "4 escritorios y abrir en ventana nueva (con Firefox si esta build/polen/FIREFOX.ZPK)"; python3 -I tools/ventanas_test.py "$S/r-ven" 2>&1 | filt
 ok "apps"; mkstick; cp build/zunzun.img "$K/limpia.img"; python3 -I tools/gui_test.py "$S/r-gui" bios "-nic user,model=e1000 -audiodev none,id=au -device intel-hda -device hda-output,audiodev=au" 2>&1 | filt
@@ -45,15 +46,19 @@ ok "tcp con redes como las de verdad (paquetes pequenos, desorden, perdidas) y h
 ok "polen: programas de Linux y Firefox (si estan hechos los paquetes de build/polen)"; python3 -I tools/polen_test.py "$S/r-polen" 2>&1 | filt
 ok "uso prolongado: zonas, memoria, guardar el perfil de Firefox y cortes de luz"; python3 -I tools/acumula_test.py "$S/r-acu" 2>&1 | filt
 ok "USB en Rust: arrancar, copiar y desenchufar a medias, con USB 1, 2 y 3"; python3 -I tools/usb_test.py "$S/r-usb" 2>&1 | filt
+ok "memoria USB que se suelta con todo en marcha: esperar, volver, otra distinta, Firefox y programas de Linux, con USB 1, 2 y 3"; python3 -I tools/cae_test.py "$S/r-cae" 2>&1 | filt; for m in ehci uhci ohci; do MANDO=$m python3 -I tools/cae_test.py "$S/r-cae-$m" corte 2>&1 | filt; done
 ok "raton USB de informes de 4 bytes: cada clic cuenta una vez, con USB 1, 2 y 3"; python3 -I tools/raton_test.py "$S/r-raton" 2>&1 | filt
 Q="${QEMU_CAMARA:-$PWD/build/qemu-pruebas/bin/qemu-system-x86_64}"   # el QEMU con camara de mentira: tools/pruebas/camara/LEEME.md
 if [ -x "$Q" ]; then ok "camara USB simulada: imagenes exactas, paquetes perdidos, desenchufar en marcha, el programa, sus fotos y sus videos, el permiso y una videollamada en Firefox"; QEMU="$Q" python3 -I tools/camara_test.py "$S/r-cam" ehci xhci programa permiso video $([ -f build/polen/FIREFOX.ZPK ] && echo firefox) 2>&1 | filt
   ok "entrar con la cara: registrarla, entrar al bloquear y al arrancar, y que no entre otra persona ni una foto"; QEMU="$Q" python3 -I tools/cara_test.py "$S/r-cara" 2>&1 | filt
+  if "$Q" -device help 2>&1 | grep -q usb-macbook; then ok "MacBook simulado: EFI, bateria, luces y brillo, red por cable y camara; teclado y panel con USB 1 y 3"; QEMU="$Q" python3 -I tools/mac_test.py "$S/r-mac" entero retina $("$Q" -device help 2>&1 | grep -q '"nforce"' && echo red) $([ "$(uname)" = Darwin ] && echo formato) 2>&1 | filt; QEMU="$Q" CAMARA=isight=2 python3 -I tools/camara_test.py "$S/r-isight" ehci xhci isight 2>&1 | filt; QEMU="$Q" python3 -I tools/mac_test.py "$S/r-mac" dormilones nvidia sordo teclas callado ohci uhci xhci 2>&1 | filt; QEMU="$Q" MODO=uefi RU_EHCI_TARDON=20 python3 -I tools/usb_test.py "$S/r-tardon" ehci 2>&1 | filt
+  else ok "MacBook simulado: ese QEMU no lo lleva (tools/pruebas/camara/qemu.sh), no se prueba"; fi
 else ok "camara USB: sin el QEMU con camara, no se prueba"; fi
 ok "GPS por USB: el programa, el Terminal y Firefox (puerto serie y ubicacion)"; python3 -I tools/gps_test.py "$S/r-gps" 2>&1 | filt
 ok "PDF: rellenar un cuestionario, firmar con el raton, escribir, marcar y guardar (y que Vista Previa lo lea)"; python3 -I tools/firmar_test.py "$S/r-firmar" 2>&1 | filt
 ok "Escritor: formato, lista, tabla, campo, imagen y pie; DOCX, PDF y ODT (y que TextEdit y Vista Previa los lean)"; python3 -I tools/escritor_test.py "$S/r-escritor" 2>&1 | filt
 ok "arranque con errores de lectura en la memoria USB"; python3 -I tools/arranque_test.py "$S/r-arranque" 2>&1 | filt
+ok "el cargador EFI: en trozos, en otra particion, sectores de 4096, discos lentos y el USB lento de los Mac"; python3 -I tools/cargador_test.py "$S/r-cargador" 2>&1 | filt
 ok "copiar y pegar en el Terminal, tambien desde Firefox, y teclas de volumen"; python3 -I tools/pegar_test.py "$S/r-pegar" 2>&1 | filt
 ok "abrir con Firefox: web apps propias, PDF e imprimir desde Firefox (si esta build/polen/FIREFOX.ZPK)"; python3 -I tools/abrir_test.py "$S/r-abrir" 2>&1 | filt
 ok "teclado, copiar y pegar, cookies y navegador"; mkstick; rm -rf "$S/r-web"; python3 -I tools/fake_web.py "$S/r-web" > "$S/r-web.log" 2>&1 & FW=$!; sleep 1
@@ -71,10 +76,12 @@ ok "lumen: modelo local y Hugging Face simulado, con varios nucleos y con uno"; 
 ok "panel tactil: dos y tres dedos en el sistema y en Firefox"; python3 -I tools/panel_test.py "$S/r-panel" sistema firefox 2>&1 | filt
 ok "Monitor: bus de memoria, esperas y disco"; python3 -I tools/bus_test.py "$S/r-bus" 2>&1 | filt
 ok "las columnas del escritorio caben en cualquier pantalla"; python3 -I tools/persianas_test.py "$S/r-persianas" 2>&1 | filt
+ok "los demas escritorios, recogidos: el triangulo saca los encabezados y cada uno su columna"; python3 -I tools/recogidos_test.py "$S/r-recogidos" 2>&1 | filt
 ok "cambiar un paquete de Linux por otro sin reiniciar"; python3 -I tools/paquetes_test.py "$S/r-paquetes" 2>&1 | filt
 ok "Actualizar Firefox contra un Alpine simulado (la parte larga, si esta build/polen/FIREFOX.ZPK)"; python3 -I tools/renueva_test.py "$S/r-renueva" 2>&1 | filt
 ok "fecha y hora: zonas, verano, hora de Internet y reloj del equipo"; python3 -I tools/hora_test.py "$S/r-hora" 2>&1 | filt
 ok "Terminal: ordenes, tuberias, archivos, Tabulador y Ctrl+C"; python3 -I tools/terminal_test.py "$S/r-term" 2>&1 | filt
+ok "el sistema en aleman: bandera, teclado, Hoja y pantalla de inicio"; python3 -I tools/aleman_test.py "$S/r-aleman" 2>&1 | filt
 ok "ESCAQUE: el motor contra el original (si esta), una partida, lecciones y pantallas pequenas"; tools/pruebas/ajedrez/prueba.sh "$S/r-ajeh" "$(ls -d ~/.rustup/toolchains/1.100*/bin/rustc | head -1)" 2>&1 | filt; python3 -I tools/escaque_test.py "$S/r-escaque" 2>&1 | filt
 ok "Musica: biblioteca, reproductor, ecualizador; y las funciones matematicas"; tools/pruebas/mate/prueba.sh "$S/r-mate" 2>&1 | filt; python3 -I tools/musica_test.py "$S/r-musica" 2>&1 | filt
 ok "Llavero: crear, usar, cambiar de PIN y copias"; python3 -I tools/llavero_test.py "$S/r-llavero" 2>&1 | filt
@@ -85,10 +92,14 @@ ok "puntos de restauracion con PIN, llavero, contactos y ninos"; python3 -I tool
 ok "teclado: repeticion, deshacer y atajos"; mkstick; python3 -I tools/teclado_test.py "$S/r-tec" "$STICK" 2>&1 | filt
 ok "bateria (en el Mac, EC simulado)"; tools/pruebas/bateria/correr.sh "$S/r-bat" 2>&1 | filt
 ok "WiFi (aire de mentira: lista, contrasena, DHCP, recordar, olvidar)"; python3 -I tools/wifi_test.py "$S/r-wifi" "$K" 2>&1 | filt
+ok "programa del WiFi Broadcom: descargarlo, archivos malos y quitarlo (con RU_CONTROLADOR y RU_FIRMWARE_BROADCOM)"; python3 -I tools/sacafw_test.py "$S/r-sacafw" 2>&1 | filt
+if [ -x "$Q" ] && [ -n "$RU_FIRMWARE_BROADCOM" ] && "$Q" -device help 2>&1 | grep -q '"brcm"'; then ok "WiFi de los MacBook (tarjeta Broadcom y aire simulados): bajar, subir, otros canales, averias y cortes"; QEMU="$Q" python3 -I tools/brcm_test.py "$S/r-brcm" "$K" 2>&1 | filt
+else ok "WiFi de los MacBook: sin RU_FIRMWARE_BROADCOM (o sin la tarjeta en el QEMU de pruebas), no se prueba"; fi
 ok "red local (dos equipos con cable directo)"; python3 -I tools/red_test.py "$S/r-red" 2>&1 | filt
 ok "red local (uno con router, el otro con direccion local; cambio de cable)"; python3 -I tools/red_test.py "$S/r-rt" router 2>&1 | filt
 ok "red local (identidad copiada de otro equipo; anadir un equipo de otra red)"; python3 -I tools/red_test.py "$S/r-otra" otra 2>&1 | filt
 ok "guardia de red: permisos de Internet y registro"; mkstick; python3 -I tools/guardia_test.py "$S/r-gua" "-nic user,model=e1000 $STICK" 2>&1 | filt
+ok "apps web: instalar un HTML como programa, permisos, invitado y ninos, muchas a la vez, aparatos, GPS por USB y conversor"; python3 -I tools/webapps_test.py "$S/r-webapps" instalar quitar permisos aparatos 2>&1 | filt; python3 -I tools/webapps_test.py "$S/r-webapps2" sueltos sesiones muchas 2>&1 | filt; python3 -I tools/webapps_test.py "$S/r-webapps3" rastro 2>&1 | filt; python3 -I tools/webapps_test.py "$S/r-webapps4" serie conversor campos 2>&1 | filt
 ok "escrituras seguras (apagon a mitad de guardar)"; python3 -I tools/escritura_test.py "$S/r-esc" 2>&1 | filt
 ok "cifrado de datos (opcional, frase de paso)"; tools/pruebas/cifrado/correr.sh "$S/r-cifh" 2>&1 | filt; python3 -I tools/cifrado_test.py "$S/r-cif" 2>&1 | filt
 ok "audio: codificador y decodificador MP3 propios (en el Mac, contra macOS)"; tools/pruebas/mp3/correr.sh "$S/r-mp3h" 2>&1 | filt

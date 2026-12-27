@@ -29,15 +29,21 @@ static char *nm(cbv v, char *b, int cap) { if (cb_isstr(v)) { long n; char *u = 
 static cbv global_get(cb_rt *R, cbv name, int typeof_ok) {
     cb_prop *p = cb_own(R->lexical_holder, name);
     if (p) { if (p->val == CB_EMPTY) { char b[80]; return cb_throw(R, 4, "Cannot access '%s' before initialization", nm(name, b, 80)); } return p->val; }
-    if (!cb_has(R, cb_objv(R->global), name)) { if (typeof_ok) return CB_UNDEF; char b[80]; return cb_throw(R, 4, "%s is not defined", nm(name, b, 80)); }
+    if (!cb_has(R, cb_objv(R->global), name)) { if (R->falta) { cbv q = R->falta(R, name); if (q != CB_EMPTY) return q; } if (typeof_ok) return CB_UNDEF; char b[80]; return cb_throw(R, 4, "%s is not defined", nm(name, b, 80)); }
     return cb_get(R, cb_objv(R->global), name); }
 static int global_set(cb_rt *R, cbv name, cbv v, int strict) {
     cb_prop *p = cb_own(R->lexical_holder, name);
     if (p) { char b[80]; if (p->val == CB_EMPTY) { cb_throw(R, 4, "Cannot access '%s' before initialization", nm(name, b, 80)); return -1; } if (!(p->flags & PF_W)) { cb_throw(R, 1, "Assignment to constant variable."); return -1; } p->val = v; return 0; }
     if (strict && !cb_has(R, cb_objv(R->global), name)) { char b[80]; cb_throw(R, 4, "%s is not defined", nm(name, b, 80)); return -1; }
     return cb_put(R, cb_objv(R->global), name, v, cb_objv(R->global), strict); }
-static cbv var_get(cb_rt *R, fr *F, node *id) {
+/* las globales: el nombre se busca una vez y despues se recuerda en que objeto y en que sitio esta (id->a, id->slot) */
+static cb_prop *global_ic(cb_rt *R, node *id) {
+    cb_obj *h = (cb_obj *)id->a; if (h && (u32)id->slot < h->np) { cb_prop *p = &h->props[id->slot]; if (p->key == id->v && !(p->flags & (PF_DEL | PF_ACC))) return p; }
+    h = R->lexical_holder; cb_prop *p = cb_own(h, id->v); if (!p) { h = R->global; p = cb_own(h, id->v); } if (!p || (p->flags & PF_ACC)) return 0;
+    id->a = (node *)h; id->slot = (int)(p - h->props); return p; }
+static inline cbv var_get(cb_rt *R, fr *F, node *id) {
     if (id->hops >= 0) { cb_env *e = env_at(F->env, id->hops); cbv v = e->s[id->slot]; if (v == CB_EMPTY) { char b[80]; return cb_throw(R, 4, "Cannot access '%s' before initialization", nm(id->v, b, 80)); } return v; }
+    cb_prop *p = global_ic(R, id); if (p && p->val != CB_EMPTY) return p->val;
     return global_get(R, id->v, 0); }
 static int var_set(cb_rt *R, fr *F, node *id, cbv v) {
     if (id->hops >= 0) { cb_env *e = env_at(F->env, id->hops); char b[80];
@@ -45,6 +51,7 @@ static int var_set(cb_rt *R, fr *F, node *id, cbv v) {
         if (id->op == VK_CONST) { cb_throw(R, 1, "Assignment to constant variable."); return -1; }
         if (id->op == 5) { if (F->strict) { cb_throw(R, 1, "Assignment to constant variable."); return -1; } return 0; }
         e->s[id->slot] = v; return 0; }
+    cb_prop *p = global_ic(R, id); if (p && (p->flags & PF_W) && p->val != CB_EMPTY) { p->val = v; return 0; }
     return global_set(R, id->v, v, F->strict); }
 /* declaracion (let/const/var con valor inicial o parametro): sin comprobar const ni TDZ */
 static int var_init(cb_rt *R, fr *F, node *id, cbv v, int kind) {
@@ -121,6 +128,12 @@ __attribute__((noinline)) static int bind(cb_rt *R, fr *F, node *pat, cbv v, int
     case N_ID: case N_DOT: case N_INDEX: case N_PRIVDOT: return assign_to(R, F, pat, v, mode);
     case N_DEFAULT: if (cb_isundef(v)) { v = eval(R, F, pat->b); if (v == CB_EMPTY) return -1; if (pat->a->k == N_ID && (pat->b->k == N_FUNC || pat->b->k == N_CLASS)) set_fn_name(R, v, pat->a->v, 0); } return bind(R, F, pat->a, v, mode);
     case N_ARRPAT: {
+        if (cb_isobj(v) && cb_o(v)->cls == OC_ARRAY && cb_o(v)->proto == R->ArrayP) { cb_obj *a = cb_o(v); u32 i = 0;
+            for (node *e = pat->a; e; e = e->next, i++) {
+                if (e->k == N_HOLE) continue;
+                if (e->k == N_REST) { cb_obj *rest = cb_new_array(R, 0); for (; i < a->n1; i++) cb_arr_push(R, rest, i < a->n2 && a->e[i] != CB_EMPTY ? a->e[i] : CB_UNDEF); return bind(R, F, e->a, cb_objv(rest), mode); }
+                if (bind(R, F, e, i < a->n1 && i < a->n2 && a->e[i] != CB_EMPTY ? a->e[i] : CB_UNDEF, mode)) return -1; }
+            return 0; }
         cbv it = cb_get_iter(R, v, 0); if (it == CB_EMPTY) return -1; int done = 0;
         for (node *e = pat->a; e; e = e->next) {
             if (e->k == N_REST) { cb_obj *rest = cb_new_array(R, 0); cbv x; int r; while (!done && (r = cb_iter_next(R, it, &x)) > 0) cb_arr_push(R, rest, x); if (!done && r < 0) return -1; done = 1; if (bind(R, F, e->a, cb_objv(rest), mode)) return -1; continue; }
@@ -201,10 +214,10 @@ static gen *gen_new(cb_rt *R) { gen *g = cb_blob(sizeof(gen)); memset(g, 0, size
 static cb_rt *GR;
 static void run_body(cb_rt *R, gen *g);
 
-static int setup_call(cb_rt *R, fr *F, cb_obj *f, cbv thisv, int argc, cbv *argv, cbv nt) {
+static int setup_call(cb_rt *R, fr *F, cb_obj *f, cbv thisv, int argc, cbv *argv, cbv nt, cb_env *env) {
     fninfo *fi = f->p1; scope *fs = fi->sc;
-    cb_env *env = env_new(f->p2, fs->n); init_scope_slots(env, fs);
-    for (int i = 0; i < fs->n; i++) if (fs->nkind[i] == 5) env->s[i] = cb_objv(f);
+    if (!env) env = env_new(f->p2, fs->n + fs->extra_max);
+    for (int i = 0; i < fs->n; i++) { int k = fs->nkind[i]; env->s[i] = k == VK_LET || k == VK_CONST ? CB_EMPTY : k == 5 ? cb_objv(f) : CB_UNDEF; }
     F->env = env; F->strict = (fi->flags & FK_STRICT) != 0; F->callee = f; F->fi = fi; F->ret = CB_UNDEF; F->nl = 0; F->gen = 0;
     if (fi->this_slot) { cbv t = thisv; if (!F->strict && !(fi->flags & FK_CTOR) && cb_isnullish(t)) t = cb_objv(R->global); else if (!F->strict && !cb_isobj(t) && !cb_isnullish(t)) t = cb_objv(cb_to_obj(R, t)); env->s[fi->this_slot - 1] = t; }
     if (fi->nt_slot) env->s[fi->nt_slot - 1] = nt;
@@ -228,7 +241,7 @@ cbv cb_call_func(cb_rt *R, cb_obj *f, cbv thisv, int argc, cbv *argv, cbv nt) {
     frame_link fl = { R->frames, fi, 0 }; u32 line = 0; fl.line = &line;
     if (fi->flags & (FK_GEN | FK_ASYNC)) {
         gen *g = gen_new(R); fr *F = cb_blob(sizeof(fr)); memset(F, 0, sizeof *F);
-        if (setup_call(R, F, f, thisv, argc, argv, nt)) return CB_EMPTY;
+        if (setup_call(R, F, f, thisv, argc, argv, nt, 0)) return CB_EMPTY;
         F->gen = g; g->F = F; g->f = f; g->async = (fi->flags & FK_ASYNC) != 0;
         if (fi->flags & FK_GEN) {   /* objeto generador: el cuerpo empieza con el primer next() */
             cbv pr = cb_get(R, cb_objv(f), A_prototype); cb_obj *go = cb_new_obj(R, cb_isobj(pr) ? cb_o(pr) : (g->async ? R->AsyncGenP : R->GenP)); go->cls = OC_GEN; go->p1 = g; g->obj = go; g->isasyncgen = g->async; g->async = 0; return cb_objv(go); }
@@ -237,7 +250,10 @@ cbv cb_call_func(cb_rt *R, cb_obj *f, cbv thisv, int argc, cbv *argv, cbv nt) {
         g->co = cb_coro_new(gen_body, g); GR = R; g->running = 1; cb_coro_resume(g->co); g->running = 0;
         if (g->done) { cb_coro_free(g->co); g->co = 0; }
         return g->promise; }
-    fr F; if (setup_call(R, &F, f, thisv, argc, argv, nt)) return CB_EMPTY;
+    /* si la funcion no crea otras, nadie puede quedarse con su entorno: va en la pila (que el recolector tambien mira) */
+    cb_env *env = 0; int nv = fi->sc->n + fi->sc->extra_max;
+    if (!fi->dentro && nv <= 48) { env = __builtin_alloca(sizeof(cb_env) + (u64)nv * 8 + 8); env->h.type = CT_ENV; env->h.mark = 1; env->up = f->p2; env->n = (u32)nv; for (int i = fi->sc->n; i < nv; i++) env->s[i] = CB_UNDEF; }
+    fr F; if (setup_call(R, &F, f, thisv, argc, argv, nt, env)) return CB_EMPTY;
     R->frames = &fl;
     int c; cbv r;
     if (fi->flags & FK_EXPR) { r = eval(R, &F, fi->body->a); c = r == CB_EMPTY ? C_THROW : C_RET; F.ret = r; }
@@ -316,7 +332,19 @@ __attribute__((noinline)) static cbv compare(cb_rt *R, cbv a, cbv b, int op) {  
         if (sw) c = -c; return cb_bool(op == O_LT ? c < 0 : op == O_GT ? c > 0 : op == O_LE ? c <= 0 : c >= 0); }
     double x = cb_to_num(R, a); if (R->has_exc) return CB_EMPTY; double y = cb_to_num(R, b); if (R->has_exc) return CB_EMPTY;
     return cb_bool(op == O_LT ? x < y : op == O_GT ? x > y : op == O_LE ? x <= y : x >= y); }
+/* a entero de 32 bits: casi siempre ya lo es */
+static inline int32_t i32r(double d) { int32_t i = (int32_t)d; return (double)i == d ? i : cb_to_i32(d); }
+static inline cbv num_op(int op, double x, double y) {
+    switch (op) {
+    case O_ADD: return cb_num(x + y); case O_SUB: return cb_num(x - y); case O_MUL: return cb_num(x * y); case O_DIV: return cb_num(x / y);
+    case O_LT: return cb_bool(x < y); case O_GT: return cb_bool(x > y); case O_LE: return cb_bool(x <= y); case O_GE: return cb_bool(x >= y);
+    case O_SEQ: case O_EQ: return cb_bool(x == y); case O_SNE: case O_NE: return cb_bool(x != y);
+    case O_MOD: { int32_t i = (int32_t)x, j = (int32_t)y; if (x > 0 && y > 0 && (double)i == x && (double)j == y) return cb_num((double)(i % j)); return cb_num(cb_fmod(x, y)); }
+    case O_AND: return cb_num((double)(i32r(x) & i32r(y))); case O_OR: return cb_num((double)(i32r(x) | i32r(y))); case O_XOR: return cb_num((double)(i32r(x) ^ i32r(y)));
+    case O_SHL: return cb_num((double)(int32_t)((u32)i32r(x) << (i32r(y) & 31))); case O_SAR: return cb_num((double)(i32r(x) >> (i32r(y) & 31))); case O_SHR: return cb_num((double)((u32)i32r(x) >> (i32r(y) & 31))); }
+    return CB_EMPTY; }
 cbv cb_binop(cb_rt *R, int op, cbv a, cbv b) {
+    if (cb_isnum(a) && cb_isnum(b)) { cbv r = num_op(op, cb_d(a), cb_d(b)); if (r != CB_EMPTY) return r; }
     switch (op) {
     case O_ADD: return add(R, a, b);
     case O_EQ: return cb_bool(cb_loose_eq(R, a, b)); case O_NE: { int r = cb_loose_eq(R, a, b); return R->has_exc ? CB_EMPTY : cb_bool(!r); }
@@ -345,17 +373,36 @@ static cb_obj *home_fn(fr *F, node *sup) { if (sup->hops < 0) return 0; cbv f = 
 static cbv super_base(cb_rt *R, fr *F, node *sup) { cb_obj *f = home_fn(F, sup); if (!f || !cb_isobj(f->v1)) return cb_throw(R, 3, "'super' keyword unexpected here"); cb_obj *h = cb_o(f->v1); return h->proto ? cb_objv(h->proto) : CB_NULL; }
 static cbv super_this(cb_rt *R, fr *F, node *sup) { node t; memset(&t, 0, sizeof t); t.hops = (int)sup->flags; t.slot = sup->op; if ((int)sup->flags < 0) return cb_objv(R->global); return this_val(R, F, &t); }
 #define OPT_CUT (CB_EMPTY - 1)
+/* a.b : el sitio de b en el objeto (n->slot) y en su prototipo (n->hops) se recuerdan de la vez anterior */
+static inline cb_prop *ic_own(cb_obj *o, cbv key, int *sitio) {
+    u32 i = (u32)*sitio; if (i < o->np) { cb_prop *p = &o->props[i]; if (p->key == key && !(p->flags & PF_DEL)) return p; }
+    cb_prop *p = cb_own(o, key); if (p) *sitio = (int)(p - o->props); return p; }
+static inline cbv prop_val(cb_rt *R, cb_prop *p, cbv o) { if (p->flags & PF_ACC) { cb_acc *a = (cb_acc *)p->val; return cb_isfunc(a->get) ? cb_call_v(R, a->get, o, 0, 0) : CB_UNDEF; } return p->val; }
+static inline cbv get_dot(cb_rt *R, node *n, cbv o) {
+    if (!cb_isobj(o)) return cb_get(R, o, n->v);
+    cb_obj *ob = cb_o(o); cbv key = n->v;
+    if (ob->cls == OC_PROXY || (ob->cls == OC_STRING && key == A_length)) return cb_get_proto_chain(R, ob, key, o);
+    if (ob->cls == OC_ARRAY && key == A_length) return cb_num(ob->n1);
+    cb_prop *p = ic_own(ob, key, &n->slot); if (p) return prop_val(R, p, o);
+    cb_obj *pr = ob->proto; if (!pr) return CB_UNDEF; if (pr->cls == OC_PROXY) return cb_get_proto_chain(R, pr, key, o);
+    p = ic_own(pr, key, &n->hops); if (p) return prop_val(R, p, o);
+    return pr->proto ? cb_get_proto_chain(R, pr->proto, key, o) : CB_UNDEF; }
+static inline int put_dot(cb_rt *R, fr *F, node *n, cbv o, cbv v) {
+    if (cb_isobj(o)) { cb_obj *ob = cb_o(o); if (ob->cls != OC_PROXY && !(ob->cls == OC_ARRAY && n->v == A_length)) { cb_prop *p = ic_own(ob, n->v, &n->slot); if (p && (p->flags & (PF_W | PF_ACC)) == PF_W) { p->val = v; return 0; } } }
+    return cb_put(R, o, n->v, v, o, F->strict); }
+cbv cb_typed_get(cb_rt *R, cb_obj *t, u32 i); int cb_typed_set(cb_rt *R, cb_obj *t, u32 i, cbv v);
+static inline int es_idx(cbv k, u32 *i) { if (!cb_isnum(k)) return 0; double d = cb_d(k); if (!(d >= 0 && d < 4294967295.0)) return 0; *i = (u32)d; return d == (double)*i; }
 __attribute__((noinline)) static cbv member(cb_rt *R, fr *F, node *n, cbv *thisout) {   /* lee a.b / a[b] / a.#b; *thisout = a */
     if (n->a->k == N_SUPER) { cbv base = super_base(R, F, n->a); if (base == CB_EMPTY) return base; cbv t = super_this(R, F, n->a); if (t == CB_EMPTY) return t; cbv k = n->k == N_DOT ? n->v : cb_key(R, eval(R, F, n->b)); if (k == CB_EMPTY) return k; if (thisout) *thisout = t; if (cb_isnull(base)) return CB_UNDEF; return cb_get_proto_chain(R, cb_o(base), k, t); }
     cbv o = eval(R, F, n->a); if (o == CB_EMPTY || o == OPT_CUT) return o;
     if (thisout) *thisout = o;
     if ((n->flags & 1) && cb_isnullish(o)) return CB_EMPTY - 1;   /* cadena opcional cortada */
-    if (n->k == N_DOT) { if (cb_isobj(o)) return cb_get_proto_chain(R, cb_o(o), n->v, o); return cb_get(R, o, n->v); }
+    if (n->k == N_DOT) return get_dot(R, n, o);
     if (n->k == N_PRIVDOT) { cbv key = env_at(F->env, n->hops)->s[n->slot]; if (!cb_isobj(o)) return cb_throw(R, 1, "Cannot read private member from a non-object");
         for (cb_obj *c = cb_o(o); c; c = c->proto) { cb_prop *p = cb_own(c, key); if (p) { if (p->flags & PF_ACC) { cb_acc *a = (cb_acc *)p->val; return cb_call_v(R, a->get, o, 0, 0); } return p->val; } }
         return cb_throw(R, 1, "Cannot read private member from an object whose class did not declare it"); }
     cbv k = eval(R, F, n->b); if (k == CB_EMPTY) return k;
-    if (cb_isobj(o) && cb_isnum(k)) { cb_obj *a = cb_o(o); double d = cb_d(k); if ((a->cls == OC_ARRAY || a->cls == OC_ARGS) && d >= 0 && d < a->n1 && d == (double)(u32)d) { u32 i = (u32)d; if (i < a->n2 && a->e[i] != CB_EMPTY) return a->e[i]; } }
+    u32 ix; if (cb_isobj(o) && es_idx(k, &ix)) { cb_obj *a = cb_o(o); if (a->cls == OC_ARRAY || a->cls == OC_ARGS) { if (ix < a->n1 && ix < a->n2 && a->e[ix] != CB_EMPTY) return a->e[ix]; } else if (a->cls == OC_TYPED) return cb_typed_get(R, a, ix); }
     if (cb_isstr(o) && cb_isnum(k)) { double d = cb_d(k); cb_str *s = cb_s(o); if (d >= 0 && d < s->len && d == (double)(u32)d) { s = cb_flat(s); cb_str *r = cb_str_new(1); r->c[0] = s->c[(u32)d]; r->ascii = r->c[0] < 128; return cb_strv(r); } }
     k = cb_key(R, k); if (k == CB_EMPTY) return k;
     return cb_get(R, o, k); }
@@ -414,8 +461,10 @@ __attribute__((noinline)) static cbv tmpl(cb_rt *R, fr *F, node *n) {
     for (node *q = n->a; q; q = q->next, i++) { cbv v; if (i % 2 == 0) v = q->v; else { v = eval(R, F, q); if (v == CB_EMPTY) return v; if (cb_issym(v)) return cb_throw(R, 1, "Cannot convert a Symbol value to a string"); v = cb_to_str(R, v); if (v == CB_EMPTY) return v; } acc = cb_concat(acc, cb_s(v)); }
     return cb_strv(acc); }
 __attribute__((noinline)) static cbv update(cb_rt *R, fr *F, node *n) {
-    node *t = n->a; cbv old, obj = CB_UNDEF, key = CB_UNDEF;
-    if (t->k == N_ID) { old = var_get(R, F, t); }
+    node *t = n->a; cbv old, obj = CB_UNDEF, key = CB_UNDEF; double dl = n->op == O_INC ? 1 : -1;
+    if (t->k == N_ID && t->hops >= 0 && t->op != VK_CONST && t->op != 5) { cbv *s = &env_at(F->env, t->hops)->s[t->slot]; if (cb_isnum(*s)) { cbv o = *s; *s = cb_num(cb_d(o) + dl); return n->flags ? *s : o; } }
+    if (t->k == N_DOT && t->a->k != N_SUPER) { obj = eval(R, F, t->a); if (obj == CB_EMPTY) return obj; old = get_dot(R, t, obj); if (cb_isnum(old)) { cbv nv = cb_num(cb_d(old) + dl); return put_dot(R, F, t, obj, nv) ? CB_EMPTY : n->flags ? nv : old; } key = t->v; }
+    else if (t->k == N_ID) { old = var_get(R, F, t); }
     else if (t->k == N_DOT || t->k == N_INDEX) { obj = eval(R, F, t->a); if (obj == CB_EMPTY) return obj; key = t->k == N_DOT ? t->v : cb_key(R, eval(R, F, t->b)); if (key == CB_EMPTY) return key; old = cb_get(R, obj, key); }
     else if (t->k == N_PRIVDOT) { old = member(R, F, t, 0); }
     else return cb_throw(R, 3, "Invalid left-hand side expression in postfix operation");
@@ -431,10 +480,12 @@ __attribute__((noinline)) static cbv assign_expr(cb_rt *R, fr *F, node *n) {
     node *t = n->a;
     if (n->op == O_ASSIGN) {
         if (t->k == N_ID) { cbv v = eval(R, F, n->b); if (v == CB_EMPTY) return v; if ((n->b->k == N_FUNC || n->b->k == N_CLASS) && !n->b->fn->name) set_fn_name(R, v, t->v, 0); return var_set(R, F, t, v) ? CB_EMPTY : v; }
+        if (t->k == N_DOT && t->a->k != N_SUPER) { cbv o = eval(R, F, t->a); if (o == CB_EMPTY) return o; cbv v = eval(R, F, n->b); if (v == CB_EMPTY) return v; return put_dot(R, F, t, o, v) ? CB_EMPTY : v; }
         if (t->k == N_DOT || t->k == N_INDEX) {
             cbv o = eval(R, F, t->a); if (o == CB_EMPTY) return o; cbv k;
             if (t->k == N_DOT) k = t->v; else { k = eval(R, F, t->b); if (k == CB_EMPTY) return k; }
             cbv v = eval(R, F, n->b); if (v == CB_EMPTY) return v;
+            u32 ix; if (t->k == N_INDEX && cb_isobj(o) && cb_o(o)->cls == OC_TYPED && es_idx(k, &ix)) return cb_typed_set(R, cb_o(o), ix, v) ? CB_EMPTY : v;
             if (t->k == N_INDEX && cb_isobj(o) && cb_o(o)->cls == OC_ARRAY && cb_isnum(k)) { double d = cb_d(k); cb_obj *a = cb_o(o); if (d >= 0 && d == (double)(u32)d && d < 4294967295.0 && !a->sealed && a->ext) { if (cb_arr_set(R, a, (u32)d, v)) return CB_EMPTY; return v; } }
             if (t->k == N_INDEX) { k = cb_key(R, k); if (k == CB_EMPTY) return k; }
             if (t->a->k == N_SUPER) { cbv th = super_this(R, F, t->a); if (th == CB_EMPTY) return th; return cb_put(R, th, k, v, th, F->strict) ? CB_EMPTY : v; }
@@ -443,6 +494,7 @@ __attribute__((noinline)) static cbv assign_expr(cb_rt *R, fr *F, node *n) {
     /* compuestas: a op= b */
     cbv obj = CB_UNDEF, key = CB_UNDEF, old;
     if (t->k == N_ID) old = var_get(R, F, t);
+    else if (t->k == N_DOT && t->a->k != N_SUPER) { obj = eval(R, F, t->a); if (obj == CB_EMPTY) return obj; old = get_dot(R, t, obj); }
     else if (t->k == N_DOT || t->k == N_INDEX) { obj = eval(R, F, t->a); if (obj == CB_EMPTY) return obj; key = t->k == N_DOT ? t->v : cb_key(R, eval(R, F, t->b)); if (key == CB_EMPTY) return key; old = cb_get(R, obj, key); }
     else if (t->k == N_PRIVDOT) old = member(R, F, t, 0);
     else return cb_throw(R, 3, "Invalid left-hand side in assignment");
@@ -455,6 +507,7 @@ __attribute__((noinline)) static cbv assign_expr(cb_rt *R, fr *F, node *n) {
     else { cbv b = eval(R, F, n->b); if (b == CB_EMPTY) return b; v = cb_binop(R, n->op, old, b); if (v == CB_EMPTY) return v; }
     if (t->k == N_ID) return var_set(R, F, t, v) ? CB_EMPTY : v;
     if (t->k == N_PRIVDOT) return assign_to(R, F, t, v, 0) ? CB_EMPTY : v;
+    if (t->k == N_DOT && t->a->k != N_SUPER) return put_dot(R, F, t, obj, v) ? CB_EMPTY : v;
     return cb_put(R, obj, key, v, obj, F->strict) ? CB_EMPTY : v; }
 static cbv eval(cb_rt *R, fr *F, node *n) {
     switch (n->k) {
@@ -469,7 +522,8 @@ static cbv eval(cb_rt *R, fr *F, node *n) {
     case N_ARR: { cb_obj *a = cb_new_array(R, 0);
         for (node *e = n->a; e; e = e->next) {
             if (e->k == N_HOLE) { cb_arr_push(R, a, CB_EMPTY); continue; }
-            if (e->k == N_SPREAD) { cbv src = eval(R, F, e->a); if (src == CB_EMPTY) return src; cbv it = cb_get_iter(R, src, 0); if (it == CB_EMPTY) return it; cbv x; int r; while ((r = cb_iter_next(R, it, &x)) > 0) cb_arr_push(R, a, x); if (r < 0) return CB_EMPTY; continue; }
+            if (e->k == N_SPREAD) { cbv src = eval(R, F, e->a); if (src == CB_EMPTY) return src; if (cb_isobj(src) && cb_o(src)->cls == OC_ARRAY && cb_o(src)->proto == R->ArrayP) { cb_obj *b = cb_o(src); for (u32 i = 0; i < b->n1; i++) cb_arr_push(R, a, i < b->n2 && b->e[i] != CB_EMPTY ? b->e[i] : CB_UNDEF); continue; }
+                cbv it = cb_get_iter(R, src, 0); if (it == CB_EMPTY) return it; cbv x; int r; while ((r = cb_iter_next(R, it, &x)) > 0) cb_arr_push(R, a, x); if (r < 0) return CB_EMPTY; continue; }
             cbv v = eval(R, F, e); if (v == CB_EMPTY) return v; cb_arr_push(R, a, v); }
         return cb_objv(a); }
     case N_OBJ: return obj_literal(R, F, n);
@@ -478,7 +532,7 @@ static cbv eval(cb_rt *R, fr *F, node *n) {
     case N_UNARY: {
         if (n->op == O_TYPEOF && n->a->k == N_ID && n->a->hops < 0) { cbv v = global_get(R, n->a->v, 1); if (v == CB_EMPTY) return v; return cb_typeof(R, v); }
         if (n->op == O_DELETE) { node *t = n->a;
-            if (t->k == N_DOT || t->k == N_INDEX) { cbv o = eval(R, F, t->a); if (o == CB_EMPTY) return o; cbv k = t->k == N_DOT ? t->v : cb_key(R, eval(R, F, t->b)); if (k == CB_EMPTY) return k; if (cb_isnullish(o)) return cb_throw(R, 1, "Cannot convert undefined or null to object"); return cb_del(R, o, k, F->strict) ? CB_EMPTY : CB_TRUE; }
+            if (t->k == N_OPTCHAIN) t = t->a; if (t->k == N_DOT || t->k == N_INDEX) { cbv o = eval(R, F, t->a); if (o == CB_EMPTY) return o; if (o == OPT_CUT || ((t->flags & 1) && cb_isnullish(o))) return CB_TRUE; cbv k = t->k == N_DOT ? t->v : cb_key(R, eval(R, F, t->b)); if (k == CB_EMPTY) return k; if (cb_isnullish(o)) return cb_throw(R, 1, "Cannot convert undefined or null to object"); return cb_del(R, o, k, F->strict) ? CB_EMPTY : CB_TRUE; }
             if (t->k == N_ID) { if (t->hops >= 0) return CB_FALSE; if (cb_own(R->lexical_holder, t->v)) return CB_FALSE; return cb_del(R, cb_objv(R->global), t->v, 0) ? CB_EMPTY : CB_TRUE; }
             cbv v = eval(R, F, t); if (v == CB_EMPTY) return v; return CB_TRUE; }
         cbv v = eval(R, F, n->a); if (v == CB_EMPTY) return v;
@@ -494,7 +548,8 @@ static cbv eval(cb_rt *R, fr *F, node *n) {
     case N_BIN: {
         if (n->op == O_IN && n->a->k == N_PRIVIN) { cbv o = eval(R, F, n->b); if (o == CB_EMPTY) return o; if (!cb_isobj(o)) return cb_throw(R, 1, "Cannot use 'in' operator to search for a private field in a non-object"); cbv key = env_at(F->env, n->a->hops)->s[n->a->slot]; for (cb_obj *c = cb_o(o); c; c = c->proto) if (cb_own(c, key)) return CB_TRUE; return CB_FALSE; }
         cbv a = eval(R, F, n->a); if (a == CB_EMPTY) return a; cbv b = eval(R, F, n->b); if (b == CB_EMPTY) return b;
-        if (cb_isnum(a) && cb_isnum(b)) { double x = cb_d(a), y = cb_d(b); switch (n->op) { case O_ADD: return cb_num(x + y); case O_SUB: return cb_num(x - y); case O_MUL: return cb_num(x * y); case O_LT: return cb_bool(x < y); case O_GT: return cb_bool(x > y); case O_LE: return cb_bool(x <= y); case O_GE: return cb_bool(x >= y); case O_SEQ: case O_EQ: return cb_bool(x == y); case O_SNE: case O_NE: return cb_bool(x != y); } }
+        if (cb_isnum(a) && cb_isnum(b)) { cbv r = num_op(n->op, cb_d(a), cb_d(b)); if (r != CB_EMPTY) return r; }
+        if ((n->op == O_SEQ || n->op == O_SNE) && !cb_isnum(a) && !cb_isstr(a) && !cb_isobj(a) && CB_TAG(a) != TAG_SPEC) return cb_bool((a == b) == (n->op == O_SEQ));
         return cb_binop(R, n->op, a, b); }
     case N_LOGIC: { cbv a = eval(R, F, n->a); if (a == CB_EMPTY) return a;
         if (n->op == O_LAND ? !cb_truthy(a) : n->op == O_LOR ? cb_truthy(a) : !cb_isnullish(a)) return a; return eval(R, F, n->b); }
@@ -584,7 +639,8 @@ __attribute__((noinline)) static cbv eval_class(cb_rt *R, fr *F, node *n) {
 /* ---------------- sentencias ---------------- */
 static int label_match(fr *F, cbv label, cbv *mine, int nmine) { if (!label) return 1; for (int i = 0; i < nmine; i++) if (mine[i] == label) return 1; return 0; }
 static cb_env *block_env(cb_rt *R, fr *F, scope *s) {
-    if (!s || !s->env) return F->env;
+    if (!s) return F->env;
+    if (!s->env) { if (s->casa) { cbv *v = env_at(F->env, s->lejos)->s + s->base; for (int i = 0; i < s->n; i++) v[i] = s->nkind[i] == VK_LET || s->nkind[i] == VK_CONST ? CB_EMPTY : CB_UNDEF; } return F->env; }
     cb_env *e = env_new(F->env, s->n); init_scope_slots(e, s);
     for (int i = 0; i < s->nf; i++) { node *d = s->funcs[i]; e->s[d->slot] = CB_UNDEF; }
     return e; }
@@ -611,17 +667,24 @@ __attribute__((noinline)) static int for_in_of(cb_rt *R, fr *F, node *n, cbv *la
             for (u32 i = 0; i < ka->n1; i++) { cbv k = ka->e[i]; if (cb_own(seen, k)) continue; cb_add_prop(R, seen, k, CB_TRUE, PF_WEC); cbv dv, g, st; u32 fl; int r = cb_get_own_desc(R, c, k, &dv, &fl, &g, &st); if (r > 0 && (fl & PF_E)) cb_arr_push(R, keys, k); } }
         for (u32 i = 0; i < keys->n1; i++) {
             cbv k = keys->e[i]; if (!cb_has(R, cb_objv(o), k)) continue;   /* borrada durante el bucle */
-            if (s && s->env) F->env = block_env(R, F, s);
+            if (s) F->env = block_env(R, F, s);
             if (bind(R, F, target, k, kind)) { F->env = outer; return C_THROW; }
             int stop; int c = loop_body(R, F, n->c, labels, nl, &stop); F->env = outer; if (stop) return c; }
         return C_NORM; }
     int isawait = n->flags & 1;
+    if (!isawait && cb_isobj(src) && cb_o(src)->cls == OC_ARRAY && cb_o(src)->proto == R->ArrayP && !cb_own(cb_o(src), S_iterator)) {
+        cb_obj *a = cb_o(src);
+        for (u32 i = 0; i < a->n1; i++) {
+            if (s) F->env = block_env(R, F, s);
+            if (bind(R, F, target, i < a->n2 && a->e[i] != CB_EMPTY ? a->e[i] : CB_UNDEF, kind)) { F->env = outer; return C_THROW; }
+            int stop; int c = loop_body(R, F, n->c, labels, nl, &stop); F->env = outer; if (stop) return c; }
+        return C_NORM; }
     cbv it = cb_get_iter(R, src, isawait); if (it == CB_EMPTY) return C_THROW;
     for (;;) {
         cbv x; int r;
-        if (isawait) { cbv nx = cb_get(R, it, A_next); if (nx == CB_EMPTY) return C_THROW; cbv res = cb_call_v(R, nx, it, 0, 0); if (res == CB_EMPTY) return C_THROW; res = do_await(R, F, res); if (res == CB_EMPTY) return C_THROW; cbv d = cb_get(R, res, A_done); if (d == CB_EMPTY) return C_THROW; if (cb_truthy(d)) break; x = cb_get(R, res, A_value); if (x == CB_EMPTY) return C_THROW; r = 1; }
+        if (isawait) { cbv nx = cb_get(R, it, A_next); if (nx == CB_EMPTY) return C_THROW; cbv res = cb_call_v(R, nx, it, 0, 0); if (res == CB_EMPTY) return C_THROW; res = do_await(R, F, res); if (res == CB_EMPTY) return C_THROW; cbv d = cb_get(R, res, A_done); if (d == CB_EMPTY) return C_THROW; if (cb_truthy(d)) break; x = cb_get(R, res, A_value); if (x == CB_EMPTY) return C_THROW; if (cb_isobj(x) && cb_o(x)->cls == OC_PROMISE) { x = do_await(R, F, x); if (x == CB_EMPTY) return C_THROW; } r = 1; }
         else { r = cb_iter_next(R, it, &x); if (r < 0) return C_THROW; if (!r) break; }
-        if (s && s->env) F->env = block_env(R, F, s);
+        if (s) F->env = block_env(R, F, s);
         if (bind(R, F, target, x, kind)) { F->env = outer; cb_iter_close(R, it); return C_THROW; }
         int stop; int c = loop_body(R, F, n->c, labels, nl, &stop); F->env = outer;
         if (stop) { if (c != C_THROW || 1) { if (c == C_THROW) { cb_iter_close(R, it); } else cb_iter_close(R, it); } return c; } }
@@ -632,10 +695,10 @@ __attribute__((noinline)) static int exec_loop(cb_rt *R, fr *F, node *n, cbv *la
     case N_DOWHILE: for (;;) { int stop; int r = loop_body(R, F, n->a, labels, nl, &stop); if (stop) return r; cbv c = eval(R, F, n->b); if (c == CB_EMPTY) return C_THROW; if (!cb_truthy(c)) return C_NORM; }
     case N_FOR: {
         cb_env *outer = F->env; scope *s = n->sc; int perit = s && s->env && n->a && n->a->k == N_VAR && n->a->op != VK_VAR;
-        if (s && s->env) F->env = block_env(R, F, s);
+        if (s) F->env = block_env(R, F, s);
         if (n->a) { if (n->a->k == N_VAR) { if (exec(R, F, n->a) == C_THROW) { F->env = outer; return C_THROW; } } else if (eval(R, F, n->a) == CB_EMPTY) { F->env = outer; return C_THROW; } }
+        if (perit) F->env = copy_env(F->env);
         for (;;) {
-            if (perit) F->env = copy_env(F->env);
             if (n->b) { cbv c = eval(R, F, n->b); if (c == CB_EMPTY) { F->env = outer; return C_THROW; } if (!cb_truthy(c)) break; }
             int stop; int r = loop_body(R, F, n->d, labels, nl, &stop); if (stop) { F->env = outer; return r; }
             if (perit) F->env = copy_env(F->env);
@@ -657,7 +720,7 @@ static int exec(cb_rt *R, fr *F, node *n) {
         return C_NORM;
     case N_RETURN: { cbv v = n->a ? eval(R, F, n->a) : CB_UNDEF; if (v == CB_EMPTY) return C_THROW; if (F->gen && F->gen->isasyncgen && n->a) { v = do_await(R, F, v); if (v == CB_EMPTY) return C_THROW; } F->ret = v; return C_RET; }
     case N_IF: { cbv c = eval(R, F, n->a); if (c == CB_EMPTY) return C_THROW; if (cb_truthy(c)) return exec(R, F, n->b); return n->c ? exec(R, F, n->c) : C_NORM; }
-    case N_BLOCK: { if (!n->sc || !n->sc->env) return exec_list(R, F, n->a); cb_env *outer = F->env; F->env = block_env(R, F, n->sc); hoist_funcs(R, F, n->sc); int c = exec_list(R, F, n->a); F->env = outer; return c; }
+    case N_BLOCK: { if (!n->sc) return exec_list(R, F, n->a); if (!n->sc->env) { if (n->sc->casa) block_env(R, F, n->sc); return exec_list(R, F, n->a); } cb_env *outer = F->env; F->env = block_env(R, F, n->sc); hoist_funcs(R, F, n->sc); int c = exec_list(R, F, n->a); F->env = outer; return c; }
     case N_WHILE: case N_DOWHILE: case N_FOR: case N_FORIN: case N_FOROF: { cbv labels[4]; int nl = F->nl; memcpy(labels, F->labels, sizeof labels); F->nl = 0; return exec_loop(R, F, n, labels, nl); }
     case N_BREAK: F->label = n->v; return C_BRK;
     case N_CONTINUE: F->label = n->v; return C_CONT;
@@ -671,7 +734,7 @@ static int exec(cb_rt *R, fr *F, node *n) {
         if (c == C_THROW && n->c) {
             cbv e = cb_take_exc(R);
             if (e == RET_MARK) { R->exc = e; R->has_exc = 1; }
-            else { cb_env *outer = F->env; if (n->sc && n->sc->env) F->env = block_env(R, F, n->sc);
+            else { cb_env *outer = F->env; if (n->sc) F->env = block_env(R, F, n->sc);
                 if (n->b && bind(R, F, n->b, e, VK_LET)) c = C_THROW; else c = exec(R, F, n->c);
                 F->env = outer; saved_ret = F->ret; } }
         if (n->d) {
@@ -682,7 +745,7 @@ static int exec(cb_rt *R, fr *F, node *n) {
         return c; }
     case N_SWITCH: {
         cbv d = eval(R, F, n->a); if (d == CB_EMPTY) return C_THROW;
-        cb_env *outer = F->env; if (n->sc && n->sc->env) { F->env = block_env(R, F, n->sc); hoist_funcs(R, F, n->sc); }
+        cb_env *outer = F->env; if (n->sc) { F->env = block_env(R, F, n->sc); hoist_funcs(R, F, n->sc); }
         node *start = 0, *dflt = 0;
         for (node *c = n->b; c; c = c->next) { if (c->flags & 1) { dflt = c; continue; } cbv v = eval(R, F, c->a); if (v == CB_EMPTY) { F->env = outer; return C_THROW; } if (cb_strict_eq(d, v)) { start = c; break; } }
         if (!start) start = dflt;
@@ -723,7 +786,7 @@ cbv cb_run_script(cb_rt *R, node *prog) {
         node body; memset(&body, 0, sizeof body); body.k = N_BLOCK; body.a = prog->a; prog->fn->body = cb_blob(sizeof(node)); memcpy(prog->fn->body, &body, sizeof body);
         return cb_call_func(R, f, CB_UNDEF, 0, 0, CB_UNDEF); }
     fr F; memset(&F, 0, sizeof F); F.env = 0; F.strict = (int)prog->flags; F.ret = CB_UNDEF;
-    scope *g = prog->sc;
+    scope *g = prog->sc; if (g->extra_max) F.env = env_new(0, g->extra_max);
     /* var y function de nivel superior: propiedades del objeto global; let/const/class: sin iniciar */
     for (int i = 0; i < g->n; i++) { cbv name = g->names[i]; int k = g->nkind[i];
         if (k == VK_VAR) { if (!cb_has(R, cb_objv(R->global), name)) cb_add_prop(R, R->global, name, CB_UNDEF, PF_W | PF_E); }

@@ -1,6 +1,8 @@
 /* Sistema de archivos virtual y disco RAM /rd */
 #include "kernel.h"
 #define MAXMNT 32
+/* vfs_lock guarda solo la lista de unidades, y con el no se hace nada mas; lo que se hace en una unidad va con el cerrojo de ella: asi, una memoria que
+   no contesta no para a quien usa las otras */
 static mount_t *mounts[MAXMNT]; static int nmnt; static mutex_t vfs_lock;
 int vfs_mount(const char *n, const fsops_t *o, void *priv, blkdev_t *d, const char *type, const char *label) {
     mutex_lock(&vfs_lock);
@@ -15,19 +17,32 @@ mount_t *vfs_mount_ptr(int i) { return i >= 0 && i < nmnt ? mounts[i] : 0; }
 void vfs_set_size(int i, u64 t, u64 f) { if (i >= 0 && i < nmnt) { mounts[i]->total = t; mounts[i]->free_b = f; } }
 void vfs_set_free(int i, volatile i64 *src, u32 mul) { if (i >= 0 && i < nmnt) { mounts[i]->free_src = src; mounts[i]->free_mul = mul; } }
 void vfs_umount_dev(blkdev_t *d) {
-    mutex_lock(&vfs_lock);
-    for (int i = 0; i < nmnt; i++) if (mounts[i]->dev == d || (mounts[i]->dev && mounts[i]->dev->parent == d)) { mounts[i]->dead = 1; memmove(&mounts[i], &mounts[i + 1], (nmnt - i - 1) * sizeof mounts[0]); nmnt--; i--; }
+    mount_t *v[MAXMNT]; int n = 0; mutex_lock(&vfs_lock);
+    for (int i = 0; i < nmnt; i++) if (mounts[i]->dev == d || (mounts[i]->dev && mounts[i]->dev->parent == d)) { v[n++] = mounts[i]; mounts[i]->dead = 1; memmove(&mounts[i], &mounts[i + 1], (nmnt - i - 1) * sizeof mounts[0]); nmnt--; i--; }
     mutex_unlock(&vfs_lock);
+    for (int i = 0; i < n; i++) { mutex_lock(&v[i]->lock); mutex_unlock(&v[i]->lock); }   /* que acabe quien estuviera a medias */
 }
+/* que hay a medias en un disco: 2 es el del sistema, o el de un programa de Linux; 1, hay archivos abiertos; 0, nada */
+int vfs_uso(blkdev_t *d) {
+    int u = 0; mutex_lock(&vfs_lock);
+    for (int i = 0; i < nmnt; i++) { mount_t *m = mounts[i]; if (m->dev != d && (!m->dev || m->dev->parent != d)) continue; if (!strcmp(m->name, "sys") || (m->ejecuta && m->abiertos)) u = 2; else if (m->abiertos && u < 1) u = 1; }
+    mutex_unlock(&vfs_lock); return u; }
+/* si hay una unidad con ese nombre, sin esperar a quien la este usando */
+int vfs_hay(const char *n) { mutex_lock(&vfs_lock); int r = 0; for (int i = 0; i < nmnt; i++) if (!strcmp(mounts[i]->name, n)) r = 1; mutex_unlock(&vfs_lock); return r; }
 /* clonador: congelar las unidades de un disco (se escribe lo pendiente y quedan en solo lectura) y descongelarlas */
+static int unidades(mount_t **v) { mutex_lock(&vfs_lock); int n = nmnt; memcpy(v, mounts, n * sizeof *v); mutex_unlock(&vfs_lock); return n; }
 int vfs_freeze(blkdev_t *d, int on) {
-    mutex_lock(&vfs_lock); int n = 0;
-    for (int i = 0; i < nmnt; i++) { mount_t *m = mounts[i]; if (m->dev != d && (!m->dev || m->dev->parent != d)) continue;
-        if (on && !m->ro) { if (m->ops->sync) m->ops->sync(m); m->ro = 1; m->frozen = 1; n++; } else if (!on && m->frozen) { m->ro = 0; m->frozen = 0; n++; } }
-    mutex_unlock(&vfs_lock); if (on) blk_sync(); return n;
+    mount_t *v[MAXMNT]; int n = 0, k = unidades(v);
+    for (int i = 0; i < k; i++) { mount_t *m = v[i]; if (m->dev != d && (!m->dev || m->dev->parent != d)) continue;
+        mutex_lock(&m->lock); if (on && !m->ro) { if (m->ops->sync) m->ops->sync(m); m->ro = 1; m->frozen = 1; n++; } else if (!on && m->frozen) { m->ro = 0; m->frozen = 0; n++; } mutex_unlock(&m->lock); }
+    if (on) blk_sync(); return n;
 }
 int vfs_set_ro(const char *n, int ro) { mutex_lock(&vfs_lock); int r = E_NOENT; for (int i = 0; i < nmnt; i++) if (!strcmp(mounts[i]->name, n)) { mounts[i]->ro = ro; r = 0; } mutex_unlock(&vfs_lock); return r; }
-void vfs_sync(void) { mutex_lock(&vfs_lock); for (int i = 0; i < nmnt; i++) if (!mounts[i]->ro && mounts[i]->ops->sync) mounts[i]->ops->sync(mounts[i]); mutex_unlock(&vfs_lock); }
+/* solo las unidades en las que se ha escrito algo desde que se abrieron: si no, guardar en una esperaria a otra que no contesta */
+void vfs_sync(void) {
+    mount_t *v[MAXMNT]; int k = unidades(v);
+    for (int i = 0; i < k; i++) { mount_t *m = v[i]; if (!m->escrito || m->ro || !m->ops->sync || blk_falta(m->dev)) continue; mutex_lock(&m->lock); if (!m->dead) m->ops->sync(m); mutex_unlock(&m->lock); }
+}
 static mount_t *resolve(const char *p, const char **rest) {
     if (*p != '/') return 0;
     p++; const char *e = p; while (*e && *e != '/') e++;
@@ -36,6 +51,12 @@ static mount_t *resolve(const char *p, const char **rest) {
     return 0;
 }
 mount_t *vfs_resolve(const char *p, const char **rest) { mutex_lock(&vfs_lock); mount_t *m = resolve(p, rest); mutex_unlock(&vfs_lock); return m; }
+/* la unidad de una ruta, con su cerrojo echado; lo quita suelta() */
+static mount_t *coge(const char *p, const char **rest) {
+    mount_t *m = vfs_resolve(p, rest); if (!m) return 0;
+    u64 t = ticks; mutex_lock(&m->lock); t = ticks - t; if (t > 2000) kprintf("vfs: %s ha esperado %u ms por %s\n", cur->proc ? cur->proc->name : "el nucleo", (u32)t, p);   /* para saber a quien para un disco lento */
+    if (m->dead) { mutex_unlock(&m->lock); return 0; } return m; }
+static void suelta(mount_t *m) { if (m) mutex_unlock(&m->lock); }
 int vfs_mounts(zmount_t *o, int max) {
     mutex_lock(&vfs_lock); int n = MIN(max, nmnt);
     for (int i = 0; i < n; i++) { mount_t *m = mounts[i]; memcpy(o[i].name, m->name, 16); memcpy(o[i].fstype, m->fstype, 8); memcpy(o[i].label, m->label, 16); o[i].total = m->total; o[i].free_b = m->free_src && *m->free_src >= 0 ? (u64)*m->free_src * m->free_mul : m->free_b; strncpy0(o[i].dev, m->dev ? m->dev->name : "ram", 16); o[i].ro = m->ro; }
@@ -43,31 +64,32 @@ int vfs_mounts(zmount_t *o, int max) {
 }
 int vfs_open(const char *path, int fl, file_t **out) {
     int prot = crypt_path(path);   /* fuera del cerrojo: puede leer CIFRADO.TXT */
-    mutex_lock(&vfs_lock); const char *r; mount_t *m = resolve(path, &r); int e = E_NOENT;
+    const char *r; mount_t *m = coge(path, &r); int e = E_NOENT;
     if (m && m->ro && (fl & (O_WRITE | O_CREATE | O_TRUNC | O_APPEND))) e = E_ROFS;
     else if (m) {
+        if (fl & (O_WRITE | O_CREATE | O_TRUNC | O_APPEND)) m->escrito = 1;
         file_t *f = kzalloc(sizeof *f);
         if (!f) e = E_NOMEM;
-        else { f->m = m; f->flags = fl; f->refs = 1; e = m->ops->open(m, r, fl, f); if (e) kfree(f); else { if (fl & O_APPEND) f->pos = f->size; if (prot) { e = crypt_open(f, fl); if (e) { if (m->ops->close) m->ops->close(f); kfree(f); } } if (!e) *out = f; } }
+        else { f->m = m; f->flags = fl; f->refs = 1; e = m->ops->open(m, r, fl, f); if (e) kfree(f); else { if (fl & O_APPEND) f->pos = f->size; if (prot) { e = crypt_open(f, fl); if (e) { if (m->ops->close) m->ops->close(f); kfree(f); } } if (!e) { *out = f; m->abiertos++; } } }
     }
-    mutex_unlock(&vfs_lock); return e;
+    suelta(m); return e;
 }
 i64 vfs_read(file_t *f, void *b, u64 n) {
     if (f->is_sock) return sock_recv(f, b, n, -1);
     if (!(f->flags & O_READ)) return E_BADF;
     if (f->m->dead) return E_IO;
-    mutex_lock(&vfs_lock); i64 r = 0;
-    if (f->pos < f->size) { r = f->enc ? crypt_read(f, b, MIN(n, f->size - f->pos)) : f->m->ops->read(f, b, MIN(n, f->size - f->pos)); if (r > 0) f->pos += r; }
-    mutex_unlock(&vfs_lock); return r;
+    mutex_lock(&f->m->lock); i64 r = f->m->dead ? E_IO : 0;
+    if (!r && f->pos < f->size) { r = f->enc ? crypt_read(f, b, MIN(n, f->size - f->pos)) : f->m->ops->read(f, b, MIN(n, f->size - f->pos)); if (r > 0) f->pos += r; }
+    mutex_unlock(&f->m->lock); return r;
 }
 i64 vfs_write(file_t *f, const void *b, u64 n) {
     if (f->is_sock) return sock_send(f, b, n);
     if (!(f->flags & O_WRITE)) return E_BADF;
     if (f->m->dead) return E_IO;
     if (!f->m->ops->write) return E_ROFS;
-    mutex_lock(&vfs_lock); i64 r = f->enc ? crypt_write(f, b, n) : f->m->ops->write(f, b, n);
+    mutex_lock(&f->m->lock); f->m->escrito = 1; i64 r = f->m->dead ? E_IO : f->enc ? crypt_write(f, b, n) : f->m->ops->write(f, b, n);
     if (r > 0) { f->pos += r; if (f->pos > f->size) f->size = f->pos; }
-    mutex_unlock(&vfs_lock); return r;
+    mutex_unlock(&f->m->lock); return r;
 }
 i64 vfs_seek(file_t *f, i64 o, int wh) {
     if (f->is_sock) return E_INVAL;
@@ -78,9 +100,9 @@ i64 vfs_seek(file_t *f, i64 o, int wh) {
 }
 void vfs_close(file_t *f) {
     if (f->is_sock) { sock_close(f); return; }
-    mutex_lock(&vfs_lock); if (--f->refs == 0) { if (!f->m->dead && f->m->ops->close) f->m->ops->close(f); kfree(f); } mutex_unlock(&vfs_lock);
+    mount_t *m = f->m; mutex_lock(&m->lock); if (--f->refs == 0) { m->abiertos--; if (!m->dead && m->ops->close) m->ops->close(f); kfree(f); } mutex_unlock(&m->lock);
 }
-#define WRAP(name, call) mutex_lock(&vfs_lock); const char *r; mount_t *m = resolve(p, &r); int e = E_NOENT; if (m) { e = m->ops->name ? call : E_ROFS; } mutex_unlock(&vfs_lock); return e;
+#define WRAP(name, call) const char *r; mount_t *m = coge(p, &r); int e = E_NOENT; if (m) { e = m->ops->name ? call : E_ROFS; } suelta(m); return e;
 /* la fecha de un archivo como la guardan FAT y exFAT (dia << 16 | hora) en segundos desde 1970 */
 u32 dos_seg(u32 ts) {
     int y = 1980 + (ts >> 25), m = ts >> 21 & 15, d = ts >> 16 & 31; if (m < 1 || m > 12 || !d) return 0; y -= m <= 2; int ye = y % 400, dy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
@@ -97,15 +119,15 @@ int vfs_readdir(const char *p, int i, zdirent_t *d) {
     }
     WRAP(readdir, m->ops->readdir(m, r, i, d))
 }
-#define WRAPW(name, call) mutex_lock(&vfs_lock); const char *r; mount_t *m = resolve(p, &r); int e = E_NOENT; if (m) { e = m->ro || !m->ops->name ? E_ROFS : call; } mutex_unlock(&vfs_lock); return e;
+#define WRAPW(name, call) const char *r; mount_t *m = coge(p, &r); int e = E_NOENT; if (m) { m->escrito = 1; e = m->ro || !m->ops->name ? E_ROFS : call; } suelta(m); return e;
 int vfs_contig(const char *p, u64 size, u64 *lba) { WRAPW(contig, m->ops->contig(m, r, size, lba)) }
 int vfs_mkdir(const char *p) { WRAPW(mkdir, m->ops->mkdir(m, r)) }
 int vfs_unlink(const char *p) { WRAPW(unlink, m->ops->unlink(m, r)) }
 int vfs_rename(const char *p, const char *q) {
-    const char *r2; mount_t *m2 = resolve(q, &r2); if (!m2) return E_NOENT;
-    mutex_lock(&vfs_lock); const char *r; mount_t *m = resolve(p, &r); int e = E_NOENT;
-    if (m) e = m != m2 ? E_INVAL : m->ro ? E_ROFS : m->ops->rename ? m->ops->rename(m, r, r2) : E_ROFS;
-    mutex_unlock(&vfs_lock); return e;
+    const char *r2; mount_t *m2 = vfs_resolve(q, &r2); if (!m2) return E_NOENT;
+    const char *r; mount_t *m = coge(p, &r); int e = E_NOENT;
+    if (m) m->escrito = 1, e = m != m2 ? E_INVAL : m->ro ? E_ROFS : m->ops->rename ? m->ops->rename(m, r, r2) : E_ROFS;
+    suelta(m); return e;
 }
 void *vfs_slurp(const char *p, u64 *size) {
     file_t *f; if (vfs_open(p, O_READ, &f)) return 0;
@@ -174,12 +196,9 @@ static int r_rename(mount_t *m, const char *a, const char *b) { rnode_t *n = rfi
 static const fsops_t rdops = { r_open, r_read, r_write, 0, r_stat, r_readdir, r_mkdir, r_unlink, r_rename, 0 };
 
 typedef struct PACKED { char name[52]; u32 off, size, pad; } rde_t;
-void vfs_init(void) {
-    u8 *ird = P2V(bi.initrd_phys);
-    vfs_mount("rd", &rdops, 0, 0, "ramfs", "SISTEMA");
-    radd("tmp", 1);
-    if (memcmp(ird, "ZRD1", 4)) panic("initrd no valido");
+int vfs_pon_rd(u8 *ird, u64 mide) {   /* llena /rd con INITRD.BIN; mide: 0 si no se sabe */
     u32 n = *(u32 *)(ird + 4); rde_t *e = (rde_t *)(ird + 16);
+    if (memcmp(ird, "ZRD1", 4) || (mide && *(u32 *)(ird + 8) != mide)) return -1;
     for (u32 i = 0; i < n; i++) {
         char nm[53]; memcpy(nm, e[i].name, 52); nm[52] = 0; rparents(nm);
         rnode_t *r = radd(nm, 0); r->data = ird + e[i].off; r->size = r->cap = e[i].size; r->is_static = 1;
@@ -190,5 +209,9 @@ void vfs_init(void) {
     rparents("inst/x"); rnode_t *self = radd("inst/INITRD.BIN", 0);
 #endif
     self->data = ird; self->size = self->cap = *(u32 *)(ird + 8); self->is_static = 1;
-    kprintf("initrd: %u archivos\n", n);
+    kprintf("initrd: %u archivos\n", n); return 0;
+}
+void vfs_init(void) {
+    vfs_mount("rd", &rdops, 0, 0, "ramfs", "SISTEMA"); radd("tmp", 1);
+    if (bi.leido != 3 && vfs_pon_rd(P2V(bi.initrd_phys), 0)) panic("initrd no valido");   /* 3: se lee luego, con el controlador propio (kernel/main.c) */
 }

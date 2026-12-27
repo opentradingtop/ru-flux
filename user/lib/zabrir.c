@@ -5,6 +5,9 @@ int z_ff(void) { int m = z_sess(0, 0, 0) & 7; return z_firefox() && m != 2 && (m
 /* lo que solo entiende Firefox o entiende mucho mejor: si esta instalado lo abre el */
 static const char WEB[] = " html htm xhtml xht shtml mhtml svg webp avif ico mp4 m4v webm ogv ogg oga opus flac m4a aac ";
 static const struct { const char *bin, *ex; } AB[] = {
+#ifdef __x86_64__
+    {"corola", " html htm "},   /* como un programa, sin navegador */
+#endif
     {"pdf", " pdf "}, {"browser", " html htm xhtml "}, {"navjs", " html htm "}, {"apps", " html htm "}, {"viewer", " png bmp jpg jpeg gif "}, {"player", " wav mp3 "}, {"video", " avi "},
     {"escritor", " zes docx odt rtf txt md "}, {"hoja", " xlsx csv "}, {"diapos", " zdp "}, {"alquimia", " zip tar gz tgz docx xlsx odt "},
 #if !defined(__arm__) && !defined(__i386__)
@@ -30,11 +33,11 @@ int z_abrir_lista(const char *path, const char **bin, int max) {
     for (unsigned i = 0; i < sizeof AB / sizeof *AB && n < max - 1; i++) if (!AB[i].ex || (l > 2 && strstr(AB[i].ex, e))) if (puede(AB[i].bin)) bin[n++] = AB[i].bin;
     if (ff && !web) { if (n > 1) { memmove(bin + 2, bin + 1, (n - 1) * sizeof *bin); bin[1] = "polen"; } else bin[n] = "polen"; n++; } return n;
 }
-static const char *nombre(const char *bin) { for (int i = 0; i < z_napps; i++) if (!strcmp(z_apps[i].bin, bin)) return z_apps[i].name; return !strcmp(bin, "polen") ? "Firefox" : bin; }
+static const char *nombre(const char *bin) { if (!strcmp(bin, "corola")) return "Abrir como app"; if (!strcmp(bin, "apps")) return "Instalar como app"; for (int i = 0; i < z_napps; i++) if (!strcmp(z_apps[i].bin, bin)) return z_apps[i].name; return !strcmp(bin, "polen") ? "Firefox" : bin; }
 int z_abrir_prog(const char *bin, const char *path) { char a[64], m[500]; snprintf(a, 64, "/rd/bin/%s", bin); int r = z_spawn(a, path); snprintf(m, 500, "[prueba] abrir con %s: %s", bin, path); z_log(m); return r; }
 /* "Abrir en ventana nueva": otra ventana del programa, con la carpeta, la pagina o el archivo que se le pida (o nada). Los
    programas de la casa abren una ventana cada vez que se lanzan; a Firefox, que ya esta abierto, hay que pedirsela */
-int z_admite_nueva(const char *bin) { char t[40]; snprintf(t, 40, " %s ", bin); return bin[0] && strstr(" polen browser navjs apps files discos editor term escritor hoja diapos pdf viewer calc ", t) != 0; }
+int z_admite_nueva(const char *bin) { char t[40]; snprintf(t, 40, " %s ", bin); return bin[0] && strstr(" polen browser navjs corola files discos editor term escritor hoja diapos pdf viewer calc ", t) != 0; }
 int z_ventana_nueva(const char *bin, const char *arg) {
     char a[64], b[1200], m[300]; snprintf(a, 64, "/rd/bin/%s", bin); if (!arg) arg = ""; int ff = !strcmp(bin, "polen"); snprintf(b, sizeof b, ff ? "--ventana %s" : "%s", arg);
     int r = z_spawn(a, b); snprintf(m, 300, "[prueba] ventana nueva: %s %s", bin, arg); z_log(m); return r; }

@@ -199,7 +199,7 @@ static const u8 EVM[8] = {29, 42, 56, 125, 97, 54, 100, 126};
 static void send_mods(cl_t *c) { u32 se = nser(); for (int i = 0; i < c->nkbd; i++) ev(c, c->kbd[i], 4, "uuuuu", se, mdep, 0, mlock, 0); }
 static void mods_of(u32 m) { int d = (m & 1 ? 1 : 0) | (m & 2 ? 4 : 0) | (m & 4 ? 8 : 0) | (m & 16 ? 64 : 0) | (m & 8 ? 128 : 0), l = (m & 64 ? 2 : 0) | 16; if (d == mdep && l == mlock) return; mdep = d; mlock = l; if (kf) send_mods(kf->c); if (pf && (!kf || kf->c != pf->c)) send_mods(pf->c); }
 static void keymap(cl_t *c, u32 id) {   /* las distribuciones las pone xkeyboard-config, del paquete */
-    char t[512]; int n = snprintf(t, 512, "xkb_keymap {\nxkb_keycodes { include \"evdev+aliases(qwerty)\" };\nxkb_types { include \"complete\" };\nxkb_compatibility { include \"complete\" };\nxkb_symbols { include \"pc+%s+inet(evdev)\" };\n};\n", layout ? "es" : "us") + 1;
+    char t[512]; int n = snprintf(t, 512, "xkb_keymap {\nxkb_keycodes { include \"evdev+aliases(qwerty)\" };\nxkb_types { include \"complete\" };\nxkb_compatibility { include \"complete\" };\nxkb_symbols { include \"pc+%s+inet(evdev)\" };\n};\n", layout == 2 ? "de" : layout ? "es" : "us") + 1;
     int fd = L2(319, "teclado", 1); if (fd < 0) return; l_write(fd, t, n); ev(c, id, 0, "uhu", 1, fd, n);
 }
 static void kb_focus(surf_t *s) {

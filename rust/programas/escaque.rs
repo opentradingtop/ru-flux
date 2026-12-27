@@ -963,7 +963,7 @@ extern "C" fn main(a: *const core::ffi::c_char) -> i32 {
     let Some(v) = Ventana::nueva(c"ESCAQUE", (s.ancho as i32 - 24).clamp(640, 1040), (s.alto as i32 - 104).clamp(420, 690), CON_MARCO | REDIMENSIONABLE) else { return 1 };
     let (lec, lista, puntos) = lecciones();
     let mut j = Juego {
-        v, idioma: !en_espanol() as usize, tutorial: false, nivel: 2, entrena: true, riesgos: true, sonido: true,
+        v, idioma: idioma(), tutorial: false, nivel: 2, entrena: true, riesgos: true, sonido: true,
         p: Pos::nueva(), soy: true, girado: false, sans: Vec::new(), fin: None, pista: None, dicho: Dicho::default(), diario: Vec::new(), nota: 0,
         elegida: None, destinos: Vec::new(), coronas: Vec::new(), cogida: false, ya_estaba: false, raton: (0, 0),
         lp: Pos::nueva(), lec, lista, puntos, l: 0, lgirado: false, paso: 0, estado: Estado::Espera, fallos: 0, ayudas: 0, flecha: None, dice: None, hechas: 0, luego: None,

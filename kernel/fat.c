@@ -340,7 +340,12 @@ int fat_probe(blkdev_t *d, const char *name) {
     if (!sys) sys = !walk(f, "kernel7.img", e, 0, 0) && !walk(f, "ZUNZUN", e, 0, 0);   /* tarjeta SD de la Raspberry Pi */
 #endif
     kfree(e);
-    zdirent_t q; u32 ser = *(u32 *)(b + (f->type == 32 ? 67 : 39)); if (sys && bi.boot_serial && ser != bi.boot_serial) sys = 0; if (sys && !vfs_stat("/sys", &q)) sys = 0;
+    u32 ser = *(u32 *)(b + (f->type == 32 ? 67 : 39)); 
+    if (sys && bi.boot_serial && ser != bi.boot_serial) {   /* otra memoria con Ru Flux: la del sistema es con la que se ha arrancado. Pero si esa no aparece en un rato, vale esta */
+        blkdev_t *t = d->parent ? d->parent : d; sys = 0; kprintf("fat: %s tiene Ru Flux, pero no es la del arranque (%x, y se arranco con %x)\n", d->name, ser, bi.boot_serial);
+        if (!strncmp(d->name, "usb", 3)) { for (int i = 0; i < 150 && t->present && !vfs_hay("sys"); i++) msleep(100); if (t->present && !vfs_hay("sys")) { sys = 1; kprintf("fat: la del arranque no aparece: se usa %s\n", d->name); } }
+    }
+    if (sys && vfs_hay("sys")) sys = 0;
     int mi = vfs_mount(sys ? "sys" : name, &ops, f, d, tp, lab[0] && lab[0] != ' ' ? lab : 0);
     extern void vfs_set_size(int, u64, u64), vfs_set_free(int, volatile i64 *, u32);
     vfs_set_size(mi, (u64)cl * f->csize, 0); vfs_set_free(mi, &f->freec, f->csize);

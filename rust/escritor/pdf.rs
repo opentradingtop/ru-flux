@@ -308,7 +308,7 @@ impl Exporta<'_> {
                 let nombre_c = self.nombre_unico(&k.nombre);
                 // la raya y el letrero se ven aunque el lector no sepa de firmas
                 self.caja(h, x, arriba + alto - 0.75, w, 0.75, 0x404040);
-                let etiqueta = if k.nombre.is_empty() { String::from("Firma") } else { format!("Firma: {}", k.nombre) };
+                let etiqueta = crate::letrero_firma(&k.nombre);
                 let _ = writeln!(h.c, "BT /FH 7 Tf 0.5 0.5 0.5 rg 1 0 0 1 {} {} Tm {} Tj ET", n(x + 2.0), n(self.alto - arriba - alto + 3.0), ansi(&etiqueta));
                 let ap = self.apariencia(w, alto, "");
                 let mut v = base;

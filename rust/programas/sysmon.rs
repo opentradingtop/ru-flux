@@ -159,7 +159,7 @@ impl Monitor {
     }
     fn memoria<const N: usize>(&self, t: &mut Cadena<N>) {
         let (u, total) = (self.s.mem_usada(), self.s.mem_total);
-        let _ = write!(t, "{}: {} {} {} ({})", trad_t(c"Memoria"), tamano(u), trad_t(c"de"), tamano(total), Porcentaje { parte: u, total, coma: en_espanol() });
+        let _ = write!(t, "{}: {} {} {} ({})", trad_t(c"Memoria"), tamano(u), trad_t(c"de"), tamano(total), Porcentaje { parte: u, total, coma: con_coma() });
     }
     fn dibuja(&mut self) {
         let c = colores();
@@ -259,7 +259,7 @@ struct Decimas(u32);
 impl core::fmt::Display for Decimas {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let d = (self.0 + 50) / 100;
-        write!(f, "{}{}{}", d / 10, if en_espanol() { ',' } else { '.' }, d % 10)
+        write!(f, "{}{}{}", d / 10, if con_coma() { ',' } else { '.' }, d % 10)
     }
 }
 fn que_frena(f: Freno) -> &'static str {

@@ -16,7 +16,7 @@ def vm(nombre, img, pasos, mem='512', timeout='120'):
         if x in l: ok('sin errores del nucleo', 0, x)
     if r.returncode: ok('los pasos de ' + nombre, 0, (r.stdout + r.stderr)[-300:])
     return l
-NF = [8, 8, 9, 8, 5, 6, 9]   # programas de cada familia del menu Inicio
+NF = [8, 8, 10, 8, 5, 6, 9]   # programas de cada familia del menu Inicio
 def M(f, i, n, boton='click'):
     MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; h = n * 28; y0 = max(2, MH - 6 - h) if MH - 6 - h < 42 else min(42 + f * 28, MH - 6 - h); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
     return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'{boton}:350,{ay}'], ay

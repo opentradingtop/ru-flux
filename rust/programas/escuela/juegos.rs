@@ -12,8 +12,8 @@ pub fn nuevo(k: Juego, m: &mut Mando) -> Box<dyn Juega> {
         Juego::Robot => Box::new(robot::ElRobot::nuevo(m)),
         Juego::Rapido => Box::new(Rapido::nuevo(m)),
         Juego::Parejas => Box::new(Parejas::nuevo(0, m)),
-        Juego::Palabra => Box::new(Palabra::nuevo(m.es, m)),
-        Juego::Sopa => Box::new(LaSopa::nuevo(m.es, m)),
+        Juego::Palabra => Box::new(Palabra::nuevo(m.idi, m)),
+        Juego::Sopa => Box::new(LaSopa::nuevo(m.idi, m)),
         Juego::Cifras => Box::new(Cifras::nuevo(m)),
         Juego::Mecano => Box::new(Mecano::nuevo((m.nivel as usize + 1).min(LECCIONES), m)),
         Juego::Explorador => Box::new(Explorador::nuevo(false, m)),
@@ -45,14 +45,14 @@ const MINUTO: u64 = 60_000;
 impl Rapido {
     fn nuevo(m: &mut Mando) -> Rapido { let mut r = Rapido { p: None, hasta: 0, puntos: 0, dicho: None, fin: None, seg: 0 }; r.otra(m); r }
     fn otra(&mut self, m: &mut Mando) {
-        for i in 0..200 { let id = if (m.azar.n(2) + i) % 2 == 0 { "mat.calculo" } else { "mat.tablas" }; if let Some(p) = pregunta(id, m.edad, (self.puntos / 8).min(2), m.es, &mut m.azar) && matches!(p.responde, Responde::Opciones { .. }) && !p.grande.is_empty() { self.p = Some(p); break; } }
+        for i in 0..200 { let id = if (m.azar.n(2) + i) % 2 == 0 { "mat.calculo" } else { "mat.tablas" }; if let Some(p) = pregunta(id, m.edad, (self.puntos / 8).min(2), m.idi, &mut m.azar) && matches!(p.responde, Responde::Opciones { .. }) && !p.grande.is_empty() { self.p = Some(p); break; } }
         if let Some(Pregunta { grande, responde: Responde::Opciones { bien, .. }, .. }) = &self.p { m.anota(&format!("rapido {grande} opcion {bien}")); }
     }
 }
 impl Juega for Rapido {
     fn dibuja(&mut self, l: &mut Lienzo, m: &Mando) {
         let (w, h) = (l.w, l.h);
-        if let Some(e) = self.fin { let t = if m.es { format!("{} aciertos en un minuto", self.puntos) } else { format!("{} right in one minute", self.puntos) }; cartel(l, m, e, &t, m.di("Otra vez", "Again")); return; }
+        if let Some(e) = self.fin { let t = match m.idi { Habla::Es => format!("{} aciertos en un minuto", self.puntos), Habla::En => format!("{} right in one minute", self.puntos), Habla::De => format!("{} richtig in einer Minute", self.puntos) }; cartel(l, m, e, &t, m.di("Otra vez", "Again", "Noch einmal")); return; }
         l.tarjeta(16, 96, w - 32, h - 110, None);
         // el tiempo, en una barra que se va gastando; empieza con la primera respuesta
         let queda = if self.hasta == 0 { MINUTO } else { self.hasta.saturating_sub(ahora_ms()) };
@@ -60,7 +60,7 @@ impl Juega for Rapido {
         l.cuadro(40, 114, an, 14, 7, 0xE2E8F0);
         l.cuadro(40, 114, ((an as u64 * queda / MINUTO) as i32).max(14), 14, 7, if queda < 10_000 { ROJO } else { m.color });
         l.v.rotulo(40, 136, &format!("{} s", queda.div_ceil(1000)), 18, GRIS, 1);
-        let t = format!("{} {}", m.di("Aciertos:", "Right:"), self.puntos);
+        let t = format!("{} {}", m.di("Aciertos:", "Right:", "Richtig:"), self.puntos);
         l.v.rotulo(w - 40 - ancho_rotulo(&t, 18, 1), 136, &t, 18, VERDE, 1);
         let Some(Pregunta { grande, responde: Responde::Opciones { textos, bien }, .. }) = &self.p else { return };
         l.centrado(16, 96 + (h - 110) / 4, w - 32, grande, 56, TINTA, 1);
@@ -105,7 +105,7 @@ impl Juega for Rapido {
 struct Parejas { baraja: usize, c: Vec<Carta>, hechas: Vec<bool>, vistas: Vec<usize>, tapa: u64, intentos: u32, fin: Option<u32> }
 impl Parejas {
     fn nuevo(baraja: usize, m: &mut Mando) -> Parejas {
-        let c = parejas(baraja, match m.edad { 0..=9 => 6, 10 | 11 => 8, _ => 10 }, m.edad, m.es, &mut m.azar);
+        let c = parejas(baraja, match m.edad { 0..=9 => 6, 10 | 11 => 8, _ => 10 }, m.edad, m.idi, &mut m.azar);
         m.anota(&format!("parejas {}", c.iter().map(|x| x.pareja.to_string()).collect::<Vec<_>>().join(" ")));
         Parejas { baraja, hechas: alloc::vec![false; c.len()], c, vistas: Vec::new(), tapa: 0, intentos: 0, fin: None }
     }
@@ -113,14 +113,14 @@ impl Parejas {
 impl Juega for Parejas {
     fn dibuja(&mut self, l: &mut Lienzo, m: &Mando) {
         let (w, h) = (l.w, l.h);
-        let v: Vec<&str> = BARAJAS.iter().map(|b| if m.es { b.0 } else { b.1 }).collect();
+        let v: Vec<&str> = BARAJAS[m.idi as usize].to_vec();
         pestanas(l, m, &v, self.baraja);
         let n = self.c.len() as i32;
         let cols = if n == 20 { 5 } else { 4 };
         let filas = (n + cols - 1) / cols;
         let (cw, ch) = ((w - 28 - (cols - 1) * 10) / cols, (h - 14 - 126 - (filas - 1) * 10) / filas);
         let hechas = self.hechas.iter().filter(|x| **x).count() / 2;
-        let t = if m.es { format!("Busca las cartas que van juntas.  Parejas: {hechas} de {}  Intentos: {}", n / 2, self.intentos) } else { format!("Find the cards that go together.  Pairs: {hechas} of {}  Tries: {}", n / 2, self.intentos) };
+        let t = match m.idi { Habla::Es => format!("Busca las cartas que van juntas.  Parejas: {hechas} de {}  Intentos: {}", n / 2, self.intentos), Habla::En => format!("Find the cards that go together.  Pairs: {hechas} of {}  Tries: {}", n / 2, self.intentos), Habla::De => format!("Finde die Karten, die zusammengehören.  Paare: {hechas} von {}  Versuche: {}", n / 2, self.intentos) };
         l.v.rotulo(18, 97, &t, 15, GRIS, 0);
         for i in 0..self.c.len() {
             let (x, y) = (14 + i as i32 % cols * (cw + 10), 124 + i as i32 / cols * (ch + 10));
@@ -140,7 +140,7 @@ impl Juega for Parejas {
                 l.zona(x, y, cw, ch, i as i32);
             }
         }
-        if let Some(e) = self.fin { let t = if m.es { format!("¡Todas! En {} intentos", self.intentos) } else { format!("All of them! In {} tries", self.intentos) }; cartel(l, m, e, &t, m.di("Otra vez", "Again")); }
+        if let Some(e) = self.fin { let t = match m.idi { Habla::Es => format!("¡Todas! En {} intentos", self.intentos), Habla::En => format!("All of them! In {} tries", self.intentos), Habla::De => format!("Alle! In {} Versuchen", self.intentos) }; cartel(l, m, e, &t, m.di("Otra vez", "Again", "Noch einmal")); }
     }
     fn pulsa(&mut self, a: i32, m: &mut Mando) {
         if a == A_OTRA { *self = Parejas::nuevo(self.baraja, m); return; }
@@ -170,12 +170,12 @@ impl Juega for Parejas {
 }
 
 // ------------------------------------------------------------------ la palabra secreta
-struct Palabra { es: bool, secreta: String, puestas: Vec<(String, Vec<Letra>)>, va: Casilla, fin: Option<u32> }
+struct Palabra { idi: Habla, secreta: String, puestas: Vec<(String, Vec<Letra>)>, va: Casilla, fin: Option<u32> }
 const AMARILLO: u32 = 0xD19A00;
 const NO: u32 = 0x7A8798;
 fn color_letra(l: Letra) -> u32 { match l { Letra::Bien => VERDE, Letra::Esta => AMARILLO, Letra::No => NO } }
 impl Palabra {
-    fn nuevo(es: bool, m: &mut Mando) -> Palabra { let v = secretas(m.edad, es); let s = m.azar.elige(&v).clone(); m.anota(&format!("secreta {s}")); Palabra { es, secreta: s, puestas: Vec::new(), va: Casilla::default(), fin: None } }
+    fn nuevo(idi: Habla, m: &mut Mando) -> Palabra { let v = secretas(m.edad, idi); let s = m.azar.elige(&v).clone(); m.anota(&format!("secreta {s}")); Palabra { idi, secreta: s, puestas: Vec::new(), va: Casilla::default(), fin: None } }
     fn prueba(&mut self, m: &mut Mando) {
         if self.va.t.chars().count() != 5 { return; }
         let t = core::mem::take(&mut self.va.t);
@@ -189,9 +189,9 @@ impl Palabra {
 impl Juega for Palabra {
     fn dibuja(&mut self, l: &mut Lienzo, m: &Mando) {
         let (w, h) = (l.w, l.h);
-        pestanas(l, m, &["Español", "English"], !self.es as usize);
-        l.centrado(0, 96, w, m.di("Verde: en su sitio. Amarillo: está, pero en otro sitio. Gris: no está. Las tildes no cuentan.", "Green: right place. Yellow: wrong place. Grey: not in the word."), if w < 760 { 12 } else { 14 }, GRIS, 0);
-        let filas: &[&str] = if self.es { &["qwertyuiop", "asdfghjklñ", "<zxcvbnm>"] } else { &["qwertyuiop", "asdfghjkl", "<zxcvbnm>"] };
+        pestanas(l, m, &["Español", "English", "Deutsch"], self.idi as usize);
+        l.centrado(0, 96, w, m.di("Verde: en su sitio. Amarillo: está, pero en otro sitio. Gris: no está. Las tildes no cuentan.", "Green: right place. Yellow: wrong place. Grey: not in the word.", "Grün: am richtigen Platz. Gelb: an einem anderen Platz. Grau: kommt nicht vor."), if w < 760 { 12 } else { 14 }, GRIS, 0);
+        let filas: &[&str] = match self.idi { Habla::Es => &["qwertyuiop", "asdfghjklñ", "<zxcvbnm>"], Habla::En => &["qwertyuiop", "asdfghjkl", "<zxcvbnm>"], Habla::De => &["qwertzuiop", "asdfghjkl", "<yxcvbnm>"] };
         let kh = ((h - 122) / 11).clamp(28, 44);
         let c = ((h - 122 - 3 * (kh + 5) - 22) / 6 - 5).clamp(26, 58);
         let x0 = (w - 5 * (c + 5) + 5) / 2;
@@ -219,11 +219,11 @@ impl Juega for Palabra {
                 x += kw + 5;
             }
         }
-        if let Some(e) = self.fin { let s = self.secreta.to_uppercase(); let t = if e > 0 { if m.es { format!("¡Sí! Era {s}") } else { format!("Yes! It was {s}") } } else if m.es { format!("Era {s}. ¡A por otra!") } else { format!("It was {s}. Try another!") }; cartel(l, m, e, &t, m.di("Otra palabra", "Another word")); }
+        if let Some(e) = self.fin { let s = self.secreta.to_uppercase(); let t = if e > 0 { match m.idi { Habla::Es => format!("¡Sí! Era {s}"), Habla::En => format!("Yes! It was {s}"), Habla::De => format!("Ja! Es war {s}") } } else { match m.idi { Habla::Es => format!("Era {s}. ¡A por otra!"), Habla::En => format!("It was {s}. Try another!"), Habla::De => format!("Es war {s}. Auf zum nächsten!") } }; cartel(l, m, e, &t, m.di("Otra palabra", "Another word", "Neues Wort")); }
     }
     fn pulsa(&mut self, a: i32, m: &mut Mando) {
-        if a >= A_CAMBIA { *self = Palabra::nuevo(a == A_CAMBIA, m); return; }
-        if a == A_OTRA { *self = Palabra::nuevo(self.es, m); return; }
+        if a >= A_CAMBIA { *self = Palabra::nuevo(Habla::TODAS[(a - A_CAMBIA) as usize % 3], m); return; }
+        if a == A_OTRA { *self = Palabra::nuevo(self.idi, m); return; }
         if self.fin.is_some() { return; }
         match char::from_u32(a as u32) { Some('<') => { self.va.t.pop(); } Some('>') => self.prueba(m), Some(c) if self.va.t.chars().count() < 5 => self.va.t.push(c), _ => {} }
     }
@@ -232,18 +232,18 @@ impl Juega for Palabra {
         if intro(e) { self.prueba(m); return true; }
         if e.tecla == BORRA { self.va.t.pop(); return true; }
         let Some(c) = letra(e) else { return false };
-        for c in llana(&c.to_string()).chars() { if (c.is_ascii_lowercase() || (c == 'ñ' && self.es)) && self.va.t.chars().count() < 5 { self.va.t.push(c); } }
+        for c in llana(&c.to_string()).chars() { if (c.is_ascii_lowercase() || (c == 'ñ' && self.idi == Habla::Es)) && self.va.t.chars().count() < 5 { self.va.t.push(c); } }
         true
     }
 }
 
 // ------------------------------------------------------------------ sopa de letras
-struct LaSopa { es: bool, s: Sopa, halladas: Vec<bool>, desde: Option<usize>, encima: Option<usize>, arrastra: bool, sitio: (i32, i32, i32), empieza: u64, fin: Option<(u32, u64)> }
+struct LaSopa { idi: Habla, s: Sopa, halladas: Vec<bool>, desde: Option<usize>, encima: Option<usize>, arrastra: bool, sitio: (i32, i32, i32), empieza: u64, fin: Option<(u32, u64)> }
 impl LaSopa {
-    fn nuevo(es: bool, m: &mut Mando) -> LaSopa {
-        let s = sopa(m.edad, es, &mut m.azar);
+    fn nuevo(idi: Habla, m: &mut Mando) -> LaSopa {
+        let s = sopa(m.edad, idi, &mut m.azar);
         m.anota(&format!("sopa lado {}: {}", s.lado, s.palabras.iter().map(|p| format!("{} {} {}", p.0, p.1, p.2)).collect::<Vec<_>>().join(", ")));
-        LaSopa { es, halladas: alloc::vec![false; s.palabras.len()], s, desde: None, encima: None, arrastra: false, sitio: (0, 0, 1), empieza: ahora_ms(), fin: None }
+        LaSopa { idi, halladas: alloc::vec![false; s.palabras.len()], s, desde: None, encima: None, arrastra: false, sitio: (0, 0, 1), empieza: ahora_ms(), fin: None }
     }
     fn casilla(&self, x: i32, y: i32) -> Option<usize> { let (x0, y0, c) = self.sitio; let n = self.s.lado as i32; (x >= x0 && y >= y0 && x < x0 + n * c && y < y0 + n * c).then(|| ((y - y0) / c * n + (x - x0) / c) as usize) }
     fn mira(&mut self, a: usize, b: usize, m: &mut Mando) {
@@ -264,7 +264,7 @@ impl LaSopa {
 impl Juega for LaSopa {
     fn dibuja(&mut self, l: &mut Lienzo, m: &Mando) {
         let (w, h) = (l.w, l.h);
-        pestanas(l, m, &["Español", "English"], !self.es as usize);
+        pestanas(l, m, &["Español", "English", "Deutsch"], self.idi as usize);
         let n = self.s.lado as i32;
         let c = ((h - 96 - 30) / n).min((w - 230) / n);
         let (x0, y0) = (22, 100 + (h - 126 - c * n) / 2);
@@ -277,12 +277,12 @@ impl Juega for LaSopa {
         let x = x0 + c * n + 28;
         let an = w - x - 14;
         let mut y = l.parrafo(x, 100, an, &self.s.tema, 21, m.color, 1, false) + 4;
-        y = l.parrafo(x, y, an, m.di("Arrastra de la primera letra a la última, o pulsa una y luego la otra.", "Drag from the first letter to the last, or click one and then the other."), 14, SUAVE, 0, false) + 8;
+        y = l.parrafo(x, y, an, m.di("Arrastra de la primera letra a la última, o pulsa una y luego la otra.", "Drag from the first letter to the last, or click one and then the other.", "Ziehe vom ersten bis zum letzten Buchstaben oder klicke erst den einen, dann den anderen an."), 14, SUAVE, 0, false) + 8;
         let paso = ((h - 20 - y) / self.s.palabras.len() as i32).min(28);
         for (p, si) in self.s.palabras.iter().zip(&self.halladas) { let k = 17.min(paso - 4); let a = l.v.rotulo(x + 4, y, &p.0, k, if *si { VERDE } else { TINTA }, 1); if *si { l.v.rect(x + 2, y + k * 6 / 10, a + 4, 2, VERDE); } y += paso; }
-        if let Some((e, s)) = self.fin { let t = if m.es { format!("¡Todas! En {s} segundos") } else { format!("All of them! In {s} seconds") }; cartel(l, m, e, &t, m.di("Otra sopa", "Another one")); }
+        if let Some((e, s)) = self.fin { let t = match m.idi { Habla::Es => format!("¡Todas! En {s} segundos"), Habla::En => format!("All of them! In {s} seconds"), Habla::De => format!("Alle! In {s} Sekunden") }; cartel(l, m, e, &t, m.di("Otra sopa", "Another one", "Neues Rätsel")); }
     }
-    fn pulsa(&mut self, a: i32, m: &mut Mando) { if a >= A_CAMBIA { *self = LaSopa::nuevo(a == A_CAMBIA, m); } else if a == A_OTRA { *self = LaSopa::nuevo(self.es, m); } }
+    fn pulsa(&mut self, a: i32, m: &mut Mando) { if a >= A_CAMBIA { *self = LaSopa::nuevo(Habla::TODAS[(a - A_CAMBIA) as usize % 3], m); } else if a == A_OTRA { *self = LaSopa::nuevo(self.idi, m); } }
     fn tecla(&mut self, e: &Evento, m: &mut Mando) -> bool { if self.fin.is_some() && intro(e) { self.pulsa(A_OTRA, m); return true; } false }
     fn raton(&mut self, que: u32, x: i32, y: i32, m: &mut Mando) -> bool {
         if self.fin.is_some() { return false; }
@@ -331,11 +331,11 @@ const C_SIGUE: i32 = 202;
 impl Juega for Cifras {
     fn dibuja(&mut self, l: &mut Lienzo, m: &Mando) {
         let (w, h) = (l.w, l.h);
-        if let Some(e) = self.fin { let t = if m.es { format!("{} de {RONDAS} conseguidas", self.bien) } else { format!("{} out of {RONDAS}", self.bien) }; cartel(l, m, e, &t, m.di("Otra vez", "Again")); return; }
-        let t = if m.es { format!("Ronda {} de {RONDAS}", self.ronda) } else { format!("Round {} of {RONDAS}", self.ronda) };
+        if let Some(e) = self.fin { let t = match m.idi { Habla::Es => format!("{} de {RONDAS} conseguidas", self.bien), Habla::En => format!("{} out of {RONDAS}", self.bien), Habla::De => format!("{} von {RONDAS} geschafft", self.bien) }; cartel(l, m, e, &t, m.di("Otra vez", "Again", "Noch einmal")); return; }
+        let t = match m.idi { Habla::Es => format!("Ronda {} de {RONDAS}", self.ronda), Habla::En => format!("Round {} of {RONDAS}", self.ronda), Habla::De => format!("Runde {} von {RONDAS}", self.ronda) };
         l.v.rotulo(w - 20 - ancho_rotulo(&t, 16, 1), 63, &t, 16, GRIS, 1);
         l.tarjeta(16, 96, w - 32, h - 110, None);
-        l.centrado(16, 106, w - 32, m.di("Llega a este número con las fichas. Cada una se usa una sola vez.", "Reach this number with the tiles. Each one is used only once."), 15, GRIS, 0);
+        l.centrado(16, 106, w - 32, m.di("Llega a este número con las fichas. Cada una se usa una sola vez.", "Reach this number with the tiles. Each one is used only once.", "Erreiche diese Zahl mit den Steinen. Jeder darf nur einmal benutzt werden."), 15, GRIS, 0);
         l.cuadro(w / 2 - 90, 130, 180, 66, 12, 0x1E293B);
         l.centrado(w / 2 - 90, 138, 180, &self.r.meta.to_string(), 46, 0xFCD34D, 2);
         let n = self.v.len() as i32;
@@ -360,11 +360,11 @@ impl Juega for Cifras {
         l.centrado(16, yc, w - 32, &t, k, if self.dicho == Some(false) { ROJO } else { TINTA }, 1);
         let yb = h - 66;
         match self.dicho {
-            Some(b) => { l.v.rotulo(40, yb + 8, if b { m.di("¡Conseguido!", "You did it!") } else { m.di("Se podía así.", "It could be done like this.") }, 20, if b { VERDE } else { ROJO }, 1); l.boton_lleno(w - 196, yb, 156, 42, m.di("Siguiente", "Next"), 17, if b { VERDE } else { m.color }, C_SIGUE); }
+            Some(b) => { l.v.rotulo(40, yb + 8, if b { m.di("¡Conseguido!", "You did it!", "Geschafft!") } else { m.di("Se podía así.", "It could be done like this.", "So wäre es gegangen.") }, 20, if b { VERDE } else { ROJO }, 1); l.boton_lleno(w - 196, yb, 156, 42, m.di("Siguiente", "Next", "Weiter"), 17, if b { VERDE } else { m.color }, C_SIGUE); }
             None => {
-                l.boton(40, yb, 150, 38, m.di("Deshacer", "Undo"), 15, GRIS, C_ATRAS);
-                l.boton(w - 230, yb, 190, 38, m.di("Ver la solución", "Show the solution"), 15, GRIS, C_RINDE);
-                if self.avisa { l.centrado(196, yb + 10, w - 432, m.di("Esa cuenta no sale entera", "That is not a whole number"), 14, ROJO, 1); }
+                l.boton(40, yb, 150, 38, m.di("Deshacer", "Undo", "Rückgängig"), 15, GRIS, C_ATRAS);
+                l.boton(w - 230, yb, 190, 38, m.di("Ver la solución", "Show the solution", "Lösung zeigen"), 15, GRIS, C_RINDE);
+                if self.avisa { l.centrado(196, yb + 10, w - 432, m.di("Esa cuenta no sale entera", "That is not a whole number", "Das ergibt keine ganze Zahl"), 14, ROJO, 1); }
             }
         }
     }
@@ -392,8 +392,16 @@ impl Juega for Cifras {
 struct Mecano { lec: usize, v: Vec<&'static str>, k: usize, puestas: Vec<char>, fallo: bool, letras: u32, fallos: u32, empieza: u64, fin: Option<(u32, u32, u32)> }
 const DEDOS: [u32; 9] = [0xDB2777, 0xEA580C, 0xCA8A04, 0x16A34A, 0x0891B2, 0x2563EB, 0x7C3AED, 0xBE123C, 0x64748B];
 /// Cómo sale lo que no está en una tecla a la vista: mayúsculas, tildes y signos.
-fn pista(c: char, es: bool) -> Option<&'static str> {
+fn pista(c: char, idi: Habla) -> Option<&'static str> {
+    let es = idi == Habla::Es;
     Some(match c {
+        c if idi == Habla::De => match c {
+            '?' => "? ist rechts neben der 0, mit Umschalt.",
+            '!' => "! ist auf der Taste 1, mit Umschalt.",
+            ':' | ';' => "Umschalt und der Punkt (:) oder das Komma (;).",
+            c if c.is_uppercase() => "Großbuchstabe: Halte Umschalt mit dem kleinen Finger der anderen Hand.",
+            _ => return None,
+        },
         'á' | 'é' | 'í' | 'ó' | 'ú' if es => "Tilde: pulsa la tecla ´ (a la derecha de la Ñ) y después la vocal.",
         'ü' if es => "Diéresis: Mayús y la tecla ´ (a la derecha de la Ñ), y después la u.",
         '¿' => "¿ está dos teclas a la derecha del 0, con Mayús.",
@@ -410,7 +418,7 @@ fn pista(c: char, es: bool) -> Option<&'static str> {
 }
 impl Mecano {
     fn nuevo(lec: usize, m: &mut Mando) -> Mecano {
-        let mut v = mecano(lec, m.es);
+        let mut v = mecano(lec, m.idi);
         if lec > 1 { m.azar.baraja(&mut v); }
         v.truncate(3);
         m.anota(&format!("mecano leccion {lec}: {}", v.join(" / ")));
@@ -424,10 +432,10 @@ impl Juega for Mecano {
         let n: Vec<String> = (1..=LECCIONES).map(|i| i.to_string()).collect();
         let n: Vec<&str> = n.iter().map(|x| x.as_str()).collect();
         pestanas(l, m, &n, self.lec - 1);
-        if let Some((e, ppm, por)) = self.fin { let t = if m.es { format!("{ppm} palabras por minuto\n{por} % de aciertos") } else { format!("{ppm} words per minute\n{por} % right") }; cartel(l, m, e, &t, if e >= 2 && self.lec < LECCIONES { m.di("Siguiente lección", "Next lesson") } else { m.di("Otra vez", "Again") }); return; }
+        if let Some((e, ppm, por)) = self.fin { let t = match m.idi { Habla::Es => format!("{ppm} palabras por minuto\n{por} % de aciertos"), Habla::En => format!("{ppm} words per minute\n{por} % right"), Habla::De => format!("{ppm} Wörter pro Minute\n{por} % richtig") }; cartel(l, m, e, &t, if e >= 2 && self.lec < LECCIONES { m.di("Siguiente lección", "Next lesson", "Nächste Lektion") } else { m.di("Otra vez", "Again", "Noch einmal") }); return; }
         l.tarjeta(16, 96, w - 32, h - 110, None);
-        let ayuda = self.toca().and_then(|c| pista(c, m.es));
-        l.centrado(16, 104, w - 32, ayuda.unwrap_or(m.di("Escribe sin mirar las teclas. Los índices descansan en la F y la J.", "Type without looking at the keys. Your index fingers rest on F and J.")), if w < 760 { 13 } else { 15 }, if ayuda.is_some() { m.color } else { SUAVE }, ayuda.is_some() as i32);
+        let ayuda = self.toca().and_then(|c| pista(c, m.idi));
+        l.centrado(16, 104, w - 32, ayuda.unwrap_or(m.di("Escribe sin mirar las teclas. Los índices descansan en la F y la J.", "Type without looking at the keys. Your index fingers rest on F and J.", "Tippe, ohne auf die Tasten zu schauen. Die Zeigefinger ruhen auf F und J.")), if w < 760 { 13 } else { 15 }, if ayuda.is_some() { m.color } else { SUAVE }, ayuda.is_some() as i32);
         // las frases: la que toca, en grande y de ancho fijo
         let largo = self.v.iter().map(|t| t.chars().count()).max().unwrap_or(1) as i32;
         let k = ((w - 80) * 10 / largo / 6).clamp(13, 27);
@@ -443,21 +451,22 @@ impl Juega for Mecano {
             }
         }
         // el teclado con los colores de los dedos
-        let filas: [&str; 4] = if m.es { ["1234567890", "qwertyuiop", "asdfghjklñ", "zxcvbnm,.-"] } else { ["1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./"] };
+        let filas: [&str; 4] = match m.idi { Habla::Es => ["1234567890", "qwertyuiop", "asdfghjklñ", "zxcvbnm,.-"], Habla::En => ["1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./"], Habla::De => ["1234567890ß", "qwertzuiopü", "asdfghjklöä", "yxcvbnm,.-"] };
         let y0 = 130 + 3 * (k * 3 / 2) + 6;
+        let largas = filas.iter().map(|f| f.chars().count()).max().unwrap_or(10) as i32;
         let kh = ((h - 26 - y0) / 5 - 5).clamp(18, 46);
-        let kw = ((w - 150) / 10 - 5).min(62);
+        let kw = ((w - 150) / largas - 5).min(62);
         let toca = self.toca();
         // las mayúsculas y las tildes, por su tecla
-        let base = toca.and_then(|c| if m.es { llana(&c.to_string()).chars().next() } else { c.to_lowercase().next() });
-        let x0 = (w - 10 * (kw + 5) - 40) / 2;
+        let base = toca.and_then(|c| if m.idi == Habla::Es { llana(&c.to_string()).chars().next() } else { c.to_lowercase().next() });
+        let x0 = (w - largas * (kw + 5) - 40) / 2;
         for (f, t) in filas.iter().enumerate() {
             for (i, c) in t.chars().enumerate() {
                 let (x, y) = (x0 + i as i32 * (kw + 5) + f as i32 * 13, y0 + f as i32 * (kh + 5));
-                let d = DEDOS[dedo(c).min(8)];
+                let d = DEDOS[dedo(c, m.idi).min(8)];
                 let es = base == Some(c);
                 l.marco(x, y, kw, kh, 6, if es { d } else { mezcla(0xFFFFFF, d, 36) }, d);
-                let s: String = c.to_uppercase().collect();
+                let s = if c == 'ß' { c.to_string() } else { c.to_uppercase().collect() };
                 let g = (kh * 5 / 10).min(20);
                 l.centrado(x, y + (kh - g) / 2 - 1, kw, &s, g, if es { 0xFFFFFF } else { TINTA }, 1);
                 if matches!(c, 'f' | 'j') { l.v.rect(x + kw / 2 - 6, y + kh - 5, 12, 2, if es { 0xFFFFFF } else { TINTA }); }
@@ -466,7 +475,7 @@ impl Juega for Mecano {
         let y = y0 + 4 * (kh + 5);
         let es = base == Some(' ');
         l.marco(x0 + 2 * (kw + 5), y, 6 * (kw + 5), kh.min(h - 22 - y), 6, if es { DEDOS[8] } else { mezcla(0xFFFFFF, DEDOS[8], 36) }, DEDOS[8]);
-        if self.empieza > 0 { let (p, a) = marca(self.letras, self.fallos, ahora_ms() - self.empieza); let t = if m.es { format!("{p} p/m   {a} %") } else { format!("{p} wpm   {a} %") }; l.v.rotulo(330.min(w / 2 - 60), 64, &t, 15, GRIS, 1); }
+        if self.empieza > 0 { let (p, a) = marca(self.letras, self.fallos, ahora_ms() - self.empieza); let t = match m.idi { Habla::Es => format!("{p} p/m   {a} %"), Habla::En => format!("{p} wpm   {a} %"), Habla::De => format!("{p} W/min   {a} %") }; l.v.rotulo(330.min(w / 2 - 60), 64, &t, 15, GRIS, 1); }
     }
     fn pulsa(&mut self, a: i32, m: &mut Mando) {
         if a >= A_CAMBIA { *self = Mecano::nuevo((a - A_CAMBIA) as usize + 1, m); }
@@ -499,7 +508,7 @@ struct Explorador { avisado: bool, mapa: Mapa, sitios: Vec<(String, f32, f32)>, 
 const VIAJES: usize = 8;
 impl Explorador {
     fn nuevo(espana: bool, m: &mut Mando) -> Explorador {
-        let mut v = geografia::sitios(espana, m.edad, m.es);
+        let mut v = geografia::sitios(espana, m.edad, m.idi);
         m.azar.baraja(&mut v);
         v.truncate(VIAJES);
         let e = Explorador { avisado: false, mapa: Mapa::nuevo(espana), sitios: v, k: 0, puntos: 0, dicho: None, fin: None };
@@ -521,16 +530,16 @@ impl Explorador {
 impl Juega for Explorador {
     fn dibuja(&mut self, l: &mut Lienzo, m: &Mando) {
         let (w, h) = (l.w, l.h);
-        pestanas(l, m, &[m.di("Mundo", "World"), m.di("España", "Spain")], self.mapa.espana as usize);
-        if let Some(e) = self.fin { let t = if m.es { format!("{} puntos de {}", self.puntos, self.sitios.len() * 100) } else { format!("{} points out of {}", self.puntos, self.sitios.len() * 100) }; cartel(l, m, e, &t, m.di("Otro viaje", "Another trip")); return; }
+        pestanas(l, m, &[m.di("Mundo", "World", "Welt"), m.di("España", "Spain", "Spanien")], self.mapa.espana as usize);
+        if let Some(e) = self.fin { let t = match m.idi { Habla::Es => format!("{} puntos de {}", self.puntos, self.sitios.len() * 100), Habla::En => format!("{} points out of {}", self.puntos, self.sitios.len() * 100), Habla::De => format!("{} von {} Punkten", self.puntos, self.sitios.len() * 100) }; cartel(l, m, e, &t, m.di("Otro viaje", "Another trip", "Neue Reise")); return; }
         let Some(s) = self.sitios.get(self.k) else { return };
         l.tarjeta(14, 96, w - 28, 44, None);
-        let t = match self.dicho { None => if m.es { format!("¿Dónde está {}?", s.0) } else { format!("Where is {}?", s.0) }, Some((_, km, p)) => if m.es { format!("{}: a unos {km} km. +{p} puntos", s.0) } else { format!("{}: about {km} km away. +{p} points", s.0) } };
+        let t = match self.dicho { None => match m.idi { Habla::Es => format!("¿Dónde está {}?", s.0), Habla::En => format!("Where is {}?", s.0), Habla::De => format!("Wo ist {}?", s.0) }, Some((_, km, p)) => match m.idi { Habla::Es => format!("{}: a unos {km} km. +{p} puntos", s.0), Habla::En => format!("{}: about {km} km away. +{p} points", s.0), Habla::De => format!("{}: etwa {km} km entfernt. +{p} Punkte", s.0) } };
         let mut k = 20;
         while k > 12 && ancho_rotulo(&t, k, 1) > w - 260 { k -= 1; }
         l.v.rotulo(30, 96 + (44 - k) / 2 - 1, &t, k, TINTA, 1);
         let r = format!("{} / {}    {}", self.k + 1, self.sitios.len(), self.puntos);
-        if self.dicho.is_some() { l.boton_lleno(w - 150, 101, 126, 34, m.di("Siguiente", "Next"), 15, m.color, 1); } else { l.v.rotulo(w - 32 - ancho_rotulo(&r, 16, 1), 109, &r, 16, GRIS, 1); }
+        if self.dicho.is_some() { l.boton_lleno(w - 150, 101, 126, 34, m.di("Siguiente", "Next", "Weiter"), 15, m.color, 1); } else { l.v.rotulo(w - 32 - ancho_rotulo(&r, 16, 1), 109, &r, 16, GRIS, 1); }
         self.mapa.dibuja(l, 14, 150, w - 28, h - 164);
         if !core::mem::replace(&mut self.avisado, true) { let p = self.mapa.punto((s.1, s.2)); m.anota(&format!("sitio {},{}", p.0 as i32, p.1 as i32)); }
         if let Some((g, ..)) = self.dicho { let (a, b) = (self.mapa.punto(g), self.mapa.punto((s.1, s.2))); l.v.trazo(a, b, 2.0, ROJO); self.mapa.chincheta(l, g, ROJO); self.mapa.chincheta(l, (s.1, s.2), VERDE); }
