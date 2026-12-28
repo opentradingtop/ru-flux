@@ -101,7 +101,7 @@ $(patsubst %,$(B)/rd/%,$(JSAPPS)): EXTRA := $(CBOBJ)
 $(patsubst %,$(B)/rd/%,$(JSAPPS)): $(CBOBJ)
 # Corola (apps web como programas del sistema): el motor es de Rust (rust/corola, en rust.mk), JavaScript lo pone Colibri y user/corola une
 # los dos (pega.c, y js/*.js con todo lo que ve la app), con la red, el sonido y los servicios del sistema
-COOBJ := $(patsubst %,$(B)/co/%.o,pega sonido red sis comun marco)
+COOBJ := $(patsubst %,$(B)/co/%.o,pega sonido red sis comun marco pagina)
 $(B)/co:
 	mkdir -p $@
 $(B)/co/app_js.h: $(wildcard user/corola/js/*.js) tools/junta_js.py | $(B)/co

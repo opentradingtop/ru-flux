@@ -6,7 +6,7 @@ import os, re, subprocess, sys
 out, q = sys.argv[1:3]; part = sys.argv[3] if len(sys.argv) > 3 else 'all'
 MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
 def fam_y(f): return MY + 42 + 28 * f + 14
-def app_y(f, i, n): y0 = max(42, min(42 + f * 28, MH - 6 - n * 28)); return MY + y0 + 28 * i + 14
+def app_y(f, i, n): r = MH - 6 - n * 28; y0 = max(2, r) if r < 42 else min(42 + f * 28, r); return MY + y0 + 28 * i + 14
 def menu(f, i, n): return ['click:50,782', 'sleep:0.6', f'move:100,{fam_y(f)}', 'sleep:0.5', f'move:350,{app_y(f, i, n)}', 'sleep:0.3', f'click:350,{app_y(f, i, n)}', 'sleep:2']
 s = ['wait:escritorio listo', 'wait:vfs: /sys', 'wait:red: IP', 'sleep:1']
 OX, OY = 88, 76

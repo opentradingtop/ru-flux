@@ -16,6 +16,7 @@ int quita(const char *r);
 extern int g_madre, g_hondo, g_sin_guiones;   /* si esta app es un marco de otra: la ventana de fuera, cuantas hay encima y si no se corren sus guiones */
 int marco_abierto(const char *a, char *ruta, int *w, int *h); void marco_cargado(void); void marco_suceso(const zevent *e); int marco_tecla(const zevent *e); void marcos_pinta(void); void marco_tic(void); void marcos_fin(void);
 int marco_abre(const char *s, long n, float w, float h, int sin); void marco_cierra(int i); void marco_mapa(int i, u32 mapa); void marco_mide(int i, float w, float h, float x, float y); void marco_raton(int i, int que, float x, float y, int b); void marco_rueda(int i, float x, float y, double dx, double dy); void marco_foco(int i); void marco_di(int i, const void *b, long n);
+int marco_abre_pagina(const char *u, const void *html, long n, float w, float h, int san); void marco_pasa(const char *cab, const char *b, long n); int marco_pasa_foco(const char *orden, const char *b, long n);
 extern int g_sis;   /* es una app de las que trae el sistema (el conversor): puede instalar y abrir en Firefox lo que hace */
 void sis_cierra(void); void sis_red(void); int dato_lee(const char *clave, char *o, int cap); void dato_pon(const char *clave, const char *v);
 int escribe_dato(const char *ruta, const void *b, long n); void crea_datos(void); void sis_sincro(int ya); void imprime_html(const char *s, long n);

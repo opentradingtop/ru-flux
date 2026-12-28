@@ -604,6 +604,7 @@ pub fn selector(at: &mut Atomos, s: &str) -> Option<Sel> {
                         "valid" | "in-range" => Cond::Valido,
                         "read-only" => Cond::SoloLee,
                         "open" => Cond::Attr(OPEN, 0, "".into(), false),
+                        "popover-open" => Cond::Attr(at.da("_pop"), 0, "".into(), false),
                         "first-of-type" => Cond::Nth(0, 1, false, true),
                         "last-of-type" => Cond::Nth(0, 1, true, true),
                         "nth-child" | "nth-last-child" | "nth-of-type" | "nth-last-of-type" => {

@@ -17,13 +17,14 @@ static file_t *getfd(u64 i) { return i < MAXFD ? cur->proc->fds[i] : 0; }
 u64 syscall_dispatch(regs_t *r) {
     SC_ARGS(r, a, b, c, d, e);
     if (SC_NUM(r) >= 95 && SC_NUM(r) <= 101 && sess_guest()) return E_ACCES; /* el invitado no accede a los discos en bruto */
+    if (jaula() && !jaula_llamada(SC_NUM(r), a)) return E_ACCES;   /* una pagina web: solo lo suyo (jaula.c) */
     switch (SC_NUM(r)) {
     case 0: proc_exit((int)a);
     case 1: yield(); return 0;
     case 2: msleep(a); return 0;
     case 3: return ticks * 1000 / HZ;
     case 4: { UCHK(a, 24); rtc_read((u32 *)a); return 0; }
-    case 5: { PATH(p, a); if (!sess_spawn_ok(p)) return E_ACCES; char ar[1024] = ""; if (b && user_str((char *)b, ar, 1024) < 0) return E_INVAL; return proc_spawn(p, ar); }
+    case 5: { char p[256]; if (user_str((const char *)a, p, 256) < 0) return E_INVAL; if (!jaula()) { int e_ = sess_path(p, 0); if (e_) return e_; } if (!sess_spawn_ok(p)) return E_ACCES; char ar[1024] = ""; if (b && user_str((char *)b, ar, 1024) < 0) return E_INVAL; if (jaula() && !jaula_lanza(p, ar)) return E_ACCES; return proc_spawn(p, ar); }
     case 6: if (a == 1 && cur->proc->pid != 1) return E_ACCES; return proc_kill(a);
     case 7: { UCHK(a, b * sizeof(zproc_t)); return proc_list((zproc_t *)a, b); }
     case 8: { UCHK(a, sizeof(zsys_t)); zsys_t *s = (zsys_t *)a; zproc_t t[64];
@@ -67,7 +68,7 @@ u64 syscall_dispatch(regs_t *r) {
     case 61: { FD(f, a); return sock_connect(f, b, c, d); }
     case 62: { FD(f, a); UCHK(b, c); return sock_send(f, (void *)b, c); }
     case 63: { FD(f, a); UCHK(b, c); return sock_recv(f, (void *)b, c, (int)d); }
-    case 64: { PATH(p, a); UCHK(b, 4); return net_dns(p, (u32 *)b); }
+    case 64: { char p[256]; if (user_str((const char *)a, p, 256) < 0) return E_INVAL; UCHK(b, 4); return net_dns(p, (u32 *)b); }
     case 65: return net_ping(a, b, c);
     case 66: UCHK(a, sizeof(znet_t)); return net_info((znet_t *)a);
     case 67: { FD(f, a); return sock_bind(f, b); }

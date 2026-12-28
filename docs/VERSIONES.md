@@ -3,6 +3,22 @@
 Las cifras están en `user/lib/version.h` (`RU_VERSION` la de Ru Flux, `ZZ_VERSION` la de ZunzúnOS de la que parte) y suben con cada actualización que se graba en la memoria USB o se publica.
 Se ve en Acerca de y en la primera línea del registro de arranque (y por tanto en `DIAGNOST.TXT`).
 
+## Sin publicar
+
+**Flamboyán, un navegador propio.** Pestañas, barra que busca y recuerda, bloqueo de rastreadores, permisos sitio a sitio, vista de lectura y pestañas privadas. La forma de
+trabajar se inspira en Firefox; el código es de aquí (Corola pinta, Colibrí ejecuta el JavaScript). Cada página corre en un proceso encerrado por el núcleo. Detalles y límites en `FLAMBOYAN.md`.
+
+- **Está en Inicio → Internet → Flamboyán**, en los PC de 64 bits. El navegador de antes y Firefox siguen igual, y un HTML se abre con doble clic con el mismo programa que antes;
+  Flamboyán sale en «Abrir con…».
+- **El motor**, también para las apps web instaladas: módulos de JavaScript como en los navegadores (lo exportado es la variable y no una copia, los que se importan uno al otro,
+  `await` fuera de una función, `import()` que falla), popovers, y las clases de SVG. Los guiones esperan a las hojas de estilo que vienen por la red.
+- **Fallo grave de antes, corregido (discos FAT, el de la memoria de arranque incluido)**: al guardar, crear o mover algo a una carpeta que ya no existe, el sistema apuntaba el
+  archivo nuevo en un sitio cualquiera del disco, a veces dentro de otro archivo; en las pruebas estropeó `KERNEL.BIN`, y lo que se movía se perdía. Pasaba, por ejemplo, al desinstalar una
+  app web abierta. Ahora da un error y no toca nada.
+- **Otro fallo de antes, corregido**: una función `async` que llamaba muy hondo, o que hacía maquetar, podía pasarse de su pila sin aviso.
+
+Pruebas nuevas: `tools/flamboyan_test.py`, `tools/carpeta_test.py` y las de `rust/navega` (dentro de `make rust-probar`). Solo se ha probado en QEMU, no en un equipo de verdad.
+
 ## Ru Flux 0.9.14 — 27/12/2026
 
 **Una memoria USB que se suelta ya no cierra nada.**

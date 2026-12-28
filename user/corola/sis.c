@@ -1,6 +1,7 @@
 /* Corola: lo que una app web le pide al sistema (Z.sis en JavaScript, pl_sis aqui): archivos, cuadros, red, camara, microfono, GPS,
    puerto serie, mandos, portapapeles, impresion, criptografia y grabaciones */
 #include "prog.h"
+#include "pagina.h"
 #include "ztls.h"
 #include "zcrypto.h"
 #define cb_mkstrn cb_str_utf8
@@ -130,7 +131,7 @@ static void imprime(Co *d) { IMP.d = d; zp_dialog(g_nom, imp_hace, 0); imp_suelt
 /* un documento que la app monta aparte para imprimirlo (window.open + document.write + print): sin guiones, con sus imagenes incrustadas */
 void imprime_html(const char *s, long n) { Co *d = co_nuevo(800, 600); if (!d) return; letras_en(d); co_html(d, s, n); co_cuadro(d, 0); fotos_en(d); imprime(d); co_fin(d); }
 /* ---------- la red, de vuelta ---------- */
-void sis_red(void) { rmsg *m; int k = 0; while (k++ < 200 && (m = red_saca())) { cbv v[5] = { cb_num(m->id), cb_num(m->que), CB_UNDEF, CB_UNDEF, CB_UNDEF }; int q = m->que;
+void sis_red(void) { rmsg *m; int k = 0; while (k++ < 200 && (m = red_saca())) { if (m->id < 0) { pag_red(m); red_libera(m); continue; } cbv v[5] = { cb_num(m->id), cb_num(m->que), CB_UNDEF, CB_UNDEF, CB_UNDEF }; int q = m->que;
         if (q == 1) { v[2] = cb_num(m->st); v[3] = cad(m->b); v[4] = cad(m->c ? m->c : ""); } else if (q == 2) v[2] = bytes(m->b, m->n); else if (q == 6) v[2] = m->st ? cb_mkstrn(JS, m->b, m->n) : bytes(m->b, m->n); else if (q == 7) { v[2] = cb_num(m->st); v[3] = cad(m->b); } else if (q > 3) v[2] = cad(m->b);
         ap_llama("red", 5, v); red_libera(m); } }
 static double gps_o[7]; static int gps_on, gps_hay; static u64 gps_t;
@@ -139,6 +140,7 @@ void sis_cierra(void) { marcos_fin(); cam_cierra(); if (mic) { z_rec_stop(); mic
 static cbv archivo(const char *r) { long n; void *b = z_readfile(r, &n); if (!b) return CB_NULL; cbv v = bytes(b, n); free(b); return v; }
 static cbv rutas(const char *s) { cb_obj *o = cb_new_array(JS, 0); while (*s) { const char *e = strchr(s, '\n'); int l = e ? (int)(e - s) : (int)strlen(s); if (l) cb_arr_push(JS, o, cb_mkstrn(JS, s, l)); s += l + (e != 0); } return cb_objv(o); }
 static cbv hace(const char *q, int argc, cbv *a) {
+    if (g_pagina) { cbv v; if (pag_sis(q, argc, a, &v)) return v; }   /* una pagina de Internet: lo que puede pedir esta en pagina.c */
     u64 m = 0; u8 *b; char r[420]; long n;
     /* lo que se pide muchas veces por segundo, primero */
     if (ES("mandos")) { z_joy_raw = 1; g_mandos = (u32)z_ms(); cb_obj *o = cb_new_array(JS, 0); for (int i = 0; i < 4 && g_mando[i].hay; i++) { struct mando *g = &g_mando[i]; cbv t[3], x[4], y[16]; x[0] = cb_num(g->x); x[1] = cb_num(g->y); x[2] = x[3] = cb_num(0); for (int j = 0; j < 12; j++) y[j] = cb_num(g->b >> j & 1); y[12] = cb_num(g->y < 0); y[13] = cb_num(g->y > 0); y[14] = cb_num(g->x < 0); y[15] = cb_num(g->x > 0); t[0] = cad("Mando USB"); t[1] = lista(4, x); t[2] = lista(16, y); cbv f = lista(3, t); cb_arr_push(JS, o, f); } return cb_objv(o); }

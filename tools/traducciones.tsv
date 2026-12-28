@@ -3371,3 +3371,141 @@ Quitado: no queda nada de él en el disco. El WiFi sigue hasta que se apague el 
 Ponerlo	-	Add it	Einrichten
 Se pone una vez, con el botón Ponerlo	-	It is added once, with the Add it button	Einmal einrichten, mit dem Knopf Einrichten
 Conecta el cable de red, o el móvil por USB, y prueba otra vez. También puedes bajarlo en otro equipo y elegirlo aquí.	-	Connect the network cable, or your phone over USB, and try again. You can also download it on another computer and choose it here.	Schließ das Netzwerkkabel oder das Handy per USB an und versuch es noch einmal. Du kannst die Datei auch auf einem anderen Rechner laden und hier auswählen.
+% está en la lista de los que siguen a la gente de una página a otra.	-	% is on the list of companies that follow people from one page to another.	% steht auf der Liste derer, die Menschen von einer Seite zur nächsten verfolgen.
+% ha contestado con un error y sin ninguna página.	-	% replied with an error and no page.	% hat mit einem Fehler und ohne Seite geantwortet.
+% manda de una dirección a otra sin acabar nunca. A veces se arregla borrando sus cookies, en el panel del escudo.	-	% keeps sending you from one address to another without end. Deleting its cookies, in the shield panel, sometimes fixes it.	% schickt endlos von einer Adresse zur nächsten. Manchmal hilft es, die Cookies der Website im Schild-Fenster zu löschen.
+% no contesta. Mira si la dirección está bien escrita y si hay conexión.	-	% is not answering. Check that the address is right and that you are connected.	% antwortet nicht. Prüfe, ob die Adresse stimmt und ob du verbunden bist.
+Abrir el enlace en otra pestaña	-	Open link in new tab	Link in neuem Tab öffnen
+Abrir el enlace en privado	-	Open link in private tab	Link in privatem Tab öffnen
+Abrir en otra pestaña	-	Open in new tab	In neuem Tab öffnen
+Abrir en privado	-	Open in private tab	In privatem Tab öffnen
+Abrir la imagen en otra pestaña	-	Open image in new tab	Bild in neuem Tab öffnen
+Abrir la última cerrada	-	Reopen closed tab	Geschlossenen Tab wieder öffnen
+Acerca de Flamboyán	-	About Flamboyán	Über Flamboyán
+Adelante	-	Forward	Vor
+Al abrir Flamboyán vuelven las pestañas de la última vez.	-	When Flamboyán opens, the tabs from last time come back.	Beim Öffnen von Flamboyán kommen die Tabs vom letzten Mal zurück.
+Al cerrar Flamboyán se borran las cookies y los datos de las páginas. Habrá que volver a entrar en cada cuenta.	-	When Flamboyán closes, the cookies and data of the pages are deleted. You will have to sign in to each account again.	Beim Schließen von Flamboyán werden Cookies und Daten der Seiten gelöscht. Du musst dich überall neu anmelden.
+Al cerrar las pestañas privadas se borran sus cookies y sus datos, y no se apunta nada en el historial. Quien lleva tu conexión y las páginas que visitas sí pueden verte.	-	When you close the private tabs, their cookies and data are deleted, and nothing is written to the history. Whoever runs your connection and the pages you visit can still see you.	Beim Schließen der privaten Tabs werden ihre Cookies und Daten gelöscht, und nichts kommt in den Verlauf. Dein Netzanbieter und die besuchten Seiten können dich trotzdem sehen.
+Algo dentro de	-	Something inside	Etwas in
+Algo ha fallado al pintarla. Las demás pestañas siguen bien.	-	Something failed while drawing it. The other tabs are fine.	Beim Zeichnen ist etwas schiefgegangen. Die anderen Tabs laufen weiter.
+Apuntar el historial	-	Keep history	Verlauf führen
+Atrás	-	Back	Zurück
+Ayer	-	Yesterday	Gestern
+Barra de marcadores	-	Bookmarks bar	Lesezeichenleiste
+Bloquear a los rastreadores	-	Block trackers	Tracker blockieren
+Borradas las cookies y los datos de este sitio	-	Cookies and data of this site deleted	Cookies und Daten dieser Website gelöscht
+Borrar la última hora	-	Delete the last hour	Letzte Stunde löschen
+Borrar las cookies y los datos de todos los sitios	-	Delete cookies and data of all sites	Cookies und Daten aller Websites löschen
+Borrar las cookies y los datos	-	Delete cookies and data	Cookies und Daten löschen
+Borrar lo de hoy	-	Delete today	Heute löschen
+Borrar todo	-	Delete all	Alles löschen
+Busca con % o escribe una dirección	-	Search with % or type an address	Mit % suchen oder Adresse eingeben
+Busca o escribe una dirección	-	Search or type an address	Suchen oder Adresse eingeben
+Buscador	-	Search engine	Suchmaschine
+Buscar aquí	-	Search here	Hier suchen
+Buscar con	-	Search with	Suchen mit
+Buscar en la página	-	Find in page	Auf der Seite suchen
+Cada página corre en un programa aparte y encerrado: aunque tuviera un fallo, no llega a tus archivos ni a las demás pestañas.	-	Each page runs in a separate, confined program: even if it had a flaw, it cannot reach your files or the other tabs.	Jede Seite läuft in einem eigenen, abgeschotteten Programm: Selbst bei einem Fehler kommt sie nicht an deine Dateien oder die anderen Tabs.
+Cerrar la pestaña	-	Close tab	Tab schließen
+Cerrar las demás	-	Close the others	Andere schließen
+Con la clave delante se busca una vez en otro: «@w flamboyán» busca en Wikipedia.	-	With the keyword first you search once somewhere else: “@w flamboyán” searches Wikipedia.	Mit dem Kürzel davor suchst du einmal woanders: „@w flamboyán“ sucht in Wikipedia.
+Conexión cifrada y certificado bueno	-	Encrypted connection and valid certificate	Verschlüsselte Verbindung und gültiges Zertifikat
+Da vueltas sin llegar	-	It goes round in circles	Es dreht sich im Kreis
+Datos guardados	-	Stored data	Gespeicherte Daten
+Debajo de la dirección.	-	Below the address.	Unter der Adresse.
+Descarga terminada	-	Download finished	Download fertig
+Duplicar la pestaña	-	Duplicate tab	Tab duplizieren
+El certificado de % no vale: puede haber caducado, ser de otro sitio o que alguien se haya puesto en medio para leer lo que escribes. Lo prudente es no seguir.	-	The certificate of % is not valid: it may have expired, belong to another site, or someone may have got in between to read what you type. The careful thing is not to go on.	Das Zertifikat von % ist ungültig: Es kann abgelaufen sein, zu einer anderen Website gehören, oder jemand liest dazwischen mit. Am sichersten ist es, nicht weiterzugehen.
+El certificado no vale: has entrado de todas formas	-	The certificate is not valid: you went in anyway	Das Zertifikat ist ungültig: Du bist trotzdem hinein
+El servidor ha dicho que no	-	The server said no	Der Server hat abgelehnt
+Elegir todo	-	Select all	Alles auswählen
+En esta página no hay un texto que leer	-	There is no article to read on this page	Auf dieser Seite gibt es keinen Text zum Lesen
+En la barra	-	On the bar	In der Leiste
+Entrar de todas formas	-	Go in anyway	Trotzdem öffnen
+Es demasiado grande	-	It is too big	Sie ist zu groß
+Es un rastreador	-	It is a tracker	Das ist ein Tracker
+Esa página no existe	-	That page does not exist	Diese Seite gibt es nicht
+Ese puerto no es de páginas	-	That port is not for pages	Dieser Port ist nicht für Seiten
+Eso no es una dirección	-	That is not an address	Das ist keine Adresse
+Esperando su turno	-	Waiting its turn	Wartet
+Esta página no deja que otras la enseñen dentro.	-	This page does not let others show it inside them.	Diese Seite lässt sich nicht in andere einbetten.
+Estás en privado	-	You are in private	Du bist privat unterwegs
+Flamboyán es el navegador de Ru Flux. El motor que pinta las páginas (Corola) y el JavaScript (Colibrí) están escritos para este sistema: no llevan código de ningún otro navegador.	-	Flamboyán is the Ru Flux browser. The engine that draws the pages (Corola) and the JavaScript (Colibrí) are written for this system: they carry no code from any other browser.	Flamboyán ist der Browser von Ru Flux. Die Engine, die die Seiten zeichnet (Corola), und das JavaScript (Colibrí) sind für dieses System geschrieben: ohne Code aus anderen Browsern.
+Flamboyán ha bloqueado un rastreador.	-	Flamboyán has blocked a tracker.	Flamboyán hat einen Tracker blockiert.
+Guardar en un archivo	-	Save to a file	In eine Datei speichern
+Hay descargas a medias. Si cierras, se pierden. ¿Cierro?	-	Some downloads are not finished. If you close, they are lost. Close?	Einige Downloads laufen noch. Beim Schließen gehen sie verloren. Schließen?
+Ir a la dirección	-	Go to the address	Zur Adresse
+Ir a la pestaña	-	Switch to tab	Zum Tab
+Ir al sitio	-	Go to the site	Zur Website
+La conexión no es de fiar	-	The connection is not trustworthy	Die Verbindung ist nicht vertrauenswürdig
+La dirección de % lleva a un puerto que usan otros servicios.	-	The address of % leads to a port used by other services.	Die Adresse von % führt zu einem Port, den andere Dienste nutzen.
+La dirección no vale	-	The address is not valid	Die Adresse ist ungültig
+La forma de trabajar se inspira en Firefox: pestañas, una barra que busca y recuerda, protección contra el rastreo de fábrica, permisos sitio a sitio, vista de lectura y ventanas privadas. No es Firefox ni tiene que ver con Mozilla.	-	The way it works is inspired by Firefox: tabs, a bar that searches and remembers, tracking protection out of the box, permissions site by site, reader view and private tabs. It is not Firefox and has nothing to do with Mozilla.	Die Arbeitsweise ist von Firefox inspiriert: Tabs, eine Leiste, die sucht und sich erinnert, Trackingschutz ab Werk, Rechte je Website, Leseansicht und private Tabs. Es ist nicht Firefox und hat nichts mit Mozilla zu tun.
+La protección está quitada	-	Protection is off	Der Schutz ist aus
+La página de % no cabe.	-	The page of % does not fit.	Die Seite von % passt nicht.
+La página se ha parado	-	The page has stopped	Die Seite wurde angehalten
+Las pestañas privadas no se apuntan nunca.	-	Private tabs are never written down.	Private Tabs werden nie aufgezeichnet.
+Lo que no hace	-	What it does not do	Was es nicht kann
+Lo que sale dentro de una página y es de otro sitio no puede guardar nada para reconocerte.	-	Things inside a page that come from another site cannot store anything to recognise you.	Was in einer Seite von einer anderen Website kommt, kann nichts speichern, um dich wiederzuerkennen.
+Los sitios que quieres tener a mano.	-	The sites you want at hand.	Die Websites, die du griffbereit haben willst.
+Marcador puesto en la barra	-	Bookmark added to the bar	Lesezeichen in die Leiste gesetzt
+Marcador quitado	-	Bookmark removed	Lesezeichen entfernt
+Marcadores guardados	-	Bookmarks saved	Lesezeichen gespeichert
+Marcadores nuevos	-	New bookmarks	Neue Lesezeichen
+Mira si está bien escrita.	-	Check that it is spelled right.	Prüfe, ob sie richtig geschrieben ist.
+No está	-	Not found	Nicht da
+No has descargado nada.	-	You have not downloaded anything.	Du hast nichts heruntergeladen.
+No hay marcadores. Se ponen con la estrella de la barra o con Ctrl+D.	-	There are no bookmarks. Add them with the star on the bar or with Ctrl+D.	Es gibt keine Lesezeichen. Setze sie mit dem Stern in der Leiste oder mit Strg+D.
+No hay memoria para abrir otra página	-	There is no memory to open another page	Kein Speicher für eine weitere Seite
+No hay nada apuntado.	-	Nothing written down.	Nichts aufgezeichnet.
+No se ha podido	-	It could not be done	Es ging nicht
+No se ha visto ningún rastreador	-	No trackers seen	Keine Tracker gesehen
+No se le pide nada a las empresas que te siguen de una página a otra.	-	Nothing is requested from the companies that follow you from page to page.	Von Firmen, die dich von Seite zu Seite verfolgen, wird nichts angefordert.
+No se puede abrir esta parte de la página.	-	This part of the page cannot be opened.	Dieser Teil der Seite lässt sich nicht öffnen.
+No se puede leer ese archivo	-	That file cannot be read	Diese Datei lässt sich nicht lesen
+No tiene WebGL, WebAssembly ni vídeo MP4 o WebM, y las webs muy grandes pueden verse mal o ir despacio. Para esas, en el menú está «Abrir en Firefox», si lo tienes instalado.	-	It has no WebGL, WebAssembly or MP4 and WebM video, and very large sites may look wrong or be slow. For those, the menu has “Open in Firefox”, if you have it installed.	Es hat kein WebGL, WebAssembly und kein MP4- oder WebM-Video, und sehr große Websites können falsch aussehen oder langsam sein. Dafür gibt es im Menü „In Firefox öffnen“, falls installiert.
+Nueva pestaña privada	-	New private tab	Neuer privater Tab
+Nueva pestaña	-	New tab	Neuer Tab
+Olvidado	-	Forgotten	Vergessen
+Olvidar los sitios al cerrar	-	Forget sites when closing	Websites beim Schließen vergessen
+Olvidar permisos, zooms y excepciones	-	Forget permissions, zooms and exceptions	Rechte, Zoom und Ausnahmen vergessen
+Otra vez	-	Again	Nochmal
+Pantalla completa: se sale con Esc o F11	-	Full screen: leave with Esc or F11	Vollbild: beenden mit Esc oder F11
+Para volver a cargar esta página hay que mandar otra vez los datos del formulario. ¿Los mando?	-	To reload this page the form data has to be sent again. Send it?	Zum Neuladen müssen die Formulardaten noch einmal gesendet werden. Senden?
+Parada	-	Stopped	Angehalten
+Parado por seguridad	-	Stopped for safety	Zur Sicherheit angehalten
+Pestaña privada	-	Private tab	Privater Tab
+Peticiones a rastreadores paradas	-	Tracker requests stopped	Tracker-Anfragen gestoppt
+Poner en la barra	-	Put on the bar	In die Leiste setzen
+Poner o quitar el marcador	-	Add or remove bookmark	Lesezeichen setzen oder entfernen
+Por dónde has pasado. Solo está en este equipo.	-	Where you have been. It is only on this computer.	Wo du warst. Nur auf diesem Rechner.
+Probar otra vez	-	Try again	Noch einmal versuchen
+Protección en este sitio	-	Protection on this site	Schutz auf dieser Website
+Página de la casa	-	Built-in page	Eigene Seite
+Quitar el marcador	-	Remove bookmark	Lesezeichen entfernen
+Recuperar las pestañas de la última vez	-	Restore the tabs from last time	Tabs vom letzten Mal wiederherstellen
+Se cierran las sesiones que tengas abiertas en las páginas. ¿Borro las cookies y los datos de todos los sitios?	-	You will be signed out of the pages. Delete the cookies and data of all sites?	Du wirst auf den Seiten abgemeldet. Cookies und Daten aller Websites löschen?
+Se guardan al tocarlos.	-	They are saved as you change them.	Sie werden beim Ändern gespeichert.
+Se guardan en Documentos, en la carpeta Descargas.	-	They are saved in Documents, in the Descargas folder.	Sie liegen unter Dokumente im Ordner Descargas.
+Se ha bloqueado una ventana	-	A window was blocked	Ein Fenster wurde blockiert
+Seguir donde lo dejé	-	Continue where I left off	Dort weitermachen, wo ich war
+Sin cifrar: otros pueden leer lo que escribas	-	Not encrypted: others can read what you type	Unverschlüsselt: Andere können mitlesen
+Sin cookies de terceros	-	No third-party cookies	Keine Cookies von Dritten
+Sin él las páginas van más deprisa, pero muchas no funcionan. Se puede quitar solo en un sitio, en el panel del escudo.	-	Without it pages are faster, but many do not work. You can turn it off for a single site, in the shield panel.	Ohne laufen Seiten schneller, aber viele funktionieren nicht. Im Schild-Fenster lässt es sich für eine einzelne Website abschalten.
+Traer de otro navegador	-	Import from another browser	Aus einem anderen Browser holen
+Un aparato de tu red, sin cifrar	-	A device on your network, not encrypted	Ein Gerät in deinem Netz, unverschlüsselt
+Una página de Internet ha querido entrar en %, que está en tu red. Si eras tú, escribe la dirección en la barra.	-	A page on the Internet tried to reach %, which is on your network. If it was you, type the address in the bar.	Eine Seite aus dem Internet wollte auf % zugreifen, das in deinem Netz steht. Warst du das, dann gib die Adresse in die Leiste ein.
+Vaciar la lista	-	Clear the list	Liste leeren
+Vacío: la de Flamboyán	-	Empty: Flamboyán's own	Leer: die von Flamboyán
+Ver todas	-	See all	Alle ansehen
+Vista de lectura	-	Reader view	Leseansicht
+apunta a un aparato de tu red	-	points to a device on your network	zeigt auf ein Gerät in deinem Netz
+avisos	-	notifications	Mitteilungen
+la dirección da vueltas sin llegar	-	the address goes round in circles	die Adresse dreht sich im Kreis
+la dirección no vale	-	the address is not valid	die Adresse ist ungültig
+no se puede escribir en el disco	-	cannot write to the disk	auf den Datenträger lässt sich nicht schreiben
+privado	-	private	privat
+quiere enseñarte avisos.	-	wants to show you notifications.	möchte dir Mitteilungen zeigen.
+quiere usar el micrófono.	-	wants to use the microphone.	möchte das Mikrofon benutzen.
+quiere usar la cámara.	-	wants to use the camera.	möchte die Kamera benutzen.
+¿Borro todo el historial?	-	Delete all the history?	Den ganzen Verlauf löschen?

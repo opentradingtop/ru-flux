@@ -49,7 +49,7 @@ enum {
 enum { O_ADD = 1, O_SUB, O_MUL, O_DIV, O_MOD, O_EXP, O_SHL, O_SAR, O_SHR, O_AND, O_OR, O_XOR, O_EQ, O_NE, O_SEQ, O_SNE,
        O_LT, O_GT, O_LE, O_GE, O_IN, O_INSTANCEOF, O_LAND, O_LOR, O_NULLISH, O_NOT, O_NEG, O_PLUS, O_BITNOT, O_TYPEOF, O_VOID,
        O_DELETE, O_INC, O_DEC, O_ASSIGN };
-enum { VK_VAR = 1, VK_LET, VK_CONST };
+enum { VK_VAR = 1, VK_LET, VK_CONST, VK_IMPORTADO = 6 };   /* (4 clase, 5 el nombre propio de una funcion) */
 enum { FK_ARROW = 1, FK_METHOD = 2, FK_GET = 4, FK_SET = 8, FK_CTOR = 16, FK_DERIVED = 32, FK_ASYNC = 64, FK_GEN = 128, FK_CLASS = 256,
        FK_STATIC = 512, FK_EXPR = 1024, FK_STRICT = 2048, FK_FIELDINIT = 4096 };
 struct node {
@@ -75,6 +75,7 @@ struct fninfo {
     const char *src; u32 src_start, src_end; const char *file;
     node *fields;                 /* clases: campos de instancia (N_MEMBERDEF) */
     int length;                   /* parametros antes del primero con valor por defecto */
+    cbv exports;                  /* un modulo: a donde van sus export (lo guarda vivo quien lo pidio) */
     int dentro;                   /* crea funciones o clases: su entorno puede sobrevivirle */
 };
 node *cb_parse(cb_rt *R, const char *src, long len, const char *file, int module, char *err, int ecap);
@@ -131,6 +132,8 @@ cbv cb_promise_new(cb_rt *R, cbv *resolve, cbv *reject);
 void cb_promise_settle(cb_rt *R, cbv p, int ok, cbv v);
 cbv cb_promise_resolve(cb_rt *R, cbv v);
 cbv cb_promise_then(cb_rt *R, cbv p, cbv onok, cbv onerr);
+int cb_es_vivo(cbv v); cbv cb_vivo_lee(cb_rt *R, cb_obj *g);   /* lo que exporta un modulo: se lee cada vez de su variable */
+int cb_promise_state(cb_rt *R, cbv p, cbv *v);   /* 0 en marcha, 1 cumplida, 2 fallida (y entonces ya cuenta como atendida); -1 si no es una promesa */
 cbv cb_gen_resume(cb_rt *R, cb_obj *g, int mode, cbv v);  /* mode 0 next, 1 throw, 2 return; devuelve {value,done} */
 extern cbv (*cb_import_hook)(cb_rt *R, cbv spec);
 cbv cb_ctor_this(cb_rt *R, cbv newtarget, cb_obj *defproto);   /* objeto nuevo con el prototipo de newtarget */
@@ -165,7 +168,7 @@ typedef struct cb_coro cb_coro;
 cb_coro *cb_coro_new(void (*fn)(void *), void *arg);
 int cb_coro_resume(cb_coro *c);        /* 1 si sigue suspendida, 0 si termino */
 void cb_coro_yield(void);
-void cb_coro_free(cb_coro *c);
+void cb_coro_free(cb_coro *c); int cb_coro_tramo(void (*fn)(void *), void *arg); long cb_coro_resto(const void *aqui);
 cb_coro *cb_coro_current(void);
 void cb_coro_free_all(void);
 

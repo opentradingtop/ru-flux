@@ -110,6 +110,7 @@ struct cb_rt {
     cbv nt;                               /* new.target de la llamada nativa en curso */
     void *curgen;                         /* generador o funcion async en curso */
     cbv exports;                          /* modulo en curso */
+    cbv espera;                           /* lo pone import_hook: el modulo pedido sigue en marcha (await fuera de una funcion) */
     cbv (*import_hook)(cb_rt *R, const char *spec, const char *base);   /* carga un modulo: devuelve su objeto de exportaciones */
     cbv (*falta)(cb_rt *R, cbv nombre);   /* una variable global que no existe: su valor, o CB_EMPTY si de verdad no esta */
     /* objetos que tambien viven por fuera (los nodos de un documento): gc_marca se llama cuando ya esta marcado todo lo demas, las veces que

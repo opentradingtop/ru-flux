@@ -46,6 +46,8 @@ details[open]>summary{list-style-type:disclosure-open}
 details:not([open])>:not(summary){display:none}
 dialog{display:none;position:absolute;left:0;right:0;width:fit-content;height:fit-content;margin:auto;border:solid;padding:1em;background:#fff;color:#000;max-width:calc(100% - 38px)}
 dialog[open]{display:block}
+[popover]{position:fixed;inset:0;width:fit-content;height:fit-content;margin:auto;border:solid;padding:.25em;overflow:auto;background:#fff;color:#000;z-index:2147483000}
+[popover]:not(:popover-open){display:none}
 dialog:modal{position:fixed;inset:0;max-height:calc(100% - 38px);overflow:auto}
 img,canvas,video,svg,iframe,object,embed,audio{display:inline-block}
 video{object-fit:contain}iframe{border:2px inset #808080}
