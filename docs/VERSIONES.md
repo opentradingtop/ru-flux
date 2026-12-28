@@ -3,6 +3,17 @@
 Las cifras están en `user/lib/version.h` (`RU_VERSION` la de Ru Flux, `ZZ_VERSION` la de ZunzúnOS de la que parte) y suben con cada actualización que se graba en la memoria USB o se publica.
 Se ve en Acerca de y en la primera línea del registro de arranque (y por tanto en `DIAGNOST.TXT`).
 
+## Ru Flux 0.9.15 — 28/12/2026
+
+**Guardar en una carpeta que ya no existe no estropea otros archivos.** Es la 0.9.14 con este arreglo y nada más; conviene ponerla cuanto antes.
+
+- **El fallo**, en los discos FAT (el de la memoria de arranque incluido): al guardar, crear o mover algo a una carpeta que ya no estaba, el sistema apuntaba el archivo nuevo en un
+  sitio cualquiera del disco, a veces dentro de otro archivo. En las pruebas estropeó `KERNEL.BIN`, y lo que se movía se perdía. Pasaba, por ejemplo, al desinstalar una app web abierta.
+  Ahora da un error y no toca nada. Los discos exFAT no lo tenían.
+- Esta versión evita que vuelva a pasar, pero no repara lo que ya estuviera estropeado. Al ponerla se cambian el núcleo y los programas del sistema; los archivos propios no.
+
+Prueba nueva: `tools/carpeta_test.py`. Probada en QEMU, no en un equipo de verdad.
+
 ## Ru Flux 0.9.14 — 27/12/2026
 
 **Una memoria USB que se suelta ya no cierra nada.**
