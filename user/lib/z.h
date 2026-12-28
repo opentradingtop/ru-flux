@@ -71,7 +71,7 @@ enum { K_ENTER = 0x28, K_ESC = 0x29, K_BS = 0x2A, K_TAB = 0x2B, K_F1 = 0x3A, K_F
 #define WF_PANEL 8
 #define WF_POPUP 16
 #define WF_LOCK 32
-#define WF_DENTRO 128   /* un trozo de otra ventana (la de fuera, en x): no sale en la pantalla; la de fuera recoge su imagen y le manda los sucesos con z_dentro */
+#define WF_DENTRO 128   /* un trozo de otra ventana (la de fuera, en x): no sale en la pantalla; la de fuera recoge su imagen y le manda los sucesos con z_dentro. En los EV_DENTRO que le llegan: x, la ventana; y, su programa */
 /* zwininfo.state: 1 minimizada, 2 maximizada, 4 pantalla completa, 0x100 con el foco y, con varios escritorios (Ru Flux): */
 #define WS_OTRO 0x200    /* en un escritorio que no se esta viendo */
 #define WS_FIJA 0x400    /* se ve en todos */
@@ -383,9 +383,12 @@ int z_http(const char *method, const char *url, const char *body, long bl, const
 int z_cookies_count(void); int z_cookies_clear(void); /* cookies del navegador */
 /* gestor de cookies: politica 0 todas, 1 solo del sitio visitado, 2 ninguna; regla por sitio 0 ninguna, 1 permitir, 2 bloquear (-1 = consultar) */
 int z_cookies_policy(int set); int z_cookies_rule(const char *dom, int set); void z_cookies_site(const char *host); int z_cookies_rejected(void); int z_cookies_list(char *o, int cap); int z_cookies_del(const char *regdom); const char *z_regdom(const char *h, char *o, int cap);
+const char *z_sitio(const char *h, char *o, int cap);   /* como z_regdom, pero en los alojamientos donde cada nombre es de una persona (algo.github.io) el sitio es el nombre entero */
+long z_http_fecha(const char *s);   /* una fecha de una cabecera, en segundos desde 1970; 0 si no se entiende */
 /* peticiones para APIs: cabeceras propias (lineas con \r\n), lectura progresiva (cb) y ventana viva (pump) */
 typedef struct { const char *hdrs; int (*cb)(const char *d, long n, void *ctx); int (*pump)(void *ctx); void *ctx; int timeout_ms;
-    void (*cab)(int estado, const char *cabeceras, void *ctx); } zhttp_opt;   /* con cab (las apps web): se avisa de las cabeceras, cb recibe la respuesta sea cual sea el estado, y no se añade nada que ya vaya en hdrs */
+    void (*cab)(int estado, const char *cabeceras, void *ctx);   /* con cab (las apps web): se avisa de las cabeceras, cb recibe la respuesta sea cual sea el estado, y no se añade nada que ya vaya en hdrs */
+    int gzip; int (*vale_ip)(u32 ip, void *ctx); } zhttp_opt;   /* gzip: con cab, admite la respuesta comprimida (llega entera al final). vale_ip: con la direccion ya averiguada y antes de conectar; 0 si no se puede ir */
 void z_http_raices(void);   /* lee los certificados raiz: antes de pedir cosas desde varios hilos */
 int z_http_ex(const char *method, const char *url, const char *body, long bl, const char *ctype, const zhttp_opt *o, char **out, long *len, zhttp_info *inf);
 /* descargar un archivo de tamano conocido (zbaja.c). Se rellena la primera linea; sigue() se llama a menudo y para si no devuelve 0 */

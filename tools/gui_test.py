@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Prueba las aplicaciones graficas a traves del menu Inicio."""
 import subprocess, sys
-FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
+FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor', 'flamboyan'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
 # ZZ_I386=1: sistema de 32 bits, sin Navegador JS, Consola JavaScript ni Nectar (el menu es mas corto)
 import os
 if os.environ.get('ZZ_I386'): FAM = [[b for b in l if b not in ('navjs', 'jsconsola', 'nectar', 'gps', 'camara', 'escaque', 'contactos', 'llavero', 'conversor')] for l in FAM if 'mates' not in l]
 def M(b):
     """Abre un programa desde el menu Inicio: familia y despues su subpersiana."""
     f = [i for i, l in enumerate(FAM) if b in l][0]; L = FAM[f]; i = L.index(b); MH = 42 + (len(FAM) + 3) * 28 + 14; MY = 800 - 36 - MH - 2
-    y0 = max(42, min(42 + f * 28, MH - 6 - len(L) * 28)); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
+    r = MH - 6 - len(L) * 28; y0 = max(2, r) if r < 42 else min(42 + f * 28, r); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
     return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}']
 out, mode = sys.argv[1], sys.argv[2]; qemu = sys.argv[3] if len(sys.argv) > 3 else ''
 APPS = ['rescate','files','discos','escritor','hoja','diapos','agenda','apps','term','editor','calc','paint','viewer','browser','player','sysmon','config','snake','mines','blocks','instalar']

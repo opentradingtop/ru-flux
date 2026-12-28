@@ -43,9 +43,9 @@ for f in ('casas.txt', 'rele.txt'):
 PUB = {'a': '198.51.100.10', 'b': '198.51.100.20', 'b2': '198.51.100.21', 'rele': '198.51.100.99'}
 for ip in PUB.values(): subprocess.run(['ip', 'addr', 'add', ip + '/32', 'dev', 'lo'], capture_output=True)
 MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
-FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
+FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor', 'flamboyan'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
 def M(b):
-    f = [i for i, l in enumerate(FAM) if b in l][0]; L = FAM[f]; i = L.index(b); y0 = max(42, min(42 + f * 28, MH - 6 - len(L) * 28)); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
+    f = [i for i, l in enumerate(FAM) if b in l][0]; L = FAM[f]; i = L.index(b); r = MH - 6 - len(L) * 28; y0 = max(2, r) if r < 42 else min(42 + f * 28, r); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
     return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:2']
 random.seed(7); FOTO = bytes(random.getrandbits(8) for _ in range(300 * 1024)); GRANDE = os.urandom(6 * 1024 * 1024)
 NOTA = 'Nota de prueba de la red local de ZunzunOS por Internet.\n'

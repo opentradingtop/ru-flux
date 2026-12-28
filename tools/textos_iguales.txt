@@ -89,3 +89,4 @@ tabla
 tan
 tgz
 txt
+JavaScript

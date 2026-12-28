@@ -5,7 +5,7 @@
 #define EN(t, c, n) _Static_assert(__builtin_offsetof(t, c) == n, #t "." #c ": cambialo tambien en rust/nucleo/c.rs")
 #define MIDE(t, n) _Static_assert(sizeof(t) == n, #t ": cambialo tambien en rust/nucleo/c.rs")
 EN(task_t, name, 16); EN(task_t, proc, 48); EN(task_t, fx, 608); EN(task_t, evh, 4720); EN(task_t, cpu_ticks, 4736); EN(task_t, segs, 4764); EN(task_t, ceder, 4766); EN(task_t, lx, 4768); EN(task_t, ru, 4776); MIDE(task_t, 4824);
-EN(proc_t, pid, 0); EN(proc_t, name, 4); EN(proc_t, cr3, 40); EN(proc_t, fds, 80); EN(proc_t, killed, 336); EN(proc_t, mem_pages, 1368); EN(proc_t, vr, 1400); EN(proc_t, lx, 2176); EN(proc_t, cpu_idos, 2184); EN(proc_t, fabrica, 2192); MIDE(proc_t, 2200);
+EN(proc_t, pid, 0); EN(proc_t, name, 4); EN(proc_t, cr3, 40); EN(proc_t, fds, 80); EN(proc_t, killed, 336); EN(proc_t, mem_pages, 1368); EN(proc_t, vr, 1400); EN(proc_t, lx, 2176); EN(proc_t, cpu_idos, 2184); EN(proc_t, fabrica, 2192); EN(proc_t, padre, 2196); MIDE(proc_t, 2200);
 MIDE(regs_t, 176); MIDE(zproc_t, 56);
 MIDE(mutex_t, 16); MIDE(inev_t, 20); MIDE(zevent_t, 32); MIDE(zwincfg_t, 32); MIDE(zwininfo_t, 112); MIDE(ztheme_t, 108);
 EN(zwininfo_t, canvas, 32); EN(zwininfo_t, title, 40); EN(zwininfo_t, pid, 104); EN(zwincfg_t, title, 24);

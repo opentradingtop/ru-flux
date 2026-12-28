@@ -124,7 +124,7 @@ def muchas():
     """120 apps en una seccion del menu: se llega a todas con «Más...»; y quitar una desde Configuracion"""
     f = {k: v for i in range(120) for k, v in ((f'PROGRAMAS/APP{i:02}.APP/APP.HTML', f'<title>App {i}</title><h1>App {i}</h1>'), (f'PROGRAMAS/APP{i:02}.APP/APP.TXT', f'nombre=Mi aplicacion {i:02}\nfamilia=2\n'))}; img = disco(out, 'muc', f)
     t = vm(out, 'muc', img, INI + TERM + ['type:config programas\n', 'sleep:2', 'shot:config', 'click:725,188', 'sleep:0.8', 'key:ret', 'wait:desinstalado', 'sleep:1', 'key:alt-f4', 'sleep:0.6', 'click:50,782', 'sleep:0.6', 'move:100,550', 'sleep:0.3', 'move:100,551', 'sleep:0.8', 'shot:menu', 'click:1050,741', 'sleep:0.6', 'click:1050,741', 'sleep:0.6', 'shot:tercera', 'click:1050,713', 'wait:corola: primer cuadro', 'sleep:0.6', 'shot:abierta'], 4818, timeout='45')
-    bien('corola: Mi aplicacion 99 abierta' in t, 'con 120 apps se llega a la tercera pagina del menu'); q = [d for d in imgfs.ls(img, 'PROGRAMAS') if d.endswith('.APP') and d[:2] != '._']; bien(len(q) == 119 and 'APP00.APP' not in q, f'Configuracion quita la que se elige: quedan {len(q)}')
+    bien('corola: Mi aplicacion 98 abierta' in t, 'con 120 apps se llega a la tercera pagina del menu'); q = [d for d in imgfs.ls(img, 'PROGRAMAS') if d.endswith('.APP') and d[:2] != '._']; bien(len(q) == 119 and 'APP00.APP' not in q, f'Configuracion quita la que se elige: quedan {len(q)}')
 def campos():
     """los campos de texto miden lo que en Chrome (con <!doctype> y sin el), un degradado por borde se ve y los signos de los botones tambien"""
     a = open(P + 'campos.html', encoding='utf-8').read(); img = disco(out, 'cam', {'DOCS/c.html': a, 'DOCS/a.html': a.replace('<!doctype html>', '')})

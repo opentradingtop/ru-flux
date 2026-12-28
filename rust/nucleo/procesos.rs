@@ -133,6 +133,10 @@ unsafe fn carga(img: &[u8], camino: &[u8], args: &[u8]) -> Result<i32, i32> {
         (*p).cr3 = cr3;
         pon_texto(&mut (*p).nombre, camino.rsplit(|b| *b == b'/').next().unwrap_or(camino));
         (*p).fabrica = (camino.strip_prefix(b"/rd/bin/").is_some_and(|r| !r.contains(&b'/'))) as i32;
+        if camino == b"/rd/bin/corola" && args.starts_with(b"pagina\t") {
+            (*p).fabrica = 2; // una página web, en su jaula
+        }
+        (*p).padre = pid_actual();
         pon_texto(&mut (*p).args, args);
         let paginas = h.mide.div_ceil(PAGINA);
         for i in 0..paginas {
@@ -284,6 +288,12 @@ pub extern "C" fn proc_kill(pid: i32) -> i32 {
     despierta_a_todos(p);
     0
 }
+/// Quien lanzó ese programa; 0 si ya no está.
+#[unsafe(no_mangle)]
+extern "C" fn proc_padre(pid: i32) -> i32 {
+    // SEGURIDAD: con el cerrojo, los de la lista siguen vivos.
+    lista(|l| l.p.iter().copied().find(|q| !q.is_null() && unsafe { (**q).pid } == pid).map_or(0, |p| unsafe { (*p).padre }))
+}
 /// El nombre (32) y el principio de los argumentos (32) de un programa, y si lo trae el sistema. -1 si ya no está.
 /// SEGURIDAD: sitio para los dos.
 #[unsafe(no_mangle)]
@@ -295,7 +305,7 @@ unsafe extern "C" fn proc_quien(pid: i32, nombre: *mut u8, args: *mut u8) -> i32
             core::ptr::copy_nonoverlapping((&raw const (*p).nombre).cast::<u8>(), nombre, 32);
             core::ptr::copy_nonoverlapping((&raw const (*p).args).cast::<u8>(), args, 32);
             args.add(31).write(0);
-            (*p).fabrica
+            ((*p).fabrica != 0) as i32
         }
     })
 }

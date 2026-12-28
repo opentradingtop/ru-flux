@@ -164,7 +164,7 @@ int proc_spawn(const char *path, const char *args) {
     proc_t *p = kzalloc(sizeof *p);
     if (!p || !(p->cr3 = vm_new_space())) { kfree(p); kfree(img); return E_NOMEM; }
     const char *n = strrchr(path, '/'); n = n ? n + 1 : path;
-    strncpy0(p->name, n, sizeof p->name); p->fabrica = !strncmp(path, "/rd/bin/", 8) && !strchr(path + 8, '/'); if (args) strncpy0(p->args, args, sizeof p->args);
+    strncpy0(p->name, n, sizeof p->name); p->fabrica = !strncmp(path, "/rd/bin/", 8) && !strchr(path + 8, '/'); if (args) strncpy0(p->args, args, sizeof p->args); if (es_pagina(path, p->args)) p->fabrica = JAULA; p->padre = cur && cur->proc ? cur->proc->pid : 0;
     u64 pages = ALIGN(h->memsz, PAGE) >> 12;
     for (u64 i = 0; i < pages; i++) {
         u64 pa = pmm_alloc();
@@ -215,6 +215,7 @@ void proc_exit(int code) {
     }
     task_exit();
 }
+int proc_padre(int pid) { u64 f = irq_save(); proc_t *p = proc_find(pid); int r = p ? p->padre : 0; irq_restore(f); return r; }
 int proc_kill(int pid) {
     proc_t *p = proc_find(pid);
     if (!p) return E_NOENT;

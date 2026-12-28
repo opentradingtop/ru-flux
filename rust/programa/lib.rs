@@ -14,6 +14,7 @@ pub use ru_sonido as sonido;
 pub use ru_vision as vision;
 pub mod archivos;
 pub mod camara;
+pub mod dentro;
 mod dibujo;
 pub mod hilos;
 pub mod microfono;

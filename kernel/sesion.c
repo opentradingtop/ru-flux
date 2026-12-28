@@ -116,6 +116,7 @@ static int under(const char *rest, const char *n) { int l = strlen(n); return ie
 /* el Llavero que trae el sistema, con el administrador; y el escritorio, que al cambiar el PIN cambia tambien el del llavero */
 static int del_llavero(void) { proc_t *p = cur->proc; return !p || (mode == 1 && (p->pid == 1 || (p->fabrica && !strcmp(p->name, "llavero")))); }
 int sess_path(char *p, int write) {
+    if (jaula() && !jaula_ruta(p, write)) return E_ACCES;   /* una pagina web solo ve lo suyo */
     /* el archivo del PIN, la ficha de la cara y las redes WiFi no son accesibles para ningun programa */
     { char t[256]; int k = 0;   /* t: la ruta sin "//", "/./" ni "/../", que llevan al mismo sitio (las carpetas de FAT tienen dentro "." y "..") */
       for (const char *q = p; *q;) { while (*q == '/') q++; int l = 0; while (q[l] && q[l] != '/') l++; if (!l) break;

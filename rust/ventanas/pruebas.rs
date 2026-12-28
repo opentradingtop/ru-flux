@@ -371,7 +371,14 @@ fn ventanas_de_dentro() {
     // se cierra uno: se avisa a la de fuera. Se cierra la de fuera: hay que cerrar los de dentro
     g.m.ev.clear();
     g.cierra(d3 as usize - 1);
-    assert_eq!(recados(&mut g), [(80, d3, FIN)]);
+    // la siguiente estrena su número: el aviso dice de qué programa era
+    let d4 = abre(&mut g, pedido(d2, 0, 50, 50, F_DENTRO), 10);
+    assert_eq!((d4, g.m.ev.last().map(|e| (e.1.x, e.1.y, e.1.tecla))), (d3, Some((d3, 9, FIN))));
+    g.presenta(d4 as usize - 1, 0, 0, 0, 0);
+    assert_eq!(g.m.ev.last().map(|e| (e.1.x, e.1.y, e.1.tecla)), Some((d3, 10, 0)));
+    assert_eq!(recados(&mut g), [(80, d3, FIN), (80, d4, 0)]);
+    g.cierra(d4 as usize - 1);
+    g.m.ev.clear();
     assert!(g.huerfana().is_none());
     g.cierra(m as usize - 1);
     assert_eq!(g.huerfana(), Some((d as usize - 1, 7)));

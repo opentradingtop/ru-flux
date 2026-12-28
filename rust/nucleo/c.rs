@@ -90,8 +90,10 @@ pub struct Proceso {
     pub lx: *mut c_void,
     /// Milisegundos de procesador de los hilos que ya han terminado.
     pub idos: u64,
-    /// Es de los que trae el sistema (`/rd/bin`), no uno de la memoria que se llame igual.
+    /// Es de los que trae el sistema (`/rd/bin`), no uno de la memoria que se llame igual; con un 2, además, una página web (`kernel/jaula.c`).
     pub fabrica: i32,
+    /// Quien lo lanzó.
+    pub padre: i32,
 }
 /// `zproc_t`
 #[repr(C)]
@@ -127,7 +129,7 @@ pub struct Arranque {
 const _: () = assert!(offset_of!(Tarea, nombre) == 16 && offset_of!(Tarea, proceso) == 48 && offset_of!(Tarea, fx) == 608 && offset_of!(Tarea, ev_lee) == 4720);
 const _: () = assert!(offset_of!(Tarea, tics) == 4736 && offset_of!(Tarea, con_bases) == 4764 && offset_of!(Tarea, ceder) == 4766 && offset_of!(Tarea, lazo) == 4776 && size_of::<Tarea>() == 4840);
 const _: () = assert!(offset_of!(Proceso, nombre) == 4 && offset_of!(Proceso, cr3) == 40 && offset_of!(Proceso, archivos) == 80 && offset_of!(Proceso, matado) == 336);
-const _: () = assert!(offset_of!(Proceso, paginas) == 1368 && offset_of!(Proceso, zonas) == 1400 && offset_of!(Proceso, lx) == 2176 && offset_of!(Proceso, idos) == 2184 && offset_of!(Proceso, fabrica) == 2192 && size_of::<Proceso>() == 2200);
+const _: () = assert!(offset_of!(Proceso, paginas) == 1368 && offset_of!(Proceso, zonas) == 1400 && offset_of!(Proceso, lx) == 2176 && offset_of!(Proceso, idos) == 2184 && offset_of!(Proceso, fabrica) == 2192 && offset_of!(Proceso, padre) == 2196 && size_of::<Proceso>() == 2200);
 const _: () = assert!(size_of::<Marco>() == 176 && size_of::<InfoProceso>() == 56);
 
 /// `zmount_t`: un disco montado, como lo da `vfs_mounts`.

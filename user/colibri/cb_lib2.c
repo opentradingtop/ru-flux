@@ -139,6 +139,7 @@ NF(job_reaction) {   /* argv[0] = [ok, err, resolve, reject], argv[1] = promesa 
     if (r == CB_EMPTY) { cbv e = cb_take_exc(R); if (cb_isfunc(rej)) cb_call_v(R, rej, CB_UNDEF, 1, &e); return CB_UNDEF; }
     if (cb_isfunc(res)) cb_call_v(R, res, CB_UNDEF, 1, &r); return CB_UNDEF; }
 static void mark_handled(cb_rt *R, cb_obj *p) { if (p->n2) return; p->n2 = 1; if (p->n1 == 2 && cb_isobj(unhandled)) { cb_obj *u = cb_o(unhandled); for (u32 i = 0; i < u->n1; i++) if (u->e[i] == cb_objv(p)) { u->e[i] = u->e[u->n1 - 1]; u->n1--; break; } } }
+int cb_promise_state(cb_rt *R, cbv v, cbv *x) { if (!cb_isobj(v) || cb_o(v)->cls != OC_PROMISE) return -1; cb_obj *p = cb_o(v); if (p->n1 == 2) mark_handled(R, p); if (x && p->n1) *x = p->v1; return (int)p->n1; }
 static void add_reaction(cb_rt *R, cb_obj *p, cbv ok, cbv err, cbv res, cbv rej) {
     mark_handled(R, p);
     if (p->n1) { cbv r[4] = { ok, err, res, rej }; cb_enqueue(R, cb_new_native(R, "", job_reaction, 2), cb_list_to_array(R, 4, r), cb_objv(p)); return; }

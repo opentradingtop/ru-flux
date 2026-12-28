@@ -3,20 +3,23 @@
 #include "z.h"
 #include "ztls.h"
 #include "red.h"
+#include "pagina.h"
 static volatile int llave; static void coge(void) { while (__sync_lock_test_and_set(&llave, 1)) z_yield(); } static void suelta(void) { __sync_lock_release(&llave); }
 static rmsg *cola, *colaf; static u64 mov;   /* mov: cuando se pidio o llego algo por ultima vez */
-static void deja(int id, int que, int st, const void *b, long n, const char *c) { rmsg *m = calloc(1, sizeof *m); if (!m) return; m->id = id; m->que = que; m->st = st; m->b = malloc(n + 1); if (m->b) { memcpy(m->b, b, n); m->b[n] = 0; m->n = n; } m->c = c ? strdup(c) : 0;
+#define deja red_deja
+#define campo red_campo
+#define quita_cab red_quita
+void deja(int id, int que, int st, const void *b, long n, const char *c) { rmsg *m = calloc(1, sizeof *m); if (!m) return; m->id = id; m->que = que; m->st = st; m->b = malloc(n + 1); if (m->b) { memcpy(m->b, b, n); m->b[n] = 0; m->n = n; } m->c = c ? strdup(c) : 0;
     coge(); if (colaf) colaf->sig = m; else cola = m; colaf = m; mov = z_ms(); suelta(); }
 rmsg *red_saca(void) { if (!cola) return 0; coge(); rmsg *m = cola; if (m) { cola = m->sig; if (!cola) colaf = 0; } suelta(); return m; }
 void red_libera(rmsg *m) { free(m->b); free(m->c); free(m); }
 /* ---------- peticiones ---------- */
-typedef struct pet { struct pet *sig; int id; char *met, *url, *cab; char *b; long n; volatile int corta; char dice[1100]; int va, hop, st; } pet;
 static pet *pend, *vivas; static int nhil, nlibre;
 static int sigue(void *c) { return ((pet *)c)->corta; }
-static const char *campo(const char *h, const char *k) { int l = strlen(k); for (const char *p = h; p && *p;) { if (!strncasecmp(p, k, l) && p[l] == ':') { p += l + 1; while (*p == ' ') p++; return p; } p = strchr(p, '\n'); if (p) p++; } return 0; }
+const char *campo(const char *h, const char *k) { int l = strlen(k); for (const char *p = h; p && *p;) { if (!strncasecmp(p, k, l) && p[l] == ':') { p += l + 1; while (*p == ' ') p++; return p; } p = strchr(p, '\n'); if (p) p++; } return 0; }
 static void cabeceras(int st, const char *h, void *c) { pet *p = c; p->st = st; p->va = st >= 300 && st < 400 && st != 304 && p->hop < 10 && campo(h, "location"); if (!p->va) deja(p->id, 1, st, h, strlen(h), p->url); }
 static int trozo(const char *d, long n, void *c) { pet *p = c; if (p->corta) return 1; if (!p->va) deja(p->id, 2, 0, d, n, 0); return 0; }
-static void quita_cab(char *h, const char *k) { char *p = (char *)campo(h, k); if (!p) return; while (p > h && p[-1] != '\n') p--; char *e = strchr(p, '\n'); if (e) memmove(p, e + 1, strlen(e + 1) + 1); else *p = 0; }
+void quita_cab(char *h, const char *k) { char *p = (char *)campo(h, k); if (!p) return; while (p > h && p[-1] != '\n') p--; char *e = strchr(p, '\n'); if (e) memmove(p, e + 1, strlen(e + 1) + 1); else *p = 0; }
 static void sitio_de(const char *u, char *o, int n) { const char *p = strstr(u, "://"); int k = 0; for (p = p ? p + 3 : u; *p && !strchr("/?#", *p) && k < n - 1; p++) o[k++] = *p; o[k] = 0; }
 /* une una direccion relativa con la de partida */
 void red_une(const char *base, const char *r, char *o, int cap) {
@@ -34,9 +37,10 @@ static void hace(pet *p) {
     if (!p->corta) { if (e) deja(p->id, 4, e, z_http_err(e), strlen(z_http_err(e)), 0); else deja(p->id, 3, 0, "", 0, 0); } free(inf); }
 static void obrero(void *x) { (void)x;
     for (;;) { coge(); pet *p = pend; if (p) { pend = p->sig; p->sig = vivas; vivas = p; nlibre--; } suelta(); if (!p) { z_sleep(z_ms() - mov < 3000 ? 4 : 50); continue; }
-        if (!p->corta) hace(p); coge(); for (pet **q = &vivas; *q; q = &(*q)->sig) if (*q == p) { *q = p->sig; break; } nlibre++; mov = z_ms(); suelta(); free(p->met); free(p->url); free(p->cab); free(p->b); free(p); } }
-int red_pide(int id, const char *met, const char *url, const char *cab, const void *b, long n) {
-    z_http_raices(); pet *p = calloc(1, sizeof *p); if (!p) return 0; p->id = id; p->met = strdup(met); p->url = strdup(url); long l = strlen(cab); p->cab = malloc(l + 3); memcpy(p->cab, cab, l + 1); if (l && p->cab[l - 1] != '\n') strcpy(p->cab + l, "\r\n");
+        if (!p->corta) { if (g_pagina) pag_pide(p); else hace(p); } coge(); for (pet **q = &vivas; *q; q = &(*q)->sig) if (*q == p) { *q = p->sig; break; } nlibre++; mov = z_ms(); suelta(); free(p->met); free(p->url); free(p->cab); free(p->b); free(p); } }
+int red_pide(int id, const char *met, const char *url, const char *cab, const void *b, long n) { return red_pide_de(id, met, url, cab, b, n, 0, 0, 0); }
+int red_pide_de(int id, const char *met, const char *url, const char *cab, const void *b, long n, int modo, int cred, int redir) {
+    z_http_raices(); pet *p = calloc(1, sizeof *p); if (!p) return 0; p->id = id; p->modo = modo; p->cred = cred; p->redir = redir; p->met = strdup(met); p->url = strdup(url); long l = strlen(cab); p->cab = malloc(l + 3); memcpy(p->cab, cab, l + 1); if (l && p->cab[l - 1] != '\n') strcpy(p->cab + l, "\r\n");
     if (b) { p->b = malloc(n + 1); memcpy(p->b, b, n); p->n = n; } coge(); pet **q = &pend; int k = 1; while (*q) { q = &(*q)->sig; k++; } *q = p; mov = z_ms(); int mas = k > nlibre && nhil < 8; if (mas) { nhil++; nlibre++; } suelta(); if (mas && z_thread(obrero, 0, 262144) < 0) { coge(); nhil--; nlibre--; suelta(); return nhil > 0; } return 1; }
 void red_corta(int id) { coge(); for (pet *p = pend; p; p = p->sig) if (p->id == id) p->corta = 1; for (pet *p = vivas; p; p = p->sig) if (p->id == id) p->corta = 1; suelta(); }
 /* ---------- WebSocket ---------- */
@@ -61,10 +65,10 @@ void red_sha1(const u8 *d, u64 n, u8 *o) {
 static void b64(const u8 *d, int n, char *o) { static const char T[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; for (int i = 0; i < n; i += 3) { u32 v = d[i] << 16 | (i + 1 < n ? d[i + 1] << 8 : 0) | (i + 2 < n ? d[i + 2] : 0); *o++ = T[v >> 18]; *o++ = T[v >> 12 & 63]; *o++ = i + 1 < n ? T[v >> 6 & 63] : '='; *o++ = i + 2 < n ? T[v & 63] : '='; } *o = 0; }
 static long ahora_num(void) { u32 t[6]; z_time(t); return (long)t[5] * 10000000000L + (long)t[4] * 100000000L + (long)t[3] * 1000000L + t[2] * 10000 + t[1] * 100 + t[0]; }
 static int ws_abre(ws *w, char *prot) {   /* 0 si se ha abierto */
-    u32 ip; if (z_dns(w->host, &ip)) return -1; w->s = z_socket(1); if (w->s < 0) return -1; if (z_connect(w->s, ip, w->port, 10000)) return -1;
+    u32 ip; if (z_dns(w->host, &ip)) return -1; if (g_pagina && !pag_vale_ip(ip, w->port)) return -1; w->s = z_socket(1); if (w->s < 0) return -1; if (z_connect(w->s, ip, w->port, 10000)) return -1;
     if (w->tls) { ztls *t = calloc(1, sizeof *t); if (!t) return -1; t->io = w; t->snd = ws_snd; t->rcv = ws_rcv; t->alloc = pide_mem; t->free_ = free; w->t = t; if (tls_handshake(t, w->host, ahora_num()) || t->cert_status) return -1; }
     u8 k[16], h[20]; char kb[32], ac[64], vale[40]; zc_random(k, 16); b64(k, 16, kb); snprintf(ac, 64, "%s258EAFA5-E914-47DA-95CA-C5AB0DC85B11", kb); red_sha1((u8 *)ac, strlen(ac), h); b64(h, 20, vale);
-    sb_t r = {0}; sb_f(&r, "GET %s HTTP/1.1\r\nHost: %s", w->ruta, w->host); if (w->port != (w->tls ? 443 : 80)) sb_f(&r, ":%d", w->port); sb_f(&r, "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nOrigin: %s://%s\r\nUser-Agent: Mozilla/5.0 Corola\r\n", kb, w->tls ? "https" : "http", w->host); if (w->prot[0]) sb_f(&r, "Sec-WebSocket-Protocol: %s\r\n", w->prot); sb_s(&r, "\r\n");
+    sb_t r = {0}; sb_f(&r, "GET %s HTTP/1.1\r\nHost: %s", w->ruta, w->host); if (w->port != (w->tls ? 443 : 80)) sb_f(&r, ":%d", w->port); sb_f(&r, "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n", kb); if (g_pagina) pag_ws_cab(&r, w->host, w->ruta, w->tls); else sb_f(&r, "Origin: %s://%s\r\nUser-Agent: Mozilla/5.0 Corola\r\n", w->tls ? "https" : "http", w->host); if (w->prot[0]) sb_f(&r, "Sec-WebSocket-Protocol: %s\r\n", w->prot); sb_s(&r, "\r\n");
     int e = ws_manda(w, r.p, r.n); free(r.p); if (e) return -1; char b[8192]; int n = 0; while (n < 8190) { if (ws_lee(w, b + n, 1)) return -1; n++; if (n > 3 && !memcmp(b + n - 4, "\r\n\r\n", 4)) break; } b[n] = 0;
     const char *sp = strchr(b, ' '), *a = campo(b, "sec-websocket-accept"), *p = campo(b, "sec-websocket-protocol"); if (!sp || atoi(sp + 1) != 101 || !a || strncmp(a, vale, 28)) return -1; prot[0] = 0; if (p) { int i = 0; while (p[i] && p[i] != '\r' && i < 99) { prot[i] = p[i]; i++; } prot[i] = 0; } return 0; }
 static void ws_hilo(void *x) { ws *w = x; char prot[100]; int cod = 1006; char razon[128] = ""; u8 *acc = 0; long an = 0; int aop = 0;

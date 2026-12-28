@@ -3,7 +3,7 @@ const ilegal = () => { throw new TypeError('Illegal constructor'); };
 class Node extends EventTarget {
   constructor() { super(); ilegal(); }
   get ownerDocument() { return this === doc ? null : doc; }
-  get baseURI() { return W.location.href; }
+  get baseURI() { return doc._base || W.location.href; }
   hasChildNodes() { return this.firstChild !== null; }
   replaceChild(n, v) { if (v.parentNode !== this) throw falla('NotFoundError', "Failed to execute 'replaceChild' on 'Node': The node to be replaced is not a child of this node."); if (n === v) return v; this.insertBefore(n, v); this.removeChild(v); return v; }
   getRootNode() { return Z.cima(this); }
@@ -106,7 +106,12 @@ class HTMLElement extends Element {
   get dir() { return this.getAttribute('dir') || ''; } set dir(v) { this.setAttribute('dir', v); }
   focus(o) { enfoca(this, false, o && o.preventScroll); } blur() { if (doc.activeElement === this) enfoca(null); }
   click() { if (Z.desactivado(this)) return; clicDe(this, 0, 0, {}); }
-  showPopover() { this.setAttribute('_pop', ''); this.style.display = 'block'; } hidePopover() { this.style.display = 'none'; } togglePopover() { if (this.style.display === 'block') this.hidePopover(); else this.showPopover(); }
+  get popover() { const v = this.getAttribute('popover'); return v === null ? null : /^(manual|hint)$/i.test(v) ? v.toLowerCase() : v && !/^auto$/i.test(v) ? 'manual' : 'auto'; } set popover(v) { if (v === null || v === undefined) this.removeAttribute('popover'); else this.setAttribute('popover', v); }
+  _popover(abre) {   // los de tipo auto se cierran unos a otros, menos el que lleva dentro al que se abre
+    if (this.popover === null) throw falla('NotSupportedError', 'Not supported on elements that do not have a valid value for the popover attribute.'); if (this.hasAttribute('_pop') === abre) return; const [a, b] = abre ? ['closed', 'open'] : ['open', 'closed'];
+    if (suceso(this, ToggleEvent, 'beforetoggle', { oldState: a, newState: b, cancelable: abre }).defaultPrevented && abre) return; if (abre && this.popover === 'auto') cierraPopovers(this);
+    this.toggleAttribute('_pop', abre); if (abre) { const f = this.querySelector('[autofocus]'); if (f) f.focus(); } tarea(() => suceso(this, ToggleEvent, 'toggle', { oldState: a, newState: b })); }
+  showPopover() { this._popover(true); } hidePopover() { this._popover(false); } togglePopover(f) { const v = typeof f === 'boolean' ? f : f && typeof f.force === 'boolean' ? f.force : !this.hasAttribute('_pop'); this._popover(v); return this.hasAttribute('_pop'); }
   attachInternals() { return {}; }
 }
 const refleja = (C, s, clase, vale) => { for (const x of s.split(' ')) { const [p, a] = x.split(':'); Z.refleja(C.prototype, p, a || p.toLowerCase(), clase, vale); } };
@@ -183,7 +188,7 @@ conSeleccion(HTMLInputElement); conSeleccion(HTMLTextAreaElement);
 elem('HTMLOutputElement', 'output', class extends HTMLElement { get value() { return this.textContent; } set value(v) { this.textContent = v; } });
 const CAMPOS = 'input,select,textarea,button,fieldset,output';
 const HTMLFormElement = elem('HTMLFormElement', 'form', class extends HTMLElement {
-  get elements() { const v = [...this.querySelectorAll(CAMPOS)]; if (this.id) for (const e of doc.querySelectorAll(`[form="${CSS.escape(this.id)}"]`)) if (!v.includes(e)) v.push(e); const l = lista(v); for (const e of v) for (const k of [e.name, e.id]) if (k && !(k in l)) { const g = v.filter(x => x.name === k); Object.defineProperty(l, k, { value: g.length > 1 ? Object.defineProperty(lista(g), 'value', { get: () => (g.find(x => x.checked) || { value: '' }).value }) : e, configurable: true }); } return l; }
+  get elements() { const v = [...this.querySelectorAll(CAMPOS)]; if (this.id) for (const e of doc.querySelectorAll(`[form="${CSS.escape(this.id)}"]`)) if (!v.includes(e)) v.push(e); const l = lista([...v]); for (const e of v) for (const k of [e.name, e.id]) if (k && !(k in l)) { const g = v.filter(x => x.name === k); Object.defineProperty(l, k, { value: g.length > 1 ? Object.defineProperty(lista(g), 'value', { get: () => (g.find(x => x.checked) || { value: '' }).value }) : e, configurable: true }); } return l; }
   get length() { return this.elements.length; }
   submit() { enviaForm(this, null); } requestSubmit(b) { pideEnvio(this, b || null); }
   reset() { if (suceso(this, Event, 'reset', { bubbles: true, cancelable: true }).defaultPrevented) return; for (const e of this.elements) { const t = e.localName; if (t === 'input') { if (e.type === 'checkbox' || e.type === 'radio') e.checked = e.defaultChecked; else if (e.type === 'file') e._pon([]); else e.value = e.defaultValue; } else if (t === 'textarea') e.value = e.defaultValue; else if (t === 'select') { const o = Z.opciones(e)[1]; const d = [...o].find(x => x.defaultSelected); Z.elige(e, d || o[0] || null); } } }
@@ -209,7 +214,7 @@ elem('HTMLStyleElement', 'style', class extends HTMLElement { get sheet() { retu
 elem('HTMLScriptElement', 'script', class extends HTMLElement { get text() { return this.textContent; } set text(v) { this.textContent = v; } static supports(t) { return t === 'classic' || t === 'module'; } }); refleja(C.HTMLScriptElement, 'type charset crossOrigin integrity', 0, ''); refleja(C.HTMLScriptElement, 'async defer noModule', 1); deUrl(C.HTMLScriptElement, 'src');
 refleja(C.HTMLMetaElement, 'name content httpEquiv:http-equiv', 0, ''); refleja(C.HTMLTrackElement, 'src kind srclang label', 0, '');
 elem('HTMLTemplateElement', 'template', class extends HTMLElement { get content() { if (!this._c) { const f = doc.createDocumentFragment(); while (this.firstChild) f.appendChild(this.firstChild); Object.defineProperty(this, '_c', { value: f, configurable: true }); } return this._c; } get innerHTML() { const d = doc.createElement('div'); d.appendChild(this.content.cloneNode(true)); return d.innerHTML; } set innerHTML(v) { this.content.replaceChildren(trozoDe(v)); } });
-elem('HTMLIFrameElement', 'iframe', class extends HTMLElement { get contentWindow() { return ventanaMarco(this); } get contentDocument() { const s = this.getAttribute('sandbox'); return s === null && this.isConnected ? ventanaMarco(this).document : null; } }); refleja(C.HTMLIFrameElement, 'srcdoc allow name sandbox loading', 0, ''); deUrl(C.HTMLIFrameElement, 'src'); elem('HTMLObjectElement', 'object'); elem('HTMLEmbedElement', 'embed'); deUrl(C.HTMLEmbedElement, 'src');
+elem('HTMLIFrameElement', 'iframe', class extends HTMLElement { get contentWindow() { return ventanaMarco(this); } get contentDocument() { const s = this.getAttribute('sandbox'); if (s !== null || !this.isConnected) return null; const v = ventanaMarco(this); return v._lejos ? null : v.document; } }); refleja(C.HTMLIFrameElement, 'srcdoc allow name sandbox loading', 0, ''); deUrl(C.HTMLIFrameElement, 'src'); elem('HTMLObjectElement', 'object'); elem('HTMLEmbedElement', 'embed'); deUrl(C.HTMLEmbedElement, 'src');
 // tablas
 const filasDe = t => lista([...t.querySelectorAll('tr')].filter(r => r.closest('table') === t || r.parentNode === t));
 const conFilas = { insertRow(i = -1) { const r = doc.createElement('tr'), v = this.rows; if (i < 0 || i >= v.length) { let b = this; if (this.localName === 'table') { b = v.length ? v[v.length - 1].parentNode : this.tBodies[0]; if (!b) { b = doc.createElement('tbody'); this.appendChild(b); } } b.appendChild(r); } else v[i].before(r); return r; }, deleteRow(i) { const v = this.rows; v[i < 0 ? v.length - 1 : i].remove(); } };
@@ -224,11 +229,12 @@ for (const n of ['indexOf', 'map', 'filter', 'some', 'every', 'find', 'reduce', 
 Object.defineProperty(NodeList.prototype, 'indexOf', { value: Array.prototype.indexOf, configurable: true });
 
 // ---------------- document ----------------
+const tituloDe = d => { const t = d.querySelector('title'); return t ? t.textContent.trim().replace(/\s+/g, ' ') : ''; }, ponTitulo = (d, v) => { let t = d.querySelector('title'); if (!t) { t = d.createElement('title'); (d.head || d.documentElement).append(t); } t.textContent = v; if (!PAG) Z.sis('titulo', String(v)); };
 class Document extends Node {
   get documentElement() { return this.firstElementChild; } get defaultView() { return this === doc ? W : null; } get URL() { return W.location.href; } get documentURI() { return this.URL; } get location() { return W.location; } set location(v) { W.location = v; }
   get body() { return this === doc ? Z.cuerpo() : this.querySelector('body'); } set body(v) { const b = this.body; if (b) b.replaceWith(v); else this.documentElement.append(v); } get head() { return this.querySelector('head'); }
-  get title() { const t = this.querySelector('title'); return t ? t.textContent.trim().replace(/\s+/g, ' ') : ''; } set title(v) { let t = this.querySelector('title'); if (!t) { t = this.createElement('title'); (this.head || this.documentElement).append(t); } t.textContent = v; Z.sis('titulo', String(v)); }
-  get characterSet() { return 'UTF-8'; } get charset() { return 'UTF-8'; } get contentType() { return 'text/html'; } get compatMode() { return 'CSS1Compat'; } get doctype() { return { name: 'html', publicId: '', systemId: '', nodeType: 10 }; } get referrer() { return ''; } get domain() { return ''; } get lastModified() { return ''; }
+  get title() { return tituloDe(this); } set title(v) { ponTitulo(this, v); }
+  get characterSet() { return 'UTF-8'; } get charset() { return 'UTF-8'; } get contentType() { return 'text/html'; } get compatMode() { return 'CSS1Compat'; } get doctype() { return { name: 'html', publicId: '', systemId: '', nodeType: 10 }; } get referrer() { return PAG ? PAG.ref : ''; } get domain() { return PAG ? PAG.u.hostname : ''; } set domain(v) {} get lastModified() { return ''; }
   get cookie() { return galletas(); } set cookie(v) { galletas(v); }
   get activeElement() { return conFoco && conFoco.isConnected ? conFoco : this.body; } hasFocus() { return conVentana; }
   get hidden() { return !aLaVista; } get visibilityState() { return aLaVista ? 'visible' : 'hidden'; } get webkitHidden() { return !aLaVista; }
@@ -280,8 +286,11 @@ const CSS = W.CSS = { escape: s => String(s).replace(/[\0-\x1f\x7f]|^-?\d|^-$|[^
 // la clase de cada nodo nuevo
 const protoDe = (tag, svg, tipo) => {
   if (tipo === 3) return Text.prototype; if (tipo === 8) return Comment.prototype; if (tipo === 9) return HTMLDocument.prototype; if (tipo === 11) return DocumentFragment.prototype;
-  if (svg) return (tag === 'svg' ? SVGSVGElement : /^(path|rect|circle|ellipse|line|poly.*|text|tspan|g|use|image|a)$/.test(tag) ? SVGGraphicsElement : SVGElement).prototype;
+  if (svg) return (deSvg[tag] || SVGElement).prototype;
   return (Object.prototype.hasOwnProperty.call(deTag, tag) ? deTag[tag] : tag.includes('-') || !/^(abbr|address|article|aside|b|bdi|bdo|big|center|cite|code|dd|dfn|dt|em|figcaption|figure|footer|header|hgroup|i|kbd|main|mark|nav|noscript|rp|rt|ruby|s|samp|search|section|small|strong|sub|summary|sup|u|var|wbr)$/.test(tag) ? C.HTMLUnknownElement : HTMLElement).prototype;
 };
-class SVGGraphicsElement extends SVGElement {} class SVGSVGElement extends SVGGraphicsElement {} class SVGPathElement extends SVGGraphicsElement {}
+class SVGGraphicsElement extends SVGElement {} class SVGSVGElement extends SVGGraphicsElement {} class SVGGeometryElement extends SVGGraphicsElement {} class SVGPathElement extends SVGGeometryElement {} class SVGTextElement extends SVGGraphicsElement {} class SVGGradientElement extends SVGElement {}
+const deSvg = { __proto__: null, svg: SVGSVGElement, path: SVGPathElement, text: SVGTextElement }; for (const [n, B] of [['A G Use Image:image Switch ForeignObject:foreignObject Defs Symbol ClipPath:clipPath Mask Marker Pattern', SVGGraphicsElement], ['Rect Circle Ellipse Line Polyline Polygon', SVGGeometryElement], ['TSpan:tspan TextPath:textPath', SVGTextElement], ['LinearGradient:linearGradient RadialGradient:radialGradient', SVGGradientElement], ['Stop Title Desc Style Script Filter Metadata Animate', SVGElement]]) for (const t of n.split(' ')) { const [k, e] = t.split(':'), K = { ['SVG' + k + 'Element']: class extends B {} }['SVG' + k + 'Element']; C[K.name] = K; deSvg[e || k.toLowerCase()] = K; }
+// un popover auto se va al pulsar fuera de el, al pulsar Escape y al abrir otro
+const cierraPopovers = (e, n = e && e.nodeType === 1 ? e : e && e.parentNode) => { for (const p of doc.querySelectorAll(':popover-open')) if (p.popover === 'auto' && !(n && (p.contains(n) || n.closest && n.closest(`[popovertarget="${CSS.escape(p.id)}"]`)))) p.hidePopover(); };
 Object.setPrototypeOf(doc, HTMLDocument.prototype);

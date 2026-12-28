@@ -148,19 +148,23 @@ $(R)/u/libru_musica.rlib: $(wildcard rust/musica/*.rs) rust/comun/llano.rs $(R)/
 # la libreta de contactos (rust/contactos: tarjetas vCard, teléfonos y tablas)
 $(R)/u/libru_contactos.rlib: $(wildcard rust/contactos/*.rs) rust/comun/llano.rs rust/comun/tabla.rs $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_contactos --crate-type rlib --out-dir $(R)/u rust/contactos/lib.rs
+# el navegador Flamboyán (rust/navega: la barra, direcciones, historial, marcadores y pestañas)
+$(R)/u/libru_navega.rlib: $(wildcard rust/navega/*.rs) rust/comun/llano.rs $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_navega --crate-type rlib --out-dir $(R)/u rust/navega/lib.rs
 # la Escuela: lo que se pregunta y las reglas de los juegos (rust/escuela)
 $(R)/u/libru_escuela.rlib: $(wildcard rust/escuela/*.rs rust/escuela/datos/*) $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_escuela --crate-type rlib --out-dir $(R)/u rust/escuela/lib.rs
 $(R)/u/escuela.a: $(wildcard rust/programas/escuela/*.rs)
+$(R)/u/flamboyan.a: $(wildcard rust/programas/flamboyan/*.rs)
 # programas
-$(R)/u/%.a: rust/programas/%.rs $(R)/u/libru_programa.rlib $(R)/u/libru_marca.rlib $(R)/u/libru_ajedrez.rlib $(R)/u/libru_musica.rlib $(R)/u/libru_llavero.rlib $(R)/u/libru_contactos.rlib $(R)/u/libru_escuela.rlib rust.mk user/lib/version.h
-	RU_VERSION="$(RU_VERSION)" RU_FECHA="$(RU_FECHA)" RU_BASE="$(RU_BASE)" $(RC) $(URFL) -C lto=fat --crate-name $* --crate-type staticlib --extern ru_programa=$(R)/u/libru_programa.rlib --extern ru_marca=$(R)/u/libru_marca.rlib --extern ru_ajedrez=$(R)/u/libru_ajedrez.rlib --extern ru_musica=$(R)/u/libru_musica.rlib --extern ru_llavero=$(R)/u/libru_llavero.rlib --extern ru_contactos=$(R)/u/libru_contactos.rlib --extern ru_escuela=$(R)/u/libru_escuela.rlib -o $@ $<
+$(R)/u/%.a: rust/programas/%.rs $(R)/u/libru_programa.rlib $(R)/u/libru_marca.rlib $(R)/u/libru_ajedrez.rlib $(R)/u/libru_musica.rlib $(R)/u/libru_llavero.rlib $(R)/u/libru_contactos.rlib $(R)/u/libru_escuela.rlib $(R)/u/libru_navega.rlib rust.mk user/lib/version.h
+	RU_VERSION="$(RU_VERSION)" RU_FECHA="$(RU_FECHA)" RU_BASE="$(RU_BASE)" $(RC) $(URFL) -C lto=fat --crate-name $* --crate-type staticlib --extern ru_programa=$(R)/u/libru_programa.rlib --extern ru_marca=$(R)/u/libru_marca.rlib --extern ru_ajedrez=$(R)/u/libru_ajedrez.rlib --extern ru_musica=$(R)/u/libru_musica.rlib --extern ru_llavero=$(R)/u/libru_llavero.rlib --extern ru_contactos=$(R)/u/libru_contactos.rlib --extern ru_escuela=$(R)/u/libru_escuela.rlib --extern ru_navega=$(R)/u/libru_navega.rlib -o $@ $<
 $(patsubst %,$(B)/rd/%,$(RUAPPS)): $(B)/rd/%: $(R)/u/%.a $(LOBJ) user/lib/app.ld | $(B)/rd
 	$(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $@ $(LOBJ) --whole-archive $< --no-whole-archive
 
 # pruebas de las piezas puras, en el Mac. Las ventanas, ademas, contra las de C: misma imagen y mismos eventos
 # cada pieza es independiente de las demas: se prueban varias a la vez, y lo que dice cada una sale entero al acabar
-RP_PIEZAS := sacafw mac ventanas marca memoria nucleos usb gps vision sonido red cara wifi broadcom modelo paquete ajedrez musica llavero contactos filtro escuela
+RP_PIEZAS := sacafw mac ventanas marca memoria nucleos usb gps vision sonido red cara wifi broadcom modelo paquete ajedrez musica llavero contactos filtro escuela navega
 RP_CONTRA_C := usb memoria ventanas entrada ajedrez
 RP := rp-c-ventanas $(patsubst %,rp-%,comun entrada $(RP_PIEZAS) pdf oficina) $(patsubst %,rp-c-%,$(filter-out ventanas,$(RP_CONTRA_C)))
 RP_DICE = >$(R)/h/$@.txt 2>&1; s=$$?; cat $(R)/h/$@.txt; exit $$s

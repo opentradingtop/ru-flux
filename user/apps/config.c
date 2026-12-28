@@ -111,7 +111,7 @@ static void d_bat(void) { hdr("Batería"); int o[5], hay = !z_battery(o) && o[0]
 static void k_bat(zevent *e) { if (e->type != EV_DOWN) return; int y0 = 56 + 34; for (int k = 0; k < 2; k++) if (in(X0 - 4, y0 + k * 74 - 6, 560, 60, e)) { int v = k == 0; if (z_cfg_get("bateria_proteger", 1) != v) { z_cfg_set("bateria_proteger", v); z_notify(); char lg[60]; snprintf(lg, 60, "[prueba] bateria proteger %d", v); z_log(lg); } return; } }
 /* ---------- Conexiones: permiso de Internet por programa y registro de lo que sale del equipo ---------- */
 static zrule CR[256]; static int ncr, ctop; static char capps[200][24]; static int ncapps;
-static void c_load(void) { ncr = z_guard(1, CR, 256); if (ncr < 0) ncr = 0; ncapps = 0; static const char *net[] = {"browser", "correo", "lumen", "apps", "redlocal", "term", "impresoras", "navjs"};
+static void c_load(void) { ncr = z_guard(1, CR, 256); if (ncr < 0) ncr = 0; ncapps = 0; static const char *net[] = {"browser", "correo", "lumen", "apps", "flamboyan", "redlocal", "term", "impresoras", "navjs"};
     for (unsigned i = 0; i < sizeof net / sizeof *net; i++) strcpy(capps[ncapps++], net[i]); for (int v = 0; v < 2; v++) for (int i = 0; i < ncr && ncapps < 200; i++) { int k = (CR[i].name[3] == ':') != v;   /* al final, los de camara y microfono */ for (int j = 0; j < ncapps; j++) if (!strcmp(capps[j], CR[i].name)) k = 1; if (!k) strcpy(capps[ncapps++], CR[i].name); }
     zconn L[64]; int n = z_guard(2, L, 64); for (int i = 0; i < n && ncapps < 200; i++) { int k = 0; for (int j = 0; j < ncapps; j++) if (!strcmp(capps[j], L[i].app)) k = 1; if (!k) strcpy(capps[ncapps++], L[i].app); } }
 static int c_pol(const char *a) { for (int i = 0; i < ncr; i++) if (!strcmp(CR[i].name, a)) return CR[i].pol; return 0; }

@@ -14,7 +14,7 @@ finally: subprocess.run(['hdiutil', 'detach', dev], capture_output=True)
 q = f'-device usb-ehci,id=e -device usb-kbd,bus=e.0 -device usb-tablet,bus=e.0 -drive if=none,id=st,format=raw,file={img} -device usb-storage,bus=e.0,drive=st,bootindex=0'
 MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
 def M(f, i, n):
-    y0 = max(42, min(42 + f * 28, MH - 6 - n * 28)); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
+    r = MH - 6 - n * 28; y0 = max(2, r) if r < 42 else min(42 + f * 28, r); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14
     return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:2']
 CX, CY = 88, 76   # contenido de Configuracion (primera ventana)
 P = 'frase de prueba 1'
