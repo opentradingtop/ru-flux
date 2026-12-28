@@ -111,9 +111,11 @@ static int dnext(fs_t *f, u32 dir, u32 *idx, dpos_t *p, ent_t *e) {
 }
 static int lookup(fs_t *f, u32 dir, const char *n, ent_t *e) { u32 i = 0; dpos_t p = {0}; f->malo = 0; while (dnext(f, dir, &i, &p, e)) if (!strcasecmp(e->name, n)) return 0; return f->malo ? E_IO : E_NOENT; }
 static u32 rootdir(fs_t *f) { return f->type == 32 ? f->rootclus : 0; }
-/* resuelve una ruta; si parent, se detiene en el padre y deja el ultimo componente en leaf */
+/* resuelve una ruta; con pdir se detiene en el padre y deja el ultimo componente en leaf. E_NOENT vale para las dos cosas: si lo que falta es la
+   carpeta, pdir queda en SIN_DIR y ahi no se puede crear nada (antes quedaba sin poner, y lo nuevo se apuntaba en un cluster cualquiera, de otro archivo) */
+#define SIN_DIR 0xFFFFFFFFU
 static int walk(fs_t *f, const char *path, ent_t *e, u32 *pdir, char *leaf) {
-    u32 dir = rootdir(f); char c[256]; const char *p = path; int found = 0;
+    u32 dir = rootdir(f); char c[256]; const char *p = path; int found = 0; if (pdir) *pdir = SIN_DIR;
     for (;;) {
         while (*p == '/') p++;
         if (!*p) break;
@@ -195,7 +197,7 @@ static int f_open(mount_t *m, const char *p, int fl, file_t *o) {
     fs_t *f = m->priv; ent_t *e = kmalloc(sizeof *e); u32 dir; char *leaf = kmalloc(256); int r;
     if (!*p) { r = E_ISDIR; goto out; }
     r = walk(f, p, e, &dir, leaf);
-    if (r == E_NOENT && (fl & O_CREATE)) { r = dir_add(f, dir, leaf, 0x20, 0, e); if (r) goto out; }
+    if (r == E_NOENT && (fl & O_CREATE) && dir != SIN_DIR) { r = dir_add(f, dir, leaf, 0x20, 0, e); if (r) goto out; }
     else if (r) goto out;
     if (e->attr & 0x10) { r = E_ISDIR; goto out; }
     if ((fl & O_TRUNC) && e->clus) { chain_free(f, e->clus); e->clus = 0; e->size = 0; ent_update(f, e->lba, e->off, 0, 0); }
@@ -277,7 +279,7 @@ static int f_readdir(mount_t *m, const char *p, int idx, zdirent_t *d) {
 static int f_mkdir(mount_t *m, const char *p) {
     fs_t *f = m->priv; ent_t *e = kmalloc(sizeof *e); char *leaf = kmalloc(256); u32 dir; int r = walk(f, p, e, &dir, leaf);
     if (!r) r = E_EXIST;
-    else if (r == E_NOENT) {
+    else if (r == E_NOENT && dir != SIN_DIR) {
         u32 c = clus_alloc(f, 0); r = E_NOSPC;
         if (c && !clus_zero(f, c)) {
             r = dir_add(f, dir, leaf, 0x10, c, e);
@@ -296,7 +298,7 @@ static int f_unlink(mount_t *m, const char *p) {
 }
 static int f_rename(mount_t *m, const char *a, const char *b) {
     fs_t *f = m->priv; ent_t *e = kmalloc(sizeof *e), *n = kmalloc(sizeof *n); u32 d1, d2; char *l1 = kmalloc(256), *l2 = kmalloc(256); int r = walk(f, a, e, &d1, l1);
-    if (!r) { int x = walk(f, b, n, &d2, l2); if (!x) r = strcasecmp(a, b) ? E_EXIST : 0; else if (x != E_NOENT) r = x; else r = 0; if (!r && !strcasecmp(a, b)) { } }
+    if (!r) { int x = walk(f, b, n, &d2, l2); if (!x) r = strcasecmp(a, b) ? E_EXIST : 0; else if (x != E_NOENT || d2 == SIN_DIR) r = x; }
     if (!r) { r = dir_del(f, e); if (!r) r = dir_add(f, d2, l2, e->attr, e->clus, n); if (!r) r = ent_update(f, n->lba, n->off, e->clus, e->size); if (!r && e->attr & 0x10) { u8 s[4096]; u64 l = c2l(f, e->clus); blk_read(f->d, l, 1, s); u32 pd = d2 == rootdir(f) ? 0 : d2; *(u16 *)(s + 58) = pd; *(u16 *)(s + 52) = pd >> 16; blk_write(f->d, l, 1, s); } }
     kfree(e); kfree(n); kfree(l1); kfree(l2); return r;
 }
@@ -304,7 +306,7 @@ static void f_sync(mount_t *m) { ffl(m->priv); fsinfo_save(m->priv); }
 /* crea un archivo con todos sus clusters seguidos: lo necesita el arranque BIOS */
 static int f_contig(mount_t *m, const char *p, u64 size, u64 *lba) {
     fs_t *f = m->priv; ent_t *e = kmalloc(sizeof *e); char *leaf = kmalloc(256); u32 dir; int r = walk(f, p, e, &dir, leaf); u32 need = MAX((size + f->csize - 1) / f->csize, 1UL), run = 0, st = 0;
-    if (!r) r = E_EXIST; else if (r == E_NOENT) { r = E_NOSPC; for (u32 c = 2; c < f->nclus + 2; c++) { if (fat_get(f, c)) { run = 0; continue; } if (!run) st = c; if (++run == need) { r = 0; break; } if ((c & 0xFFFF) == 0) yield(); }
+    if (!r) r = E_EXIST; else if (r == E_NOENT && dir != SIN_DIR) { r = E_NOSPC; for (u32 c = 2; c < f->nclus + 2; c++) { if (fat_get(f, c)) { run = 0; continue; } if (!run) st = c; if (++run == need) { r = 0; break; } if ((c & 0xFFFF) == 0) yield(); }
         if (!r) { for (u32 i = 0; i < need && !r; i++) r = fat_set(f, st + i, i + 1 == need ? eoc_val(f) : st + i + 1); if (f->freec >= 0) f->freec -= need; if (!r) r = dir_add(f, dir, leaf, 0x20, st, e); if (!r) r = ent_update(f, e->lba, e->off, st, size); if (!r) *lba = c2l(f, st); fsinfo_save(f); update_m(f); } }
     kfree(e); kfree(leaf); return r;
 }
