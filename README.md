@@ -2,7 +2,7 @@
 
 **A 64-bit operating system with its own kernel, written from scratch and moving to Rust piece by piece.**
 
-Version **0.9.14** · Created by **Tony Fluxá** · License **0BSD** · [Website](https://opentradingtop.github.io/ru-flux/) · [Download](https://github.com/opentradingtop/ru-flux/releases/tag/v0.9.14)
+Version **0.9.15** · Created by **Tony Fluxá** · License **0BSD** · [Website](https://opentradingtop.github.io/ru-flux/) · [Download](https://github.com/opentradingtop/ru-flux/releases/tag/v0.9.15)
 
 Ru Flux is not based on Linux, BSD or any other existing kernel. Boot loader, kernel, drivers, window manager,
 network stack, cryptography and applications are original code. It is the big brother of

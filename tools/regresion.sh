@@ -101,6 +101,7 @@ ok "red local (identidad copiada de otro equipo; anadir un equipo de otra red)";
 ok "guardia de red: permisos de Internet y registro"; mkstick; python3 -I tools/guardia_test.py "$S/r-gua" "-nic user,model=e1000 $STICK" 2>&1 | filt
 ok "apps web: instalar un HTML como programa, permisos, invitado y ninos, muchas a la vez, aparatos, GPS por USB y conversor"; python3 -I tools/webapps_test.py "$S/r-webapps" instalar quitar permisos aparatos 2>&1 | filt; python3 -I tools/webapps_test.py "$S/r-webapps2" sueltos sesiones muchas 2>&1 | filt; python3 -I tools/webapps_test.py "$S/r-webapps3" rastro 2>&1 | filt; python3 -I tools/webapps_test.py "$S/r-webapps4" serie conversor campos 2>&1 | filt
 ok "escrituras seguras (apagon a mitad de guardar)"; python3 -I tools/escritura_test.py "$S/r-esc" 2>&1 | filt
+ok "guardar en una carpeta que no existe no toca otros archivos"; python3 -I tools/carpeta_test.py "$S/r-car" 2>&1 | filt
 ok "cifrado de datos (opcional, frase de paso)"; tools/pruebas/cifrado/correr.sh "$S/r-cifh" 2>&1 | filt; python3 -I tools/cifrado_test.py "$S/r-cif" 2>&1 | filt
 ok "audio: codificador y decodificador MP3 propios (en el Mac, contra macOS)"; tools/pruebas/mp3/correr.sh "$S/r-mp3h" 2>&1 | filt
 ok "audio: grabar en MP3 estereo, convertir y tocar MP3"; python3 -I tools/audio_test.py "$S/r-aud" 2>&1 | filt
