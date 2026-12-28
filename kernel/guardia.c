@@ -47,9 +47,11 @@ static const char *lx_guard_name(proc_t *p) { return 0; }
 /* las apps web instaladas las abre todas el mismo programa (corola app:ID): para los permisos, cada una es la suya, "app.ID" */
 static int app_web(const char *nom, const char *ar, char *o, int n) { if (strcmp(nom, "corola") || strncmp(ar, "app:", 4)) return 0; char id[15]; strncpy0(id, ar + 4, 15); snprintf(o, n, "app.%s", id); return 1; }
 #ifdef __x86_64__
-/* un marco de una app web es otro proceso (corola marco ...), pero para los permisos es ella: quien manda es el programa de la ventana de fuera */
-static int raiz(proc_t *p, char *nom, char *ar) { int pid = p->pid; extern int wm_madre(int), proc_quien(int, char *, char *); for (int i = 0; i < 4 && pid > 0; i++) { pid = wm_madre(pid); if (pid <= 0 || proc_quien(pid, nom, ar) != 1) return 0; if (strcmp(nom, "corola") || strncmp(ar, "marco\t", 6)) return pid; } return 0; }
-static int es_marco(proc_t *p) { return p->fabrica && !strcmp(p->name, "corola") && !strncmp(p->args, "marco\t", 6); }
+/* un marco de una app web es otro proceso (corola marco ...), pero para los permisos es ella: quien manda es el programa de la ventana de fuera.
+   Igual las paginas de Flamboyan (corola pagina ...): la guardia pregunta por el navegador, no por cada una */
+static int de_dentro(const char *ar) { return !strncmp(ar, "marco\t", 6) || !strncmp(ar, "pagina\t", 7); }
+static int raiz(proc_t *p, char *nom, char *ar) { int pid = p->pid; extern int wm_madre(int), proc_quien(int, char *, char *); for (int i = 0; i < 4 && pid > 0; i++) { pid = wm_madre(pid); if (pid <= 0 || proc_quien(pid, nom, ar) != 1) return 0; if (strcmp(nom, "corola") || !de_dentro(ar)) return pid; } return 0; }
+static int es_marco(proc_t *p) { return p->fabrica && !strcmp(p->name, "corola") && de_dentro(p->args); }
 #endif
 static int quien(proc_t *p) {   /* el proceso al que se le apunta lo que se contesta: el de la app, no el de su marco */
 #ifdef __x86_64__

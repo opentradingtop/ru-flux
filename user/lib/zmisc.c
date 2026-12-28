@@ -54,6 +54,7 @@ const zapp z_apps[] = {
     {"Néctar","nectar",0xD97706,"N>",SIS},{"GPS","gps",0x15803D,"<o>",SIS},{"Cámara","camara",0x0891B2,"[o]",3},{"ESCAQUE","escaque",0xEA580C,"Aj",4},{"Llavero","llavero",0x0F766E,"o-",SIS},{"Contactos","contactos",0x0369A1,"(:",1},
     {"Matemáticas","mates",0x2563EB,"+-",5},{"Inglés","ingles",0xDC2626,"Aa",5},{"Lengua","lengua",0xC2570C,"Ñ",5},{"Geografía","geografia",0x047857,"()",5},{"Informática","informatica",0x7C3AED,"</",5},{"Juegos didácticos","didacticos",0xBE185D,"?!",5},   /* los seis, el mismo programa: rust/programas/escuela.rs */
     {"Conversor a HTML","conversor",0x4F46E5,"{}",2},   /* una app web que trae el sistema: user/res/CONVERSOR.HTML */
+    {"Flamboyán","flamboyan",0xE8451C,"Fl",2},   /* rust/programas/flamboyan.rs */
     {"Actualizar Firefox","renueva",0xEA580C,"Ff",SIS},{"Firefox","polen",0xEA580C,"Ff",2},   /* los dos ultimos: solo salen en los menus si esta instalado (z_firefox) */
 #endif
 };
@@ -105,7 +106,7 @@ u32 *z_clip_get_img(int *w, int *h) { long n = SC2(16, 0, 0); if (n < 12) return
    Si no existe el archivo: el navegador, el correo, LUMEN y las apps web pueden salir; los demas preguntan. */
 #define RULES "/sys/ZUNZUN/PERMISOS-RED.TXT"
 int z_rules_load(void) { char *t = z_readfile(RULES, 0); int n = 0; z_guard(0, "*", 0);
-    if (!t) { static const char *def[] = {"browser", "correo", "lumen", "apps"}; for (int i = 0; i < 4; i++) { z_guard(0, def[i], 1); n++; } return n; }
+    if (!t) { static const char *def[] = {"browser", "correo", "lumen", "apps", "flamboyan"}; for (int i = 0; i < 5; i++) { z_guard(0, def[i], 1); n++; } return n; }
     for (char *p = t; p && *p; ) { char *e = strchr(p, '\n'); if (e) *e = 0; char *q = strchr(p, '='); if (q) { *q = 0; z_guard(0, p, atoi(q + 1)); n++; } p = e ? e + 1 : 0; } free(t); return n; }
 int z_rules_save(void) { zrule r[256]; int n = z_guard(1, r, 256); if (n < 0) return n; char b[256 * 32]; int l = 0; zdirent d; int hay = !z_stat("/sys", &d); for (int i = 0; i < n; i++) { const char *q = r[i].name; if (!strncmp(q, "cam:", 4) || !strncmp(q, "mic:", 4)) q += 4; zwapp a; if (hay && !strncmp(q, "app.", 4) && z_wapp(q + 4, &a)) { z_guard(0, r[i].name, 0); continue; }   /* de una app que ya no esta */
         l += snprintf(b + l, sizeof b - l, "%s=%u\n", r[i].name, r[i].pol); } int e = z_writefile(RULES, b, l); z_sync(); return e; }

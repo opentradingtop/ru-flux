@@ -349,7 +349,9 @@ int cb_get_own_desc(cb_rt *R, cb_obj *o, cbv key, cbv *val, u32 *flags, cbv *get
         if (!cb_isundef(g) || !cb_isundef(s)) { *get = g; *set = s; *flags = PF_ACC; } else { *val = cb_get(R, d, A_value); if (cb_truthy(cb_get(R, d, A_writable))) *flags |= PF_W; }
         if (cb_truthy(cb_get(R, d, A_enumerable))) *flags |= PF_E; if (cb_truthy(cb_get(R, d, A_configurable))) *flags |= PF_C; return 1; } }
     cb_prop *p = cb_own(o, key); if (!p) return 0;
-    *flags = p->flags; if (p->flags & PF_ACC) { cb_acc *a = (cb_acc *)p->val; *get = a->get; *set = a->set; } else *val = p->val; return 1; }
+    *flags = p->flags; if (p->flags & PF_ACC) { cb_acc *a = (cb_acc *)p->val;
+        if (cb_es_vivo(a->get)) { *val = cb_vivo_lee(R, cb_o(a->get)); *flags = PF_W | PF_E; return *val == CB_EMPTY ? -1 : 1; }   /* en un modulo se ve como un valor */
+        *get = a->get; *set = a->set; } else *val = p->val; return 1; }
 cbv cb_array_like(cb_rt *R, cbv v, u32 *n, cbv **out) {
     *n = 0; *out = 0; if (cb_isnullish(v)) return CB_UNDEF;
     if (!cb_isobj(v)) return cb_throw(R, 1, "CreateListFromArrayLike called on non-object");

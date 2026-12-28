@@ -546,13 +546,16 @@ static node *stmt(P *p) {
         if (isw(p, "import") && p->module) { lexsave s; lsave(p, &s); next(p); if (!is(p, '(') && !is(p, '.')) {   /* import ... from "..." */
                 n = nn(p, N_IMPORT); node *h = 0, **t = &h;
                 if (p->t == T_STR) { n->v = p->v; next(p); semi(p); return n; }
-                if (p->t == T_NAME && !isw(p, "from")) { node *sp = nn(p, N_PROP); sp->a = str_node(p, cb_atom(p->R, "default")); sp->b = ident(p); declare(p, p->sc, sp->b->v, VK_CONST); *t = sp; t = &sp->next; eat(p, ','); }
+                if (p->t == T_NAME && !isw(p, "from")) { node *sp = nn(p, N_PROP); sp->a = str_node(p, cb_atom(p->R, "default")); sp->b = ident(p); declare(p, p->sc, sp->b->v, VK_IMPORTADO); *t = sp; t = &sp->next; eat(p, ','); }
                 if (eat(p, '*')) { eatw(p, "as"); node *sp = nn(p, N_PROP); sp->flags = 1; sp->b = ident(p); declare(p, p->sc, sp->b->v, VK_CONST); *t = sp; t = &sp->next; }
-                else if (eat(p, '{')) { while (!is(p, '}') && !p->failed) { node *sp = nn(p, N_PROP); sp->a = str_node(p, p->v); next(p); if (eatw(p, "as")) sp->b = ident(p); else { sp->b = nn(p, N_ID); sp->b->v = sp->a->v; } declare(p, p->sc, sp->b->v, VK_CONST); *t = sp; t = &sp->next; if (!eat(p, ',')) break; } expect(p, '}'); }
+                else if (eat(p, '{')) { while (!is(p, '}') && !p->failed) { node *sp = nn(p, N_PROP); sp->a = str_node(p, p->v); next(p); if (eatw(p, "as")) sp->b = ident(p); else { sp->b = nn(p, N_ID); sp->b->v = sp->a->v; } declare(p, p->sc, sp->b->v, VK_IMPORTADO); *t = sp; t = &sp->next; if (!eat(p, ',')) break; } expect(p, '}'); }
                 if (!eatw(p, "from")) perr(p, "se esperaba from"); n->v = p->v; next(p); semi(p); n->a = h; return n; }
             lrest(p, &s); }
         if (isw(p, "export") && p->module) { next(p); n = nn(p, N_EXPORT);
-            if (eatw(p, "default")) { n->flags = 1; if (isw(p, "function") || isw(p, "class") || isw(p, "async")) { node *d = stmt(p); n->a = d; } else { n->b = assign(p); semi(p); } return n; }
+            if (eatw(p, "default")) { n->flags = 1;
+                /* export default function f() {}, class A {}: una declaracion; sin nombre (export default class extends B {}), solo su valor, y sin ; detras */
+                lexsave s; lsave(p, &s); int kf = 0, nombre = 0; if (isw(p, "class")) { kf = 1; next(p); nombre = p->t == T_NAME && !isw(p, "extends"); } else { if (isw(p, "async")) { next(p); if (p->nl) goto no; } if (isw(p, "function")) { kf = 1; next(p); eat(p, '*'); nombre = p->t == T_NAME; } }
+                no: lrest(p, &s); if (kf && nombre) n->a = stmt(p); else if (kf) n->b = primary(p); else { n->b = assign(p); semi(p); } return n; }
             if (eat(p, '*')) { n->flags = 2; if (eatw(p, "as")) n->c = ident(p); eatw(p, "from"); n->v = p->v; next(p); semi(p); return n; }
             if (eat(p, '{')) { n->flags = 3; node *h = 0, **t = &h; while (!is(p, '}') && !p->failed) { node *sp = nn(p, N_PROP); sp->a = nn(p, N_ID); sp->a->v = p->v; next(p); if (eatw(p, "as")) { sp->b = str_node(p, p->v); next(p); } else sp->b = str_node(p, sp->a->v); *t = sp; t = &sp->next; if (!eat(p, ',')) break; } expect(p, '}'); n->c = h; if (eatw(p, "from")) { n->v = p->v; next(p); } semi(p); return n; }
             n->a = stmt(p); return n; }
@@ -660,6 +663,9 @@ node *cb_parse(cb_rt *R, const char *src, long len, const char *file, int module
     node *h = 0, **t = &h;
     while (p.t != T_EOF && !p.failed) { node *s = stmt(&p); if (s) { *t = s; t = &s->next; } }
     if (p.failed) return 0;
+    if (module) {   /* lo que se importa esta listo antes de correr nada */
+        node *v[2] = {0}, **f[2] = { &v[0], &v[1] }; for (node *s = h, *sig; s; s = sig) { sig = s->next; s->next = 0; int k = s->k == N_IMPORT || (s->k == N_EXPORT && (s->flags == 2 || (s->flags == 3 && s->v))) ? 0 : 1; *f[k] = s; f[k] = &s->next; }
+        *f[0] = v[1]; h = v[0]; }
     prog->a = h; prog->flags = (u32)p.strict;
     scope *g = module ? prog->fn->sc : prog->sc;
     for (p.pase = 1; p.pase <= 2; p.pase++) { for (int i = 0; i < g->nf; i++) res(&p, g->funcs[i]->a, g); res_list(&p, h, g); }

@@ -14,6 +14,7 @@ typedef struct frame_link { struct frame_link *up; fninfo *fi; u32 *line; } fram
 static cbv eval(cb_rt *R, fr *F, node *n);
 static int exec(cb_rt *R, fr *F, node *n);
 static int exec_list(cb_rt *R, fr *F, node *n);
+static cbv trae(cb_rt *R, fr *F, node *n); static cbv enlace(cb_rt *R, cbv ns, cbv k); static void expone(cb_rt *R, cb_obj *ex, cbv k, cbv v); static void muestra(cb_rt *R, fr *F);
 static cbv RET_MARK;   /* excepcion especial: gen.return() desenrolla con los finally */
 static node *dflt[2];   /* constructores por defecto (arbol) */
 void cb_run_reset(void) { RET_MARK = 0; dflt[0] = dflt[1] = 0; }
@@ -22,7 +23,7 @@ void cb_run_reset(void) { RET_MARK = 0; dflt[0] = dflt[1] = 0; }
 /* ---------------- entornos ---------------- */
 static cb_env *env_new(cb_env *up, int n) { cb_env *e = cb_alloc(CT_ENV, sizeof(cb_env) + (u64)n * 8); e->up = up; e->n = (u32)n; for (int i = 0; i < n; i++) e->s[i] = CB_UNDEF; return e; }
 static cb_env *env_at(cb_env *e, int hops) { while (hops-- > 0 && e) e = e->up; return e; }
-static void init_scope_slots(cb_env *e, scope *s) { for (int i = 0; i < s->n && i < (int)e->n; i++) { int k = s->nkind[i]; e->s[i] = k == VK_LET || k == VK_CONST ? CB_EMPTY : CB_UNDEF; } }
+static void init_scope_slots(cb_env *e, scope *s) { for (int i = 0; i < s->n && i < (int)e->n; i++) { int k = s->nkind[i]; e->s[i] = k == VK_LET || k == VK_CONST || k == VK_IMPORTADO ? CB_EMPTY : CB_UNDEF; } }
 static char *nm(cbv v, char *b, int cap) { if (cb_isstr(v)) { long n; char *u = cb_str_utf8z(cb_s(v), &n); cb_snprintf(b, cap, "%s", u); free(u); } else cb_snprintf(b, cap, "?"); return b; }
 
 /* variables globales: las let/const/class de nivel superior viven en R->lexical_holder; var y function en el objeto global */
@@ -36,19 +37,32 @@ static int global_set(cb_rt *R, cbv name, cbv v, int strict) {
     if (p) { char b[80]; if (p->val == CB_EMPTY) { cb_throw(R, 4, "Cannot access '%s' before initialization", nm(name, b, 80)); return -1; } if (!(p->flags & PF_W)) { cb_throw(R, 1, "Assignment to constant variable."); return -1; } p->val = v; return 0; }
     if (strict && !cb_has(R, cb_objv(R->global), name)) { char b[80]; cb_throw(R, 4, "%s is not defined", nm(name, b, 80)); return -1; }
     return cb_put(R, cb_objv(R->global), name, v, cb_objv(R->global), strict); }
+/* lo que exporta un modulo es la variable misma, no una copia: su sitio en el objeto de exportados es una funcion de lectura que
+   mira la variable (p2 = entorno, n1 = posicion, v1 = nombre), o, de algo que el otro modulo aun no ha dado (dos que se importan
+   uno al otro), que lo busca al leer (p2 = 0, v1 = exportados, v2 = nombre). Quien importa guarda esa misma funcion en su sitio */
+static cbv vivo(cb_rt *R, cbv t, int argc, cbv *argv, cb_obj *fn) { return cb_vivo_lee(R, fn); }
+int cb_es_vivo(cbv v) { return cb_isobj(v) && cb_o(v)->cls == OC_NATIVE && cb_o(v)->p1 == (void *)vivo; }
+cbv cb_vivo_lee(cb_rt *R, cb_obj *g) {
+    char b[80];
+    for (int i = 0; i < 500; i++) { cbv v;
+        if (g->p2) { v = ((cb_env *)g->p2)->s[g->n1]; if (v == CB_EMPTY) return cb_throw(R, 4, "Cannot access '%s' before initialization", nm(g->v1, b, 80)); }
+        else { cb_prop *p = cb_own(cb_o(g->v1), g->v2); if (!p) return CB_UNDEF; v = p->flags & PF_ACC ? ((cb_acc *)p->val)->get : p->val; }
+        if (!cb_es_vivo(v)) return v; g = cb_o(v); }
+    return cb_throw(R, 3, "Detected cycle while resolving name '%s'", nm(g->p2 ? g->v1 : g->v2, b, 80)); }
+static cbv vivo_de(cb_rt *R, void *env, u32 sitio, cbv v1, cbv v2) { cbv f = cb_new_native(R, "", vivo, 0); cb_obj *o = cb_o(f); o->p2 = env; o->n1 = sitio; o->v1 = v1; o->v2 = v2; return f; }
 /* las globales: el nombre se busca una vez y despues se recuerda en que objeto y en que sitio esta (id->a, id->slot) */
 static cb_prop *global_ic(cb_rt *R, node *id) {
     cb_obj *h = (cb_obj *)id->a; if (h && (u32)id->slot < h->np) { cb_prop *p = &h->props[id->slot]; if (p->key == id->v && !(p->flags & (PF_DEL | PF_ACC))) return p; }
     h = R->lexical_holder; cb_prop *p = cb_own(h, id->v); if (!p) { h = R->global; p = cb_own(h, id->v); } if (!p || (p->flags & PF_ACC)) return 0;
     id->a = (node *)h; id->slot = (int)(p - h->props); return p; }
 static inline cbv var_get(cb_rt *R, fr *F, node *id) {
-    if (id->hops >= 0) { cb_env *e = env_at(F->env, id->hops); cbv v = e->s[id->slot]; if (v == CB_EMPTY) { char b[80]; return cb_throw(R, 4, "Cannot access '%s' before initialization", nm(id->v, b, 80)); } return v; }
+    if (id->hops >= 0) { cb_env *e = env_at(F->env, id->hops); cbv v = e->s[id->slot]; if (v == CB_EMPTY) { char b[80]; return cb_throw(R, 4, "Cannot access '%s' before initialization", nm(id->v, b, 80)); } return id->op == VK_IMPORTADO && cb_es_vivo(v) ? cb_vivo_lee(R, cb_o(v)) : v; }
     cb_prop *p = global_ic(R, id); if (p && p->val != CB_EMPTY) return p->val;
     return global_get(R, id->v, 0); }
 static int var_set(cb_rt *R, fr *F, node *id, cbv v) {
     if (id->hops >= 0) { cb_env *e = env_at(F->env, id->hops); char b[80];
         if (e->s[id->slot] == CB_EMPTY) { cb_throw(R, 4, "Cannot access '%s' before initialization", nm(id->v, b, 80)); return -1; }
-        if (id->op == VK_CONST) { cb_throw(R, 1, "Assignment to constant variable."); return -1; }
+        if (id->op == VK_CONST || id->op == VK_IMPORTADO) { cb_throw(R, 1, "Assignment to constant variable."); return -1; }
         if (id->op == 5) { if (F->strict) { cb_throw(R, 1, "Assignment to constant variable."); return -1; } return 0; }
         e->s[id->slot] = v; return 0; }
     cb_prop *p = global_ic(R, id); if (p && (p->flags & PF_W) && p->val != CB_EMPTY) { p->val = v; return 0; }
@@ -175,13 +189,22 @@ static char *callee_name(node *c, char *b, int cap) {
     if (c->k == N_ID) return nm(c->v, b, cap);
     if (c->k == N_DOT) { char y[80]; cb_snprintf(b, cap, "%s.%s", c->a->k == N_ID ? nm(c->a->v, y, 80) : c->a->k == N_THIS ? "this" : c->a->k == N_DOT ? nm(c->a->v, y, 80) : "(intermediate value)", nm(c->v, x, 80)); return b; }
     cb_snprintf(b, cap, "%s", c->k == N_INDEX ? "(intermediate value)[...]" : "expression"); return b; }
+/* las pilas de las corrutinas son cortas: una llamada muy honda dentro de una funcion async o un generador, o una a algo de C o de
+   Rust que gasta mucha (maquetar, por ejemplo: FK_HONDA), sigue en otro tramo de pila */
+#define FK_HONDA 64
+typedef struct { cb_rt *R; cb_obj *f; cbv thisv; int argc; cbv *argv; cbv nt, r; } lejos;
+static void llama_lejos(void *a) { lejos *l = a; l->r = cb_call_func(l->R, l->f, l->thisv, l->argc, l->argv, l->nt); }
+static void nativa_lejos(void *a) { lejos *l = a; l->r = ((cb_native)l->f->p1)(l->R, l->thisv, l->argc, l->argv, l->f); }
+static inline cbv nativa(cb_rt *R, cb_obj *f, cbv thisv, int argc, cbv *argv) {
+    char aqui; if (cb_in_coro() && cb_coro_resto(&aqui) < (f->fk & FK_HONDA ? 512 * 1024 : 64 * 1024)) { lejos l = { R, f, thisv, argc, argv, CB_UNDEF, CB_UNDEF }; return cb_coro_tramo(nativa_lejos, &l) ? l.r : cb_throw(R, 2, "Maximum call stack size exceeded"); }
+    return ((cb_native)f->p1)(R, thisv, argc, argv, f); }
 cbv cb_call_v(cb_rt *R, cbv f, cbv thisv, int argc, cbv *argv) {
     if (!cb_isobj(f)) return cb_throw(R, 1, "not a function");
     cb_obj *o = cb_o(f);
     switch (o->cls) {
     case OC_FUNC: if (o->fk & 1) return cb_throw(R, 1, "Class constructor %s cannot be invoked without 'new'", ({ static char b[80]; fninfo *fi = o->p1; fi->name ? nm(fi->name, b, 80) : "anonymous"; }));
         return cb_call_func(R, o, thisv, argc, argv, CB_UNDEF);
-    case OC_NATIVE: { cbv nt = R->nt; R->nt = CB_UNDEF; cbv r = ((cb_native)o->p1)(R, thisv, argc, argv, o); R->nt = nt; if (r == CB_EMPTY && !R->has_exc) r = CB_UNDEF; return r; }
+    case OC_NATIVE: { cbv nt = R->nt; R->nt = CB_UNDEF; cbv r = nativa(R, o, thisv, argc, argv); R->nt = nt; if (r == CB_EMPTY && !R->has_exc) r = CB_UNDEF; return r; }
     case OC_BOUND: { u32 nb = o->n1; cbv *bv = o->e; int n = (int)nb + argc; cbv buf[16]; cbv *a = n <= 16 ? buf : cb_blob((u64)n * 8); for (u32 i = 0; i < nb; i++) a[i] = bv[i]; for (int i = 0; i < argc; i++) a[nb + i] = argv[i]; return cb_call_v(R, o->v1, o->v2, n, a); }
     case OC_PROXY: { if (cb_isnull(o->v2)) return cb_throw(R, 1, "proxy revoked"); cbv t = cb_getp(R, o->v2, "apply"); if (t == CB_EMPTY) return t; if (cb_isnullish(t)) return cb_call_v(R, o->v1, thisv, argc, argv);
         cbv a[3] = { o->v1, thisv, cb_list_to_array(R, argc, argv) }; return cb_call_v(R, t, o->v2, 3, a); } }
@@ -191,7 +214,7 @@ cbv cb_construct(cb_rt *R, cbv f, int argc, cbv *argv, cbv nt) {
     cb_obj *o = cb_o(f);
     switch (o->cls) {
     case OC_FUNC: return cb_call_func(R, o, CB_UNDEF, argc, argv, nt);
-    case OC_NATIVE: { cbv old = R->nt; R->nt = nt; cbv r = ((cb_native)o->p1)(R, CB_UNDEF, argc, argv, o); R->nt = old; return r; }
+    case OC_NATIVE: { cbv old = R->nt; R->nt = nt; cbv r = nativa(R, o, CB_UNDEF, argc, argv); R->nt = old; return r; }
     case OC_BOUND: { u32 nb = o->n1; int n = (int)nb + argc; cbv buf[16]; cbv *a = n <= 16 ? buf : cb_blob((u64)n * 8); for (u32 i = 0; i < nb; i++) a[i] = o->e[i]; for (int i = 0; i < argc; i++) a[nb + i] = argv[i]; return cb_construct(R, o->v1, n, a, nt == f ? o->v1 : nt); }
     case OC_PROXY: { cbv t = cb_getp(R, o->v2, "construct"); if (t == CB_EMPTY) return t; if (cb_isnullish(t)) return cb_construct(R, o->v1, argc, argv, nt == f ? o->v1 : nt);
         cbv a[3] = { o->v1, cb_list_to_array(R, argc, argv), nt }; cbv r = cb_call_v(R, t, o->v2, 3, a); if (r != CB_EMPTY && !cb_isobj(r)) return cb_throw(R, 1, "proxy [[Construct]] must return an object"); return r; } }
@@ -217,7 +240,7 @@ static void run_body(cb_rt *R, gen *g);
 static int setup_call(cb_rt *R, fr *F, cb_obj *f, cbv thisv, int argc, cbv *argv, cbv nt, cb_env *env) {
     fninfo *fi = f->p1; scope *fs = fi->sc;
     if (!env) env = env_new(f->p2, fs->n + fs->extra_max);
-    for (int i = 0; i < fs->n; i++) { int k = fs->nkind[i]; env->s[i] = k == VK_LET || k == VK_CONST ? CB_EMPTY : k == 5 ? cb_objv(f) : CB_UNDEF; }
+    for (int i = 0; i < fs->n; i++) { int k = fs->nkind[i]; env->s[i] = k == VK_LET || k == VK_CONST || k == VK_IMPORTADO ? CB_EMPTY : k == 5 ? cb_objv(f) : CB_UNDEF; }
     F->env = env; F->strict = (fi->flags & FK_STRICT) != 0; F->callee = f; F->fi = fi; F->ret = CB_UNDEF; F->nl = 0; F->gen = 0;
     if (fi->this_slot) { cbv t = thisv; if (!F->strict && !(fi->flags & FK_CTOR) && cb_isnullish(t)) t = cb_objv(R->global); else if (!F->strict && !cb_isobj(t) && !cb_isnullish(t)) t = cb_objv(cb_to_obj(R, t)); env->s[fi->this_slot - 1] = t; }
     if (fi->nt_slot) env->s[fi->nt_slot - 1] = nt;
@@ -232,7 +255,7 @@ static int setup_call(cb_rt *R, fr *F, cb_obj *f, cbv thisv, int argc, cbv *argv
     for (int k = 0; k < fs->nf; k++) { node *d = fs->funcs[k]; env->s[d->slot] = cb_new_func(R, d->a, env, CB_UNDEF); }
     return 0; }
 cbv cb_call_func(cb_rt *R, cb_obj *f, cbv thisv, int argc, cbv *argv, cbv nt) {
-    char probe; if (&probe < cb_stack_limit_now(R->stack_limit)) return cb_throw(R, 2, "Maximum call stack size exceeded");
+    char probe; if (&probe < cb_stack_limit_now(R->stack_limit)) { lejos l = { R, f, thisv, argc, argv, nt, CB_UNDEF }; return cb_coro_tramo(llama_lejos, &l) ? l.r : cb_throw(R, 2, "Maximum call stack size exceeded"); }
     fninfo *fi = f->p1; cbv self = CB_UNDEF;
     if (!cb_isundef(nt)) {   /* new */
         if (fi->flags & FK_DERIVED) thisv = CB_EMPTY;
@@ -272,7 +295,7 @@ static void gen_body(void *arg) {
     frame_link fl = { R->frames, fi, 0 }; u32 line = 0; fl.line = &line; void *oldg = R->curgen; R->curgen = g;
     int c; cbv r = CB_UNDEF;
     if (fi->flags & FK_EXPR) { r = eval(R, F, fi->body->a); c = r == CB_EMPTY ? C_THROW : C_RET; }
-    else { c = exec_list(R, F, fi->body->a); r = c == C_RET ? F->ret : CB_UNDEF; }
+    else { muestra(R, F); c = exec_list(R, F, fi->body->a); r = c == C_RET ? F->ret : CB_UNDEF; }
     R->curgen = oldg; (void)fl;
     if (c == C_THROW) { cbv e = cb_take_exc(R); if (e == RET_MARK) { g->result = g->sent; g->exc = CB_UNDEF; } else { g->exc = e; g->result = CB_UNDEF; } }
     else { g->result = r; g->exc = CB_UNDEF; }
@@ -309,6 +332,9 @@ __attribute__((noinline)) static cbv do_await(cb_rt *R, fr *F, cbv v) {
     g->awaiting = 1; R->curgen = 0; cb_coro_yield(); R->curgen = g;
     if (g->mode == 1) return cb_throwv(R, g->sent);
     return g->sent; }
+static cbv el_modulo(cb_rt *R, cbv t, int argc, cbv *argv, cb_obj *fn) { return fn->v1; }
+/* el modulo recien importado se ha quedado en un await suyo: hasta que acabe no sigue el que lo importa. 1 si ha fallado */
+static int espera_modulo(cb_rt *R, fr *F) { cbv p = R->espera; if (!cb_isobj(p)) return 0; R->espera = CB_UNDEF; return do_await(R, F, p) == CB_EMPTY; }
 
 /* ---------------- expresiones ---------------- */
 __attribute__((noinline)) static cbv add(cb_rt *R, cbv a, cbv b) {
@@ -462,7 +488,7 @@ __attribute__((noinline)) static cbv tmpl(cb_rt *R, fr *F, node *n) {
     return cb_strv(acc); }
 __attribute__((noinline)) static cbv update(cb_rt *R, fr *F, node *n) {
     node *t = n->a; cbv old, obj = CB_UNDEF, key = CB_UNDEF; double dl = n->op == O_INC ? 1 : -1;
-    if (t->k == N_ID && t->hops >= 0 && t->op != VK_CONST && t->op != 5) { cbv *s = &env_at(F->env, t->hops)->s[t->slot]; if (cb_isnum(*s)) { cbv o = *s; *s = cb_num(cb_d(o) + dl); return n->flags ? *s : o; } }
+    if (t->k == N_ID && t->hops >= 0 && t->op != VK_CONST && t->op != 5 && t->op != VK_IMPORTADO) { cbv *s = &env_at(F->env, t->hops)->s[t->slot]; if (cb_isnum(*s)) { cbv o = *s; *s = cb_num(cb_d(o) + dl); return n->flags ? *s : o; } }
     if (t->k == N_DOT && t->a->k != N_SUPER) { obj = eval(R, F, t->a); if (obj == CB_EMPTY) return obj; old = get_dot(R, t, obj); if (cb_isnum(old)) { cbv nv = cb_num(cb_d(old) + dl); return put_dot(R, F, t, obj, nv) ? CB_EMPTY : n->flags ? nv : old; } key = t->v; }
     else if (t->k == N_ID) { old = var_get(R, F, t); }
     else if (t->k == N_DOT || t->k == N_INDEX) { obj = eval(R, F, t->a); if (obj == CB_EMPTY) return obj; key = t->k == N_DOT ? t->v : cb_key(R, eval(R, F, t->b)); if (key == CB_EMPTY) return key; old = cb_get(R, obj, key); }
@@ -578,11 +604,12 @@ static cbv eval(cb_rt *R, fr *F, node *n) {
         return do_yield(R, F, v); }
     case N_AWAIT: { cbv v = eval(R, F, n->a); if (v == CB_EMPTY) return v; return do_await(R, F, v); }
     case N_SUPER: return cb_throw(R, 3, "'super' keyword unexpected here");
-    case N_IMPORTMETA: { cb_obj *o = cb_new_obj(R, 0); cb_add_prop(R, o, cb_atom(R, "url"), cb_mkstr(R, n->fn && n->fn->file ? n->fn->file : ""), PF_WEC); return cb_objv(o); }
+    case N_IMPORTMETA: { cb_obj *o = cb_new_obj(R, 0); cb_add_prop(R, o, cb_atom(R, "url"), cb_mkstr(R, F->fi && F->fi->file ? F->fi->file : ""), PF_WEC); return cb_objv(o); }
     case N_DYNIMPORT: { cbv spec = eval(R, F, n->a); if (spec == CB_EMPTY) return spec; cbv res, rej; cbv p = cb_promise_new(R, &res, &rej);
         if (!R->import_hook) { cbv e = cb_err_obj(R, 1, "import() no disponible"); cb_call_v(R, rej, CB_UNDEF, 1, &e); return p; }
         char *s = cb_to_utf8(R, spec, 0); if (!s) return CB_EMPTY; cbv ns = R->import_hook(R, s, F->fi && F->fi->file ? F->fi->file : ""); free(s);
-        if (ns == CB_EMPTY) { cbv e = cb_take_exc(R); cb_call_v(R, rej, CB_UNDEF, 1, &e); } else cb_call_v(R, res, CB_UNDEF, 1, &ns); return p; }
+        if (ns == CB_EMPTY) { cbv e = cb_take_exc(R); cb_call_v(R, rej, CB_UNDEF, 1, &e); }
+        else if (cb_isobj(R->espera)) { cbv w = R->espera, f = cb_new_native(R, "", el_modulo, 1); R->espera = CB_UNDEF; cb_o(f)->v1 = ns; return cb_promise_then(R, w, f, CB_UNDEF); } else cb_call_v(R, res, CB_UNDEF, 1, &ns); return p; }
     default: break; }
     return cb_throw(R, 3, "expresion no soportada (%d)", n->k); }
 
@@ -758,31 +785,53 @@ static int exec(cb_rt *R, fr *F, node *n) {
     case N_CLASSDECL: { cbv c = eval(R, F, n->a); if (c == CB_EMPTY) return C_THROW; node id; memset(&id, 0, sizeof id); id.v = n->v; id.hops = n->hops; id.slot = n->slot; return var_init(R, F, &id, c, VK_LET) ? C_THROW : C_NORM; }
     case N_EMPTY: case N_DEBUGGER: return C_NORM;
     case N_IMPORT: {
-        if (!R->import_hook) { cb_throw(R, 3, "import no disponible"); return C_THROW; }
-        char *spec = cb_str_utf8z(cb_s(n->v), 0); cbv ns = R->import_hook(R, spec, F->fi && F->fi->file ? F->fi->file : ""); free(spec); if (ns == CB_EMPTY) return C_THROW;
-        for (node *q = n->a; q; q = q->next) { cbv v = (q->flags & 1) ? ns : cb_get(R, ns, q->a->v); if (v == CB_EMPTY) return C_THROW; if (var_init(R, F, q->b, v, VK_LET)) return C_THROW; }
+        cbv ns = trae(R, F, n); if (ns == CB_EMPTY) return C_THROW;
+        for (node *q = n->a; q; q = q->next) if (var_init(R, F, q->b, q->flags & 1 ? ns : enlace(R, ns, q->a->v), VK_LET)) return C_THROW;
         return C_NORM; }
-    case N_EXPORT: {
-        cbv ex = R->exports; if (!cb_isobj(ex)) return n->a ? exec(R, F, n->a) : C_NORM;
-        if (n->flags == 1) { if (n->a) { int c = exec(R, F, n->a); if (c != C_NORM) return c; node *d = n->a; cbv v = CB_UNDEF; if (d->k == N_FUNCDECL || d->k == N_CLASSDECL) { node id; memset(&id, 0, sizeof id); id.v = d->v; id.hops = d->k == N_FUNCDECL ? 0 : d->hops; id.slot = d->slot; if (d->k == N_FUNCDECL) { id.hops = 0; } v = var_get(R, F, &id); } cb_set(R, ex, A_default, v); return C_NORM; }
-            cbv v = eval(R, F, n->b); if (v == CB_EMPTY) return C_THROW; cb_set(R, ex, A_default, v); return C_NORM; }
-        if (n->flags == 2) { char *spec = cb_str_utf8z(cb_s(n->v), 0); cbv ns = R->import_hook ? R->import_hook(R, spec, "") : CB_UNDEF; free(spec); if (ns == CB_EMPTY) return C_THROW;
-            if (n->c) cb_set(R, ex, n->c->v, ns); else if (cb_isobj(ns)) { cbv ks = cb_own_keys(R, ns, 1); cb_obj *ka = cb_o(ks); for (u32 i = 0; i < ka->n1; i++) cb_set(R, ex, ka->e[i], cb_get(R, ns, ka->e[i])); } return C_NORM; }
-        if (n->flags == 3) { cbv src = CB_UNDEF; if (n->v) { char *spec = cb_str_utf8z(cb_s(n->v), 0); src = R->import_hook ? R->import_hook(R, spec, "") : CB_UNDEF; free(spec); if (src == CB_EMPTY) return C_THROW; }
-            for (node *q = n->c; q; q = q->next) { cbv v = n->v ? cb_get(R, src, q->a->v) : var_get(R, F, q->a); if (v == CB_EMPTY) return C_THROW; cb_set(R, ex, q->b->v, v); } return C_NORM; }
-        int c = exec(R, F, n->a); if (c != C_NORM) return c;
-        node *d = n->a;
-        if (d->k == N_VAR) { for (node *x = d->a; x; x = x->next) if (x->a->k == N_ID) { cbv v = var_get(R, F, x->a); if (v == CB_EMPTY) return C_THROW; cb_set(R, ex, x->a->v, v); } }
-        else if (d->k == N_FUNCDECL) { node id; memset(&id, 0, sizeof id); id.v = d->v; id.hops = 0; id.slot = d->slot; cbv v = var_get(R, F, &id); cb_set(R, ex, d->v, v); }
-        else if (d->k == N_CLASSDECL) { node id; memset(&id, 0, sizeof id); id.v = d->v; id.hops = d->hops; id.slot = d->slot; cbv v = var_get(R, F, &id); cb_set(R, ex, d->v, v); }
+    case N_EXPORT: {   /* lo que son variables suyas ya quedo a la vista al empezar el modulo (muestra): aqui, lo que hay que calcular o traer */
+        cbv ex = F->fi ? F->fi->exports : CB_UNDEF; if (!cb_isobj(ex)) return n->a ? exec(R, F, n->a) : C_NORM;
+        if (n->a) return exec(R, F, n->a);
+        if (n->flags == 1) { cbv v = eval(R, F, n->b); if (v == CB_EMPTY) return C_THROW; if (n->b->k == N_FUNC || n->b->k == N_CLASS) set_fn_name(R, v, A_default, 0); cb_define(R, cb_o(ex), A_default, v, PF_W | PF_E); return C_NORM; }
+        if (!n->v) return C_NORM;
+        cbv ns = trae(R, F, n); if (ns == CB_EMPTY) return C_THROW;
+        if (n->flags == 3) { for (node *q = n->c; q; q = q->next) expone(R, cb_o(ex), q->b->v, enlace(R, ns, q->a->v)); return C_NORM; }
+        if (n->c) { cb_define(R, cb_o(ex), n->c->v, ns, PF_W | PF_E); return C_NORM; }
+        if (cb_isobj(ns)) { cb_obj *ka = cb_o(cb_own_keys(R, ns, 1)); for (u32 i = 0; i < ka->n1; i++) if (ka->e[i] != A_default && !cb_own(cb_o(ex), ka->e[i])) expone(R, cb_o(ex), ka->e[i], enlace(R, ns, ka->e[i])); }
         return C_NORM; }
     default: return eval(R, F, n) == CB_EMPTY ? C_THROW : C_NORM; } }
+
+/* ---------------- modulos ---------------- */
+static void expone(cb_rt *R, cb_obj *ex, cbv k, cbv v) { if (cb_es_vivo(v)) cb_define_acc(R, ex, k, v, CB_UNDEF, PF_E); else cb_define(R, ex, k, v, PF_W | PF_E); }
+static cbv trae(cb_rt *R, fr *F, node *n) {   /* el modulo que nombra un import o un export ... from: ya ejecutado */
+    if (!R->import_hook) return cb_throw(R, 3, "import no disponible");
+    char *s = cb_str_utf8z(cb_s(n->v), 0); cbv ns = R->import_hook(R, s, F->fi && F->fi->file ? F->fi->file : ""); free(s);
+    return ns == CB_EMPTY || espera_modulo(R, F) ? CB_EMPTY : ns; }
+static cbv enlace(cb_rt *R, cbv ns, cbv k) {   /* lo que se guarda de un nombre importado: su lectura en vivo, o el valor si no es una variable */
+    if (!cb_isobj(ns)) return CB_UNDEF; cb_obj *o = cb_o(ns); cb_prop *p = cb_own(o, k);
+    if (!p) return vivo_de(R, 0, 0, ns, k); if (!(p->flags & PF_ACC)) return p->val;
+    cbv g = ((cb_acc *)p->val)->get; return cb_es_vivo(g) ? g : cb_get(R, ns, k); }
+static void muestra_nombre(cb_rt *R, fr *F, cb_obj *ex, cbv como, cbv nombre) {
+    scope *s = F->fi->sc; for (int i = 0; i < s->n; i++) if (s->names[i] == nombre) { expone(R, ex, como, vivo_de(R, F->env, (u32)i, nombre, CB_UNDEF)); return; } }
+static void muestra_patron(cb_rt *R, fr *F, cb_obj *ex, node *q) {
+    if (!q) return;
+    switch (q->k) {
+    case N_ID: muestra_nombre(R, F, ex, q->v, q->v); break;
+    case N_DEFAULT: case N_REST: muestra_patron(R, F, ex, q->a); break;
+    case N_ARRPAT: for (node *e = q->a; e; e = e->next) muestra_patron(R, F, ex, e); break;
+    case N_OBJPAT: for (node *e = q->a; e; e = e->next) muestra_patron(R, F, ex, e->k == N_PROPPAT ? e->b : e); break;
+    default: break; } }
+static void muestra(cb_rt *R, fr *F) {   /* antes de la primera linea: asi dos modulos que se importan uno al otro se ven */
+    cbv x = F->fi->exports; if (!cb_isobj(x)) return; cb_obj *ex = cb_o(x);
+    for (node *n = F->fi->body->a; n; n = n->next) if (n->k == N_EXPORT) { node *d = n->a;
+        if (n->flags == 3 && !n->v) for (node *q = n->c; q; q = q->next) muestra_nombre(R, F, ex, q->b->v, q->a->v);
+        else if (d && d->k == N_VAR) for (node *v = d->a; v; v = v->next) muestra_patron(R, F, ex, v->a);
+        else if (d) muestra_nombre(R, F, ex, n->flags == 1 ? A_default : d->v, d->v); } }
 
 /* ---------------- scripts ---------------- */
 cbv cb_run_script(cb_rt *R, node *prog) {
     if (!RET_MARK) { RET_MARK = cb_objv(cb_new_obj(R, 0)); cb_root(&RET_MARK); }
     if (prog->fn) {   /* modulo: como una funcion async con su propio ambito */
-        cb_obj *f = cb_new_obj(R, R->FunctionP); f->cls = OC_FUNC; f->p1 = prog->fn; f->p2 = 0;
+        prog->fn->exports = R->exports; cb_obj *f = cb_new_obj(R, R->FunctionP); f->cls = OC_FUNC; f->p1 = prog->fn; f->p2 = 0;
         node body; memset(&body, 0, sizeof body); body.k = N_BLOCK; body.a = prog->a; prog->fn->body = cb_blob(sizeof(node)); memcpy(prog->fn->body, &body, sizeof body);
         return cb_call_func(R, f, CB_UNDEF, 0, 0, CB_UNDEF); }
     fr F; memset(&F, 0, sizeof F); F.env = 0; F.strict = (int)prog->flags; F.ret = CB_UNDEF;

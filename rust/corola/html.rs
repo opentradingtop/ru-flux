@@ -247,7 +247,12 @@ pub fn analiza(d: &mut Dom, s: &str, raiz: Id, trozo: bool) {
                     continue;
                 }
                 if n == "head" {
-                    if body == 0 && !trozo {
+                    if trozo {
+                        // un documento entero colgado de un trozo (DOMParser)
+                        if let Some(p) = pila.iter().rposition(|i| d[*i].tag == HEAD) {
+                            pila.truncate(p);
+                        }
+                    } else if body == 0 {
                         pila.truncate(2);
                     }
                     continue;

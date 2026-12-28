@@ -47,7 +47,7 @@ const deOficio = (e, ev) => {
     for (let p = e; p && p.nodeType === 1; p = p.parentNode) {
       const n = p.localName;
       if (n === 'a' || n === 'area') { if (p.getAttribute('href') !== null || p.hasAttribute('xlink:href')) { sigueEnlace(p, ev); break; } }
-      else if (n === 'button') { if (Z.desactivado(p)) break; const f = p.form, pop = p.getAttribute('popovertarget'); if (pop) { const d = doc.getElementById(pop); if (d) d.togglePopover(); } if (f) { if (p.type === 'submit') pideEnvio(f, p); else if (p.type === 'reset') f.reset(); } break; }
+      else if (n === 'button') { if (Z.desactivado(p)) break; const f = p.form, pop = p.getAttribute('popovertarget'); if (pop) { const d = doc.getElementById(pop); const q = (p.getAttribute('popovertargetaction') || '').toLowerCase(); if (d && d.popover !== null) d.togglePopover(q === 'show' ? true : q === 'hide' ? false : undefined); } if (f) { if (p.type === 'submit') pideEnvio(f, p); else if (p.type === 'reset') f.reset(); } break; }
       else if (n === 'input') { const t = p.type; if (Z.desactivado(p)) break; if (t === 'submit' || t === 'image') { if (p.form) pideEnvio(p.form, p); } else if (t === 'reset') { if (p.form) p.form.reset(); } else if (t === 'file') eligeArchivos(p); break; }
       else if (n === 'label') { const c = p.control; if (c && c !== e && !c.contains(e) && !Z.desactivado(c)) { const t = c.type; if (t !== 'checkbox' && t !== 'radio' && t !== 'button') enfoca(c); c.click(); } break; }
       else if (n === 'summary') { const d = p.parentNode; if (d && d.localName === 'details' && d.querySelector('summary') === p) { d.open = !d.open; break; } }
@@ -57,14 +57,16 @@ const deOficio = (e, ev) => {
   return ev;
 };
 const pideEnvio = (f, b) => { if (!f.noValidate && !(b && b.hasAttribute('formnovalidate')) && !f.reportValidity()) return; const ev = suceso(f, SubmitEvent, 'submit', { bubbles: true, cancelable: true, submitter: b }); if (!ev.defaultPrevented) enviaForm(f, b); };
-const enviaForm = (f, b) => { if ((f.getAttribute('method') || '').toLowerCase() === 'dialog' || (b && b.getAttribute('formmethod') === 'dialog')) { const d = f.closest('dialog'); if (d) d.close(b ? b.value : undefined); return; } const a = f.getAttribute('action') || ''; if (/^mailto:|^https?:/i.test(a)) { const q = new URLSearchParams([...new FormData(f)].map(([k, v]) => [k, String(v)])).toString(); Z.sis('abre', a + (a.includes('?') ? '&' : '?') + q); } };
+const enviaForm = (f, b) => { if ((f.getAttribute('method') || '').toLowerCase() === 'dialog' || (b && b.getAttribute('formmethod') === 'dialog')) { const d = f.closest('dialog'); if (d) d.close(b ? b.value : undefined); return; } if (PAG) return formularioPagina(f, b); const a = f.getAttribute('action') || ''; if (/^mailto:|^https?:/i.test(a)) { const q = new URLSearchParams([...new FormData(f)].map(([k, v]) => [k, String(v)])).toString(); Z.sis('abre', a + (a.includes('?') ? '&' : '?') + q); } };
 const sigueEnlace = (a, ev) => {
+  if (PAG) return enlacePagina(a, ev);
   const h = a.getAttribute('href') ?? a.getAttribute('xlink:href'); if (/^\s*javascript:/i.test(h)) { const c = decodeURIComponent(h.replace(/^\s*javascript:/i, '')); if (c && c !== 'void(0)' && c !== 'void(0);') Z.corre(c, 'enlace', false); return; }
   if (a.hasAttribute && a.hasAttribute('download')) { baja(a.href, a.download); return; }
   if (h[0] === '#') { vaA(h); return; } if (h === '') return;
   const u = resuelve(h); if (/^blob:|^data:/.test(u)) { baja(u, '', a.target === '_blank'); return; } Z.sis('abre', u);
 };
-const vaA = h => { const antes = W.location.href; sitio.hash = h === '#' ? '' : h; const id = decodeURIComponent(h.slice(1)), e = id ? doc.getElementById(id) || doc.querySelector(`a[name="${CSS.escape(id)}"]`) : null; if (e) e.scrollIntoView(); else if (h === '#' || h === '#top') W.scrollTo(0, 0); if (W.location.href !== antes) { historia.push({ st: null, url: W.location.href }); enHist = historia.length - 1; tarea(() => { suceso(W, PopStateEvent, 'popstate', { state: null }); suceso(W, HashChangeEvent, 'hashchange', { oldURL: antes, newURL: W.location.href }); }); } };
+const vaFrag = h => { let id = h.slice(1); try { id = decodeURIComponent(id); } catch {} const e = id ? doc.getElementById(id) || doc.querySelector(`a[name="${CSS.escape(id)}"]`) : null; if (e) e.scrollIntoView(); else if (!id || id === 'top') W.scrollTo(0, 0); };
+const vaA = (h, reemplaza) => { if (PAG) { const antes = PAG.u.href, u = antes.split('#')[0] + (h === '#' ? '' : h), otra = u !== antes; if (otra) ponEstado(null, u, !reemplaza); vaFrag(h); if (otra) tarea(() => { suceso(W, PopStateEvent, 'popstate', { state: null }); suceso(W, HashChangeEvent, 'hashchange', { oldURL: antes, newURL: PAG.u.href }); }); return; } const antes = W.location.href; sitio.hash = h === '#' ? '' : h; const id = decodeURIComponent(h.slice(1)), e = id ? doc.getElementById(id) || doc.querySelector(`a[name="${CSS.escape(id)}"]`) : null; if (e) e.scrollIntoView(); else if (h === '#' || h === '#top') W.scrollTo(0, 0); if (W.location.href !== antes) { historia.push({ st: null, url: W.location.href }); enHist = historia.length - 1; tarea(() => { suceso(W, PopStateEvent, 'popstate', { state: null }); suceso(W, HashChangeEvent, 'hashchange', { oldURL: antes, newURL: W.location.href }); }); } };
 
 const hoy = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()]; };
 const abrePropio = e => { if (Z.desactivado(e) || (e.localName === 'input' && e.readOnly)) return false; if (e.localName === 'input' && e.type === 'file') { eligeArchivos(e); return true; } campoDe = e; valorAntes = e.value; return Z.abreFlota(e, ...hoy()); };
@@ -93,7 +95,7 @@ const raton = (que, x, y, boton, mods, clics) => {
   if (!e) { if (que === 2) { eligiendo = false; conBarra = null; } return 0; }
   const d = captura || e;
   if (que === 1) {
-    ratonDebajo = e; clicsR = clics; const pr = suceso(d, PointerEvent, 'pointerdown', puntero(o)).defaultPrevented, md = pr || Z.desactivado(e) ? pr : suceso(d, MouseEvent, 'mousedown', { ...o, detail: clics }).defaultPrevented; toque('touchstart', d, x, y);
+    ratonDebajo = e; clicsR = clics; cierraPopovers(d); const pr = suceso(d, PointerEvent, 'pointerdown', puntero(o)).defaultPrevented, md = pr || Z.desactivado(e) ? pr : suceso(d, MouseEvent, 'mousedown', { ...o, detail: clics }).defaultPrevented; toque('touchstart', d, x, y);
     if (boton === 0) Z.pulsado(e);
     pulsoEn = { x, y, e, arr: boton === 0 ? e.closest && (e.closest('[draggable="true"]')) : null }; if (md || boton === 1) return 0;
     const c = esCampo(e) ? e : null, foc = enfocableDesde(e); if (foc || conFoco) enfoca(foc); if (boton !== 0) return 0;
@@ -113,7 +115,7 @@ const raton = (que, x, y, boton, mods, clics) => {
   let com = e; if (ab !== e) { const s = new Set(caminoDe(ab)); while (com && com.nodeType === 1 && !s.has(com)) com = com.parentNode; if (!com || com.nodeType !== 1) return 0; }
   if (Z.desactivado(com)) return 0;
   if (boton === 0) { clicEntero(com, x, y, o, clicsR); if (clicsR === 2) suceso(com, MouseEvent, 'dblclick', { ...o, detail: 2 }); }
-  else if (boton === 2) { if (!suceso(com, PointerEvent, 'contextmenu', puntero({ ...o, button: 2 })).defaultPrevented) return 2; } else suceso(com, PointerEvent, 'auxclick', puntero(o));
+  else if (boton === 2) { if (!suceso(com, PointerEvent, 'contextmenu', puntero({ ...o, button: 2 })).defaultPrevented) return 2; } else { const ev = suceso(com, PointerEvent, 'auxclick', puntero(o)); if (PAG && boton === 1 && !ev.defaultPrevented) { const a = com.closest('a[href],area[href]'); if (a) enlacePagina(a, { button: 1 }); } }
   return 0;
 };
 // los toques: solo para quien mira touchstart y no tiene nada para el ratón (juegos pensados para el móvil)
@@ -143,7 +145,7 @@ const tecla = (baja, k, code, mods, repite) => {
     if (r) return 1;
   }
   if (k === 'Tab' && !o.ctrlKey && !o.altKey) { const n = Z.sigueFoco(conFoco, o.shiftKey); if (n) enfoca(n, true); return 1; }
-  if (k === 'Escape') { const d = [...doc.querySelectorAll('dialog[open]')].filter(d => Z.est(d) & 4096).pop(); if (d) { if (!suceso(d, Event, 'cancel', { cancelable: true }).defaultPrevented) d.close(); return 1; } if (ratonFijo) { sueltaRaton(); return 1; } if (enCompleta) { pantallaCompleta(null); return 1; } }
+  if (k === 'Escape') { const po = [...doc.querySelectorAll(':popover-open')].filter(p => p.popover === 'auto').pop(); if (po) { po.hidePopover(); return 1; } const d = [...doc.querySelectorAll('dialog[open]')].filter(d => Z.est(d) & 4096).pop(); if (d) { if (!suceso(d, Event, 'cancel', { cancelable: true }).defaultPrevented) d.close(); return 1; } if (ratonFijo) { sueltaRaton(); return 1; } if (enCompleta) { pantallaCompleta(null); return 1; } }
   if (k === 'Enter' && e.localName === 'a') { e.click(); return 1; } if ((k === 'Enter' || k === ' ') && e.localName === 'summary') { e.click(); return 1; }
   if (o.ctrlKey && k.toLowerCase() === 'a') { Z.eligeTexto(0, 0, 5); eligeDice(); return 1; } if (o.ctrlKey && k.toLowerCase() === 'p') { W.print(); return 1; }
   if (o.ctrlKey || o.altKey || o.metaKey) return 0;

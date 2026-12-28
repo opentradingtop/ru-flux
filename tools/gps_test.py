@@ -8,7 +8,7 @@ out = os.path.abspath(sys.argv[1]); os.chdir(os.path.join(os.path.dirname(os.pat
 def mira(que, ok):
     global mal; print(('bien: ' if ok else 'FALLO: ') + que, flush=True); mal += not ok
 MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2
-def M(i, f=6, n=9): y0 = max(42, min(42 + f * 28, MH - 6 - n * 28)); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14; return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:1']
+def M(i, f=6, n=9): r = MH - 6 - n * 28; y0 = max(2, r) if r < 42 else min(42 + f * 28, r); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * i + 14; return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:350,{ay}', 'sleep:0.3', f'click:350,{ay}', 'sleep:1']
 g = subprocess.Popen([sys.executable, '-I', 'tools/fake_gps.py', str(P), '25'])
 for mando in ('qemu-xhci', 'usb-ehci', 'piix3-usb-uhci'):
     if mando == 'usb-ehci': continue   # el puerto serie de QEMU es de velocidad plena: en el USB 2 solo va detras de un USB 1

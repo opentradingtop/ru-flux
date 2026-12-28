@@ -34,7 +34,7 @@ static cbv str(cb_rt *R, const char *s) { return cb_mkstr(R, s); }
 void cb_lib_init(cb_rt *R);
 cb_rt *cb_new(void) {
     cb_rt *R = calloc(1, sizeof *R); if (!R) return 0;
-    cb_mem_init(R); R->exc = CB_UNDEF; R->nt = CB_UNDEF; R->exports = CB_UNDEF;
+    cb_mem_init(R); R->exc = CB_UNDEF; R->nt = CB_UNDEF; R->exports = CB_UNDEF; R->espera = CB_UNDEF;
     if (!cb_stack_top()) cb_set_stack_top((void *)0x7FFFFFF00000ULL);
     R->stack_limit = (char *)cb_stack_top() - 7 * 1024 * 1024;
     cb_gc_off = 1;

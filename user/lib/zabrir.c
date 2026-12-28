@@ -6,7 +6,7 @@ int z_ff(void) { int m = z_sess(0, 0, 0) & 7; return z_firefox() && m != 2 && (m
 static const char WEB[] = " html htm xhtml xht shtml mhtml svg webp avif ico mp4 m4v webm ogv ogg oga opus flac m4a aac ";
 static const struct { const char *bin, *ex; } AB[] = {
 #ifdef __x86_64__
-    {"corola", " html htm "},   /* como un programa, sin navegador */
+    {"flamboyan", " html htm xhtml "}, {"corola", " html htm "},   /* en el navegador, o como un programa sin el */
 #endif
     {"pdf", " pdf "}, {"browser", " html htm xhtml "}, {"navjs", " html htm "}, {"apps", " html htm "}, {"viewer", " png bmp jpg jpeg gif "}, {"player", " wav mp3 "}, {"video", " avi "},
     {"escritor", " zes docx odt rtf txt md "}, {"hoja", " xlsx csv "}, {"diapos", " zdp "}, {"alquimia", " zip tar gz tgz docx xlsx odt "},
@@ -37,7 +37,7 @@ static const char *nombre(const char *bin) { if (!strcmp(bin, "corola")) return 
 int z_abrir_prog(const char *bin, const char *path) { char a[64], m[500]; snprintf(a, 64, "/rd/bin/%s", bin); int r = z_spawn(a, path); snprintf(m, 500, "[prueba] abrir con %s: %s", bin, path); z_log(m); return r; }
 /* "Abrir en ventana nueva": otra ventana del programa, con la carpeta, la pagina o el archivo que se le pida (o nada). Los
    programas de la casa abren una ventana cada vez que se lanzan; a Firefox, que ya esta abierto, hay que pedirsela */
-int z_admite_nueva(const char *bin) { char t[40]; snprintf(t, 40, " %s ", bin); return bin[0] && strstr(" polen browser navjs corola files discos editor term escritor hoja diapos pdf viewer calc ", t) != 0; }
+int z_admite_nueva(const char *bin) { char t[40]; snprintf(t, 40, " %s ", bin); return bin[0] && strstr(" polen flamboyan browser navjs corola files discos editor term escritor hoja diapos pdf viewer calc ", t) != 0; }
 int z_ventana_nueva(const char *bin, const char *arg) {
     char a[64], b[1200], m[300]; snprintf(a, 64, "/rd/bin/%s", bin); if (!arg) arg = ""; int ff = !strcmp(bin, "polen"); snprintf(b, sizeof b, ff ? "--ventana %s" : "%s", arg);
     int r = z_spawn(a, b); snprintf(m, 300, "[prueba] ventana nueva: %s %s", bin, arg); z_log(m); return r; }

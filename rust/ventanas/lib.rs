@@ -561,7 +561,7 @@ impl<M: Medio> Gestor<M> {
         self.quita_z(i);
         let v = self.v[i].take()?;
         if v.dentro() {
-            self.avisa_madre(i, v.madre, FIN, 0);
+            self.avisa_madre(i, v.pid, v.madre, FIN, 0);
             return Some(v.lienzo);
         }
         if self.agarre == Some(i) { self.agarre = None }
@@ -587,9 +587,9 @@ impl<M: Medio> Gestor<M> {
     pub fn presenta(&mut self, i: usize, x: i32, y: i32, an: i32, al: i32) {
         let Some(v) = self.v[i].as_mut() else { return };
         if v.dentro() {
-            let (m, ya) = (v.madre, core::mem::replace(&mut v.avisada, true));
+            let (m, pid, ya) = (v.madre, v.pid, core::mem::replace(&mut v.avisada, true));
             if !ya {
-                self.avisa_madre(i, m, 0, 0);
+                self.avisa_madre(i, pid, m, 0, 0);
             }
             return;
         }
@@ -629,9 +629,10 @@ impl<M: Medio> Gestor<M> {
         }
         false
     }
-    fn avisa_madre(&mut self, i: usize, madre: i32, que: u32, letra: u32) {
+    /// En `y` va el programa: el número de una ventana cerrada lo estrena la siguiente, y un aviso de la de antes parecería de la nueva.
+    fn avisa_madre(&mut self, i: usize, pid: i32, madre: i32, que: u32, letra: u32) {
         if let Some(m) = self.busca(madre) {
-            self.envia(m, Evento { x: i as i32 + 1, tecla: que, letra, ..Evento::de(E_DENTRO) });
+            self.envia(m, Evento { x: i as i32 + 1, y: pid, tecla: que, letra, ..Evento::de(E_DENTRO) });
         }
     }
     /// Una ventana de dentro que ya no tiene la de fuera: qué programa hay que cerrar.
@@ -651,7 +652,7 @@ impl<M: Medio> Gestor<M> {
         }
         let hija = self.v.iter().position(|v| v.as_ref().is_some_and(|v| v.dentro() && v.pid == pid && v.madre == id));
         match hija {
-            Some(h) if e.tipo == E_DENTRO && e.tecla != 0 && e.tecla != FIN => self.avisa_madre(h, id, e.tecla, e.letra),
+            Some(h) if e.tipo == E_DENTRO && e.tecla != 0 && e.tecla != FIN => self.avisa_madre(h, pid, id, e.tecla, e.letra),
             _ => return SIN_PERMISO,
         }
         0

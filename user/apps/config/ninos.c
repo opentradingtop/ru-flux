@@ -2,7 +2,7 @@
    aplica el nucleo al entrar en la sesion de los ninos */
 static znino N; static int nhoja, ntop, nfoc, nscur; static char nweb[64]; static int NL[80], nnl;
 /* los que se pueden dejar o no: ni los de administrar el equipo (el nucleo no los abre), ni los que son para hablar con otros o para otros equipos */
-static int n_vale(const char *b) { static const char *const NO[] = {"config", "instalar", "discos", "rescate", "restaurar", "forense", "nube", "clonar", "renueva", "llavero", "redlocal", "remoto", "correo", "lumen", "nectar", "navjs", "impresoras", "acerca", "contactos", "conversor"};
+static int n_vale(const char *b) { static const char *const NO[] = {"config", "instalar", "discos", "rescate", "restaurar", "forense", "nube", "clonar", "renueva", "llavero", "redlocal", "remoto", "correo", "lumen", "nectar", "navjs", "impresoras", "acerca", "contactos", "conversor", "flamboyan"};
     for (unsigned i = 0; i < sizeof NO / sizeof *NO; i++) if (!strcmp(b, NO[i])) return 0; char p[64]; zdirent d; snprintf(p, 64, "/rd/bin/%s", b); return !z_stat(p, &d); }
 static void n_lista(void) {   /* NL: en Programas, el numero en z_apps; en Webs, las anadidas (-1, -2...) y las de la lista que tocan a esa edad */
     nnl = 0; if (!nhoja) { for (int i = 0; i < z_napps && nnl < 80; i++) if (strcmp(z_fams[z_apps[i].fam], "Escuela") && n_vale(z_apps[i].bin) && (strcmp(z_apps[i].bin, "polen") || z_firefox())) NL[nnl++] = i; }

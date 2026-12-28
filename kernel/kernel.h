@@ -147,8 +147,11 @@ typedef struct proc {
     u64 img_lo, img_hi; vrange_t vr[NVR]; int nvr;   /* imagen del programa y zonas reservadas con z_vmem */
     struct lxp *lx;   /* Polen: proceso de Linux (kernel/polen) */
     u64 cpu_idos;     /* milisegundos de procesador de los hilos que ya han terminado (Ru Flux) */
-    int fabrica;      /* es de los que trae el sistema (/rd/bin), no uno de la memoria que se llame igual */
+    int fabrica;      /* es de los que trae el sistema (/rd/bin), no uno de la memoria que se llame igual; JAULA: ademas, una pagina web (jaula.c) */
+    int padre;        /* quien lo lanzo */
 } proc_t;
+#define JAULA 2
+int jaula(void); int es_pagina(const char *prog, const char *args); int jaula_ruta(const char *p, int escribe); int jaula_lanza(const char *prog, const char *args); int jaula_llamada(u64 n, u64 a);
 int vm_region(proc_t *p, u64 a); long vmem_sys(long op, u64 a, u64 n);
 #ifdef __x86_64__
 /* Ru Flux: cada pila del kernel mide 32 KB, empieza en un multiplo de 32 KB y lo primero que lleva es su tarea. Asi `cur` vale en cada nucleo */
