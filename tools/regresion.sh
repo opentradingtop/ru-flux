@@ -33,6 +33,7 @@ python3 -I tools/print_test.py "$S/r-prn" "-nic user,model=e1000 $STICK" all 2>&
 Q1=$(grep -l "LANGUAGE = QPDL" "$S"/r-jobs/* 2>/dev/null | tail -1); if [ -n "$Q1" ]; then python3 -I tools/qpdl2png.py "$Q1" "$S/r-prn/qpdl" 2>&1 | filt; else echo "FALLO: no llego el trabajo Samsung SPL2"; fi
 python3 -I tools/pruebas/pdf/barras.py $(grep -l "LANGUAGE = QPDL" "$S"/r-jobs/*) 2>&1 | filt
 ok "elegir PDF o impresora en el dialogo"; python3 -I tools/destino_test.py "$S/r-dest" "$K/stick.img" 2>&1 | filt
+ok "librillo"; python3 -I tools/librillo_test.py "$S/r-lib" 2>&1 | filt
 ok "imprimir en todos los programas, red e impresora en la barra"; mkstick; rm -rf "$S/r-pj"; python3 -I tools/fake_printer.py "$S/r-pj" > "$S/r-fake2.log" 2>&1 & FP=$!; sleep 1
 python3 -I tools/imprimir_test.py "$S/r-imp" "$S/r-pj" "-nic user,model=e1000 $STICK" 2>&1 | filt; kill $FP 2>/dev/null; wait $FP 2>/dev/null
 ok "captura de pantalla y cancelar impresion"; mkstick; rm -rf "$S/r-pj3"; python3 -I tools/fake_printer.py "$S/r-pj3" > "$S/r-fake3.log" 2>&1 & FP=$!; sleep 1

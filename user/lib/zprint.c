@@ -12,7 +12,7 @@ static void need_page(zpdoc *d) { if (!d->pages) zp_page(d); }
 int zp_npages(zpdoc *d) { return d->pages; }
 double zp_pw(zpdoc *d) { return d->pw; }
 double zp_ph(zpdoc *d) { return d->ph; }
-void zp_free(zpdoc *d) { if (!d) return; for (int i = 0; i < d->n; i++) { free(d->it[i].s); free(d->it[i].px); } free(d->it); free(d); }
+void zp_free(zpdoc *d) { if (!d) return; for (int i = 0; i < d->n; i++) if (!(d->it[i].marca & 2)) { free(d->it[i].s); free(d->it[i].px); } free(d->it); free(d); }
 void zp_text(zpdoc *d, double x, double y, int font, double size, u32 col, const char *s) { need_page(d); zpi *i = add(d, IT_TEXT); i->x = x; i->y = y; i->font = font; i->size = size; i->c = col; i->s = strdup(s); }
 void zp_rect(zpdoc *d, double x, double y, double w, double h, u32 fill, u32 stroke, double lw) { need_page(d); zpi *i = add(d, IT_RECT); i->x = x; i->y = y; i->w = w; i->h = h; i->c = fill; i->c2 = stroke; i->lw = lw; }
 void zp_line(zpdoc *d, double x0, double y0, double x1, double y1, u32 col, double lw) { need_page(d); zpi *i = add(d, IT_LINE); i->x = x0; i->y = y0; i->w = x1; i->h = y1; i->c = col; i->lw = lw; }
@@ -33,7 +33,7 @@ static int raro(const char *s) { int u; while ((u = utf8_next(&s))) if (u > 127 
 
 /* flujo de parrafos con salto de linea por palabras y de pagina automatico */
 void zp_flow_init(zpflow *f, zpdoc *d, double margin) { f->d = d; f->x0 = margin; f->x1 = d->pw - margin; f->ytop = margin; f->ybot = d->ph - margin; f->y = f->ytop; f->started = 0; f->num = 0; }
-void zp_flow_newpage(zpflow *f) { zp_page(f->d); f->y = f->ytop; f->started = 1; if (f->num) { char t[16]; snprintf(t, 16, "%d", zp_npages(f->d)); zp_text(f->d, (f->x0 + f->x1) / 2 - zp_textw(ZPF_SERIF, 10, t) / 2, f->ybot + 30, ZPF_SERIF, 10, 0x444444, t); } }
+void zp_flow_newpage(zpflow *f) { zp_page(f->d); f->y = f->ytop; f->started = 1; if (f->num) { char t[16]; snprintf(t, 16, "%d", zp_npages(f->d)); zp_text(f->d, (f->x0 + f->x1) / 2 - zp_textw(ZPF_SERIF, 10, t) / 2, f->ybot + 30, ZPF_SERIF, 10, 0x444444, t); f->d->it[f->d->n - 1].marca = 1; } }
 void zp_para(zpflow *f, int font, double size, u32 col, const char *text, int align, double after) {
     if (!f->started) zp_flow_newpage(f);
     double lh = size * 1.3, maxw = f->x1 - f->x0; const char *p = text; char line[1024];
@@ -64,6 +64,22 @@ int zp_sel_page(const zpset *s, int pg) { return (s->from <= 0 || pg >= s->from)
 /* recorre las paginas elegidas: devuelve el indice del primer elemento de la pagina o -1 */
 int zp_page_start(zpdoc *d, int pg) { int p = 0; for (int i = 0; i < d->n; i++) if (d->it[i].t == IT_PAGE && ++p == pg) return i + 1; return -1; }
 int zp_has(zpdoc *d, int pg, int t) { for (int i = zp_page_start(d, pg); i >= 0 && i < d->n && d->it[i].t != IT_PAGE; i++) if (d->it[i].t == t) return 1; return 0; }
+/* ---------- librillo ---------- */
+#ifdef __x86_64__
+u32 librillo_cara(int paginas, int pasada, int i); void librillo_sitio(double hw, double hh, double pw, double ph, double escrito, int numera, int derecha, double *o);
+static double abajo(zpdoc *d, zpi *e) { if (e->marca & 1) return 0; if (e->t == IT_PDF && zp_pdfops) { double m[6]; zp_pdfmat(d, e, m); } return e->t == IT_TEXT ? e->y + e->size * 0.25 : e->t == IT_LINE ? MAX(e->y, e->h) : e->y + e->h; }   /* de paso, coloca las paginas de PDF */
+zpdoc *zp_librillo(zpdoc *o, const zpset *s, int pasada, int numera) {
+    zpset S = *s; S.land = 1; zpdoc *d = zp_new(&S); int *pg = malloc((o->pages + 1) * sizeof(int)), n = 0; if (!pg) return d; double esc = 0;   /* pg: donde empieza cada pagina elegida */
+    for (int i = 0, p = 0, si = 0; i < o->n; i++) { zpi *e = &o->it[i]; if (e->t == IT_PAGE) { si = zp_sel_page(s, ++p); if (si) pg[n++] = i + 1; } else if (si) esc = MAX(esc, abajo(o, e)); }
+    for (int c = 0; c < librillo_caras(n, pasada); c++) { u32 v = librillo_cara(n, pasada, c); zp_page(d);
+        for (int der = 0; der < 2; der++) { int q = der ? v & 0xFFFF : v >> 16; if (!q) continue; double t[3]; librillo_sitio(d->pw, d->ph, o->pw, o->ph, esc, numera, der, t); double k = t[0], X = t[1], Y = t[2];
+            for (int i = pg[q - 1]; i < o->n && o->it[i].t != IT_PAGE; i++) { zpi e = o->it[i]; if (numera && e.marca & 1) continue; int lin = e.t == IT_LINE; e.x = X + e.x * k; e.y = Y + e.y * k; e.w = (lin ? X : 0) + e.w * k; e.h = (lin ? Y : 0) + e.h * k; e.size *= k; e.lw *= k; e.marca |= 2; *add(d, e.t) = e; }
+            if (numera) { char m[12]; snprintf(m, 12, "%d", q); zp_text(d, d->pw * (der ? 0.75 : 0.25) - zp_textw(ZPF_SANS, 8, m) / 2, d->ph - MAX(15, d->my + 3), ZPF_SANS, 8, 0x374151, m); } } }
+    free(pg); return d; }
+#else
+zpdoc *zp_librillo(zpdoc *o, const zpset *s, int pasada, int numera) { (void)o; (void)pasada; (void)numera; return zp_new(s); }
+int librillo_caras(int paginas, int pasada) { (void)paginas; (void)pasada; return 0; }
+#endif
 /* texto como trazados, con las letras del sistema: cada palabra con simbolos que no estan en las fuentes basicas */
 static void trazos(ob_t *b, const zpi *e, double ph) { const char *s = e->s; double x = e->x, z = e->size; int u; while ((u = utf8_next(&s))) { if (u == '\t') u = ' '; if (u < 32) continue; const zout *o = u == ' ' ? 0 : zp_contorno(e->font, u); int c = 0; double px = 0, py = 0; if (o) { for (int i = 0; i < o->n; i++) { const float *f = o->c + c; int k = o->op[i] == 'Z' ? 0 : o->op[i] == 'Q' ? 2 : o->op[i] == 'C' ? 3 : 1; double v[6]; for (int j = 0; j < k; j++) { v[j * 2] = x + f[j * 2] * z; v[j * 2 + 1] = ph - e->y + f[j * 2 + 1] * z; } c += k * 2; if (k == 2) { double qx = v[0], qy = v[1]; v[4] = v[2]; v[5] = v[3]; v[0] = px + (qx - px) * 2 / 3; v[1] = py + (qy - py) * 2 / 3; v[2] = v[4] + (qx - v[4]) * 2 / 3; v[3] = v[5] + (qy - v[5]) * 2 / 3; k = 3; } for (int j = 0; j < k * 2; j++) ob_num(b, v[j]); if (k) { px = v[k * 2 - 2]; py = v[k * 2 - 1]; } ob_s(b, k == 0 ? "h " : k == 1 ? (o->op[i] == 'M' ? "m " : "l ") : "c "); } ob_s(b, "f\n"); } x += zp_ancho(e->font, u) * z / 1000; } }
 
@@ -160,7 +176,7 @@ int zp_net_printers(zprinter *o, int max) { zsys sy; z_sysinfo(&sy); char mac[13
 int zp_save_printers(const zprinter *o, int n) { ob_t b = {0}; for (int i = 0; i < n; i++) if (strncmp(o[i].uri, "red://", 6)) ob_f(&b, "%s|%s|%s|%d|%d|%d|%d|%s\n", o[i].name, o[i].uri, o[i].lang, o[i].paper, o[i].color, o[i].def, o[i].dpi, o[i].model); int e = z_writefile(PFILE, b.p ? (char *)b.p : "", b.n); free(b.p); z_sync(); return e; }
 
 /* ---------- envio ---------- */
-static int host_port(const char *s, u32 *ip, int *port, char *path, int defp) { char h[128]; int i = 0; while (*s && *s != ':' && *s != '/' && i < 127) h[i++] = *s++; h[i] = 0; *port = defp; if (*s == ':') { *port = atoi(s + 1); while (*s && *s != '/') s++; } if (path) strcpy(path, *s ? s : "/ipp/print"); if (z_parse_ip(h, ip)) return z_dns(h, ip); return 0; }
+static int host_port(const char *s, u32 *ip, int *port, char *path, int defp) { char h[128]; int i = 0; while (*s && *s != ':' && *s != '/' && i < 127) h[i++] = *s++; h[i] = 0; *port = defp; if (*s == ':') { *port = atoi(s + 1); while (*s && *s != '/') s++; } if (path) strcpy(path, *s ? s : "/ipp/print"); return z_parse_ip(h, ip) ? 0 : z_dns(h, ip); }
 static int send_all(int sk, const u8 *d, long n) { long o = 0; while (o < n) { if (zp_cancelled()) return ZP_CANCELADO; long r = z_send(sk, d + o, MIN(65536LL, n - o)); if (r <= 0) return r < 0 ? (int)r : -5; o += r; } return 0; }
 static const char *mime(const char *lang) { return !strcmp(lang, "pdf") ? "application/pdf" : !strcmp(lang, "ps") ? "application/postscript" : !strcmp(lang, "pcl") ? "application/vnd.hp-PCL" : !strcmp(lang, "pwg") ? "image/pwg-raster" : "text/plain"; }
 static void ipp_attr(ob_t *b, int tag, const char *name, const char *val, int vlen) { ob_c(b, tag); ob_be16(b, strlen(name)); ob_s(b, name); ob_be16(b, vlen < 0 ? (int)strlen(val) : vlen); ob_add(b, val, vlen < 0 ? (long)strlen(val) : vlen); }
@@ -226,10 +242,19 @@ const char *zp_guess_lang(const char *s) {
 }
 
 /* ---------- dialogo Imprimir ---------- */
-typedef struct { zwin *w; zpset s; zprinter pr[12]; int npr, sel, page; zpdoc *doc; u32 *pv; int pvw, pvh; char msg[160]; void (*build)(zpdoc *, const zpset *, void *); void *ctx; const char *title; int aj; } dlg_t; static void dlg_draw(dlg_t *g);
+typedef struct { zwin *w; zpset s; zprinter pr[12]; int npr, sel, page; zpdoc *doc, *orig; int lib, num;   /* lib: en librillo (doc son las caras de las hojas, y orig, el documento) */ u32 *pv; int pvw, pvh; char msg[160]; void (*build)(zpdoc *, const zpset *, void *); void *ctx; const char *title; int aj; } dlg_t; static void dlg_draw(dlg_t *g);
 #define DX 330
 #define FY 194
-static void dlg_build(dlg_t *g) { zp_free(g->doc); g->doc = zp_new(&g->s); g->build(g->doc, &g->s, g->ctx); if (!zp_npages(g->doc)) zp_page(g->doc); if (g->page > zp_npages(g->doc)) g->page = 1; free(g->pv); g->pv = 0; }
+#ifdef __x86_64__
+static int dlg_puede(dlg_t *g) { return !g->sel || strcmp(g->pr[g->sel - 1].lang, "txt"); }   /* las de agujas no pueden encoger la letra */
+#else
+static int dlg_puede(dlg_t *g) { (void)g; return 0; }
+#endif
+static int dlg_np(dlg_t *g) { return zp_npages(g->orig ? g->orig : g->doc); }   /* paginas del documento */
+static int dlg_eleg(dlg_t *g) { int n = 0; for (int p = 1; p <= dlg_np(g); p++) n += zp_sel_page(&g->s, p); return n; }
+static zpset dlg_set(dlg_t *g) { zpset s = g->s; if (g->lib) { s.land = 1; s.from = s.to = 0; } return s; }   /* lo que se manda ya son las caras */
+static void dlg_build(dlg_t *g) { zp_free(g->doc); zp_free(g->orig); g->orig = 0; if (!dlg_puede(g)) g->lib = 0; zpset b = g->s; if (g->lib) { b.ajuste = 1; b.mx = b.my = MAX(b.mx, b.my) * 1.42; }
+    g->doc = zp_new(&b); g->build(g->doc, &b, g->ctx); if (!zp_npages(g->doc)) zp_page(g->doc); if (g->lib) { g->orig = g->doc; g->doc = zp_librillo(g->orig, &g->s, 0, g->num); if (!zp_npages(g->doc)) zp_page(g->doc); } if (g->page > zp_npages(g->doc)) g->page = 1; free(g->pv); g->pv = 0; }
 static void dlg_preview(dlg_t *g) { if (g->pv) return; double pw = zp_pw(g->doc), ph = zp_ph(g->doc); int dpi = (int)MIN(296 * 72 / pw, 396 * 72 / ph); zpset s = g->s; s.color = g->s.color; g->pv = zp_raster(g->doc, &s, g->page, MAX(dpi, 8), &g->pvw, &g->pvh); }
 static void opt(zwin *w, int x, int y, const char *a, const char *b, int v) { ui_button(w, x, y, 120, 26, a, v == 0 ? 2 : 0); int m = MAX(120, g_textw(tr(b)) + 16); ui_button(w, x + 126, y, m, 26, b, v == 1 ? 2 : 0); }
 static void num(zwin *w, int x, int y, int v, const char *zero) { ui_button(w, x, y, 26, 26, "-", 0); char t[16]; if (!v && zero) strncpy0(t, tr(zero), 16); else snprintf(t, 16, "%d", v); g_rect(w, x + 30, y, 56, 26, UI_WHITE); g_frame(w, x + 30, y, 56, 26, UI_LINE); g_text(w, x + 58 - g_textw(t) / 2, y + 5, t, UI_TEXT); ui_button(w, x + 90, y, 26, 26, "+", 0); }
@@ -241,33 +266,55 @@ static void dlg_av(void *c, int k, int t) { dlg_t *g = c; if (t > 1) snprintf(g-
 static void dlg_draw(dlg_t *g) {
     zwin *w = g->w; g_clear(w, UI_BG); dlg_preview(g); g_rect(w, 10, 10, 304, 404, 0x6B7280);
     if (g->pv) { int x = 12 + (300 - g->pvw) / 2, y = 12 + (400 - g->pvh) / 2; g_rect(w, x + 3, y + 3, g->pvw, g->pvh, 0x374151); g_image(w, x, y, g->pvw, g->pvh, g->pv); }
-    char t[64]; snprintf(t, 64, "%d / %d", g->page, zp_npages(g->doc)); ui_button(w, 10, 422, 40, 26, "<", 0); g_text(w, 162 - g_textw(t) / 2, 427, t, UI_TEXT); ui_button(w, 274, 422, 40, 26, ">", 0);
+    if (g->pv && g->lib) { int y = 12 + (400 - g->pvh) / 2; for (int k = 0; k < g->pvh; k += 8) g_rect(w, 162, y + k, 1, MIN(4, g->pvh - k), 0x94A3B8); }   /* por donde se dobla */
+    char t[64]; if (g->lib) snprintf(t, 64, "%d / %d  %s", g->page, zp_npages(g->doc), tr(g->page & 1 ? "anverso" : "dorso")); else snprintf(t, 64, "%d / %d", g->page, zp_npages(g->doc)); ui_button(w, 10, 422, 40, 26, "<", 0); g_text(w, 162 - g_textw(t) / 2, 427, t, UI_TEXT); ui_button(w, 274, 422, 40, 26, ">", 0);
     g_textb(w, DX, 10, tr("Impresora"), UI_TEXT); for (int i = 0; i <= g->npr && i < 6; i++) { int y = 32 + i * 26; if (i == g->sel) g_rect(w, DX, y, 410, 26, UI_ACC2); const char *n = i == 0 ? tr("Guardar como PDF") : g->pr[i - 1].name; g_circle(w, DX + 14, y + 13, 7, UI_MUTED, 1); g_circle(w, DX + 14, y + 13, 6, UI_WHITE, 1); if (i == g->sel) g_circle(w, DX + 14, y + 13, 4, UI_ACC, 1); g_text(w, DX + 28, y + 5, n, UI_TEXT); if (i && g->pr[i - 1].def) g_text(w, DX + 410 - g_textw(tr("predeterminada")) - 6, y + 5, tr("predeterminada"), UI_MUTED); }
     int y = FY; g_text(w, DX, y + 5, tr("Papel"), UI_TEXT); opt(w, DX + 110, y, "A4", "Carta (EE. UU.)", g->s.paper); y += 34;
     g_text(w, DX, y + 5, tr("Orientación"), UI_TEXT); opt(w, DX + 110, y, "Vertical", "Horizontal", g->s.land); y += 34;
     g_text(w, DX, y + 5, tr("Color"), UI_TEXT); opt(w, DX + 110, y, "Color", "Escala de grises", !g->s.color); y += 34;
-    g_text(w, DX, y + 5, tr("Copias"), UI_TEXT); num(w, DX + 110, y, g->s.copies, 0); y += 34;
+    g_text(w, DX, y + 5, tr("Copias"), UI_TEXT); num(w, DX + 110, y, g->s.copies, 0); if (dlg_puede(g)) ui_button(w, DX + 246, y, 164, 26, "Librillo", g->lib ? 2 : 0); y += 34;
     g_text(w, DX, y + 5, tr("Páginas"), UI_TEXT); num(w, DX + 110, y, g->s.from, "1"); g_text(w, DX + 232, y + 5, "-", UI_TEXT); num(w, DX + 246, y, g->s.to, "última"); y += 34;
     if (g->sel && strcmp(dlg_lang(g), "txt")) { g_text(w, DX, y + 5, tr("Calidad"), UI_TEXT); opt(w, DX + 110, y, "Normal", "Máxima", g->s.calidad); snprintf(t, 64, "%d %s", dlg_ppp(g), tr("ppp")); g_text(w, DX + 364, y + 5, t, UI_MUTED); } y += 34;
-    if (g->aj) { static const char *A[] = {"Automático", "Ajustar", "Real 100 %"}; g_text(w, DX, y + 5, tr("Tamaño"), UI_TEXT); for (int i = 0; i < 3; i++) ui_button(w, DX + 110 + i * 102, y, 98, 26, A[i], g->s.ajuste == i ? 2 : 0); }
+    if (g->lib) { g_text(w, DX, y + 5, tr("Librillo"), UI_TEXT); ui_button(w, DX + 110, y, 146, 26, "Numerar páginas", g->num ? 2 : 0); int n = dlg_eleg(g); snprintf(t, 64, "%d %s, %d %s", n, tr(n == 1 ? "página" : "páginas"), (n + 3) / 4, tr(n <= 4 ? "hoja" : "hojas")); g_text(w, DX + 264, y + 5, t, UI_MUTED); }
+    else if (g->aj) { static const char *A[] = {"Automático", "Ajustar", "Real 100 %"}; g_text(w, DX, y + 5, tr("Tamaño"), UI_TEXT); for (int i = 0; i < 3; i++) ui_button(w, DX + 110 + i * 102, y, 98, 26, A[i], g->s.ajuste == i ? 2 : 0); }
     g_text(w, DX, 437, g->msg, UI_MUTED); if (g->sel) ui_button(w, w->w - 402, w->h - 40, 156, 30, "Guardar como PDF", 0); ui_button(w, w->w - 236, w->h - 40, 110, 30, "Cancelar", 0); ui_button(w, w->w - 120, w->h - 40, 110, 30, g->sel ? "Imprimir" : "Guardar", 2); zw_present(w);
 }
 static int hit(zevent *e, int x, int y, int w, int h) { return e->x >= x && e->x < x + w && e->y >= y && e->y < y + h; }
 static void dlg_paper(dlg_t *g) { g->s.pw = g->s.paper == 1 ? 612 : 595.28; g->s.ph = g->s.paper == 1 ? 792 : 841.89; }
 /* cambia el destino (0 = PDF) con su papel, color y margenes */
 static void dlg_dest(dlg_t *g, int q) { g->sel = q; dlg_prn(g); dlg_paper(g); char m[120]; snprintf(m, 120, "[prueba] destino de impresion: %s", q ? g->pr[q - 1].name : "pdf"); z_log(m); }
+/* librillo: los anversos ya estan mandados; explica como volver a poner las hojas y espera. 1: a por los dorsos (*rev: empezando por la ultima hoja) */
+static int dlg_vuelta(int hojas, int *rev, const char *msg) {
+    zsys sy; z_sysinfo(&sy); int w = MIN(620, (int)sy.scr_w), h = 262, r = -1; zwin *d = zw_new("Librillo: ahora, los dorsos", ((int)sy.scr_w - w) / 2, ((int)sy.scr_h - h) / 2, w, h, WF_DECOR); if (!d) return 0; z_log("[prueba] librillo: a dar la vuelta"); zevent e; int pinta = 1;
+    while (r < 0) { if (pinta) { char t[160]; g_clear(d, UI_BG); snprintf(t, 160, "1. %s (%d).", tr("Espera a que salgan todas las hojas"), hojas); g_text(d, 16, 14, t, UI_TEXT);
+            g_text(d, 16, 36, tr("2. Vuelve a ponerlas en la bandeja tal como han salido, sin girarlas."), UI_TEXT); g_text(d, 16, 58, tr("3. Pulsa Imprimir los dorsos."), UI_TEXT);
+            g_text(d, 16, 97, tr("Empezar por"), UI_TEXT); ui_button(d, 150, 92, 170, 26, "La última hoja", *rev ? 2 : 0); ui_button(d, 326, 92, 170, 26, "La primera hoja", *rev ? 0 : 2);
+            g_text(d, 16, 132, tr("Si los dorsos no caen detrás de su cara, cambia por dónde empezar."), UI_MUTED); g_text(d, 16, 152, tr("Si salen boca abajo, gira el montón media vuelta en la bandeja."), UI_MUTED); g_text(d, 16, 182, msg, 0xB91C1C);
+            ui_button(d, w - 316, h - 42, 100, 30, "Cancelar", 0); ui_button(d, w - 206, h - 42, 190, 30, "Imprimir los dorsos", 2); zw_present(d); pinta = 0; }
+        if (!z_event(&e, -1)) continue; if (e.type == EV_REDRAW) { pinta = 1; continue; } if (e.win != (u32)d->id) continue;
+        if (e.type == EV_CLOSE || (e.type == EV_KEY && e.ch == 27)) r = 0; else if (e.type == EV_KEY && e.ch == '\n') r = 1;
+        else if (e.type == EV_DOWN) { if (ui_in(e.x, e.y, w - 316, h - 42, 100, 30)) r = 0; else if (ui_in(e.x, e.y, w - 206, h - 42, 190, 30)) r = 1; else if (ui_in(e.x, e.y, 150, 92, 346, 26)) { *rev = e.x < 323; pinta = 1; } } }
+    zw_close(d); return r; }
+/* manda el librillo a la impresora en dos pasadas: devuelve lo mismo que zp_print */
+static int dlg_librillo(dlg_t *g, const zpset *s) {
+    const zprinter *p = &g->pr[g->sel - 1]; int n = dlg_eleg(g), er; char job[160], v[8] = "", err[160] = ""; if (!n) return -22;
+    zpdoc *d = zp_librillo(g->orig, &g->s, 1, g->num); snprintf(job, 160, "%s - %s", tr(g->title), tr("anversos")); er = zp_print(d, p, s, job); zp_free(d); if (er || !librillo_caras(n, 2)) return er;
+    z_cfg_gets("librillo_orden", v, sizeof v); int rev = strcmp(v, "primera") != 0;
+    for (;;) { if (!dlg_vuelta(librillo_caras(n, 1) * MAX(1, s->copies), &rev, err)) return ZP_CANCELADO; z_cfg_sets("librillo_orden", rev ? "ultima" : "primera");
+        strcpy(g->msg, tr("Enviando a la impresora...")); dlg_draw(g); d = zp_librillo(g->orig, &g->s, rev ? 3 : 2, g->num); snprintf(job, 160, "%s - %s", tr(g->title), tr("dorsos")); er = zp_print(d, p, s, job); zp_free(d); if (!er || er == ZP_CANCELADO) return er;
+        snprintf(err, 160, "%s: %s", tr("No se pudo imprimir"), er <= -1000 ? tr("la impresora rechazó el trabajo") : z_errstr(er)); } }   /* los anversos ya estan en papel: se puede volver a intentar */
 int zp_default_land, zp_default_page, zp_con_ajuste;
 int zp_dialog(const char *title, void (*build)(zpdoc *, const zpset *, void *), void *ctx) {
-    static dlg_t G; dlg_t *g = &G; memset(g, 0, sizeof *g); g->build = build; g->ctx = ctx; g->title = title; g->npr = zp_printers(g->pr, 12); g->page = MAX(1, zp_default_page); g->aj = zp_con_ajuste; g->s.copies = 1; g->s.color = 1; g->s.land = zp_default_land; zp_default_land = zp_default_page = zp_con_ajuste = 0;
+    static dlg_t G; dlg_t *g = &G; memset(g, 0, sizeof *g); g->build = build; g->ctx = ctx; g->title = title; g->npr = zp_printers(g->pr, 12); g->page = MAX(1, zp_default_page); g->aj = zp_con_ajuste; g->num = 1; g->s.copies = 1; g->s.color = 1; g->s.land = zp_default_land; zp_default_land = zp_default_page = zp_con_ajuste = 0;
     for (int i = 0; i < g->npr; i++) if (g->pr[i].def) g->sel = i + 1; dlg_prn(g);
     dlg_paper(g); zsys sy; z_sysinfo(&sy); char wt[120]; snprintf(wt, 120, "%s - %s", tr("Imprimir"), tr(title)); g->w = zw_new(wt, (sy.scr_w - 760) / 2, MAX(0, ((int)sy.scr_h - 500) / 2), 760, 500, WF_DECOR);
     dlg_build(g); dlg_draw(g); z_log("[prueba] dialogo imprimir abierto"); zevent e; int res = -1;
     for (;;) { if (!z_event(&e, -1)) continue; if (e.type == EV_REDRAW) { dlg_draw(g); continue; } if (e.win != (u32)g->w->id) continue; if (e.type == EV_CLOSE || (e.type == EV_KEY && e.ch == 27)) break;
-        int ir = e.type == EV_KEY && e.ch == '\n', np = zp_npages(g->doc); if (e.type == EV_KEY && !ir) { int ds = e.key == K_DOWN ? 1 : e.key == K_UP ? -1 : 0; if (ds) { int q = g->sel + ds; if (q >= 0 && q <= MIN(g->npr, 5)) { dlg_dest(g, q); dlg_build(g); dlg_draw(g); } continue; } int d = e.key == K_PGDN || e.key == K_RIGHT ? 1 : e.key == K_PGUP || e.key == K_LEFT ? -1 : 0; if (d && g->page + d >= 1 && g->page + d <= np) { g->page += d; free(g->pv); g->pv = 0; dlg_draw(g); } continue; }
+        int ir = e.type == EV_KEY && e.ch == '\n', np = zp_npages(g->doc), nd = dlg_np(g); if (e.type == EV_KEY && !ir) { int ds = e.key == K_DOWN ? 1 : e.key == K_UP ? -1 : 0; if (ds) { int q = g->sel + ds; if (q >= 0 && q <= MIN(g->npr, 5)) { dlg_dest(g, q); dlg_build(g); dlg_draw(g); } continue; } int d = e.key == K_PGDN || e.key == K_RIGHT ? 1 : e.key == K_PGUP || e.key == K_LEFT ? -1 : 0; if (d && g->page + d >= 1 && g->page + d <= np) { g->page += d; free(g->pv); g->pv = 0; dlg_draw(g); } continue; }
         if (e.type != EV_DOWN && !ir) continue; int rb = 0, y = FY; g->msg[0] = 0;
         if (ir) { e.x = g->w->w - 100; e.y = g->w->h - 30; }
         /* PDF siempre a un clic, aunque haya una impresora predeterminada: pasa al destino PDF y sigue como el boton Guardar */
-        else if (g->sel && hit(&e, g->w->w - 402, g->w->h - 40, 156, 30)) { dlg_dest(g, 0); dlg_build(g); dlg_draw(g); np = zp_npages(g->doc); e.x = g->w->w - 100; e.y = g->w->h - 30; }
+        else if (g->sel && hit(&e, g->w->w - 402, g->w->h - 40, 156, 30)) { dlg_dest(g, 0); dlg_build(g); dlg_draw(g); np = zp_npages(g->doc); nd = dlg_np(g); e.x = g->w->w - 100; e.y = g->w->h - 30; }
         if (hit(&e, 10, 422, 40, 26) && g->page > 1) { g->page--; free(g->pv); g->pv = 0; }
         else if (hit(&e, 274, 422, 40, 26) && g->page < np) { g->page++; free(g->pv); g->pv = 0; }
         else if (hit(&e, DX, 32, 410, 26 * (MIN(g->npr, 5) + 1))) { dlg_dest(g, (e.y - 32) / 26); rb = 1; }
@@ -275,17 +322,19 @@ int zp_dialog(const char *title, void (*build)(zpdoc *, const zpset *, void *), 
         else if (hit(&e, DX + 110, y + 34, 262, 26)) { g->s.land = e.x >= DX + 236; rb = 1; }
         else if (hit(&e, DX + 110, y + 68, 262, 26)) { g->s.color = e.x < DX + 236; free(g->pv); g->pv = 0; }
         else if (hit(&e, DX + 110, y + 102, 26, 26)) g->s.copies = MAX(1, g->s.copies - 1); else if (hit(&e, DX + 200, y + 102, 26, 26)) g->s.copies = MIN(99, g->s.copies + 1);
-        else if (hit(&e, DX + 110, y + 136, 26, 26)) g->s.from = MAX(0, g->s.from - 1); else if (hit(&e, DX + 200, y + 136, 26, 26)) g->s.from = MIN(np, MAX(g->s.from, 1) + 1);
-        else if (hit(&e, DX + 246, y + 136, 26, 26)) g->s.to = g->s.to ? g->s.to - 1 : np - 1; else if (hit(&e, DX + 336, y + 136, 26, 26)) g->s.to = !g->s.to || g->s.to >= np - 1 ? 0 : g->s.to + 1;
+        else if (dlg_puede(g) && hit(&e, DX + 246, y + 102, 164, 26)) { g->lib = !g->lib; g->page = 1; rb = 1; char m[80]; snprintf(m, 80, "[prueba] librillo: %s", g->lib ? "si" : "no"); z_log(m); }
+        else if (hit(&e, DX + 110, y + 136, 26, 26)) { g->s.from = MAX(0, g->s.from - 1); rb = g->lib; } else if (hit(&e, DX + 200, y + 136, 26, 26)) { g->s.from = MIN(nd, MAX(g->s.from, 1) + 1); rb = g->lib; }
+        else if (hit(&e, DX + 246, y + 136, 26, 26)) { g->s.to = g->s.to ? g->s.to - 1 : nd - 1; rb = g->lib; } else if (hit(&e, DX + 336, y + 136, 26, 26)) { g->s.to = !g->s.to || g->s.to >= nd - 1 ? 0 : g->s.to + 1; rb = g->lib; }
         else if (g->sel && hit(&e, DX + 110, y + 170, 246, 26)) g->s.calidad = e.x >= DX + 236;
-        else if (g->aj && hit(&e, DX + 110, y + 204, 306, 26)) { g->s.ajuste = (e.x - DX - 110) / 102; rb = 1; }
+        else if (g->lib && hit(&e, DX + 110, y + 204, 146, 26)) { g->num = !g->num; rb = 1; }
+        else if (!g->lib && g->aj && hit(&e, DX + 110, y + 204, 306, 26)) { g->s.ajuste = (e.x - DX - 110) / 102; rb = 1; }
         else if (hit(&e, g->w->w - 236, g->w->h - 40, 110, 30)) break;
         else if (hit(&e, g->w->w - 120, g->w->h - 40, 110, 30)) { zp_avance = dlg_av; zp_avance_ctx = g;
             if (!g->sel) { zp_avance = 0; char p[200], d[120]; z_docdir(d); char nm[80]; strncpy0(nm, tr(title), 80); { char *x = strrchr(nm, '.'); if (x && x > nm && strlen(x) < 6) *x = 0; } for (char *q = nm; *q; q++) if (strchr("/\\:*?\"<>|", *q)) *q = '_'; snprintf(p, 200, "%s/%s.pdf", d, nm); if (!ui_prompt("Guardar como PDF", "Ruta del archivo PDF:", p, 190) || !p[0]) { dlg_draw(g); continue; } if (!z_ends(p, ".pdf")) strcat(p, ".pdf");
-                strcpy(g->msg, tr("Creando el PDF...")); dlg_draw(g); u8 *o; long n = zp_render(g->doc, &g->s, "pdf", &o); int er = z_writefile(p, (char *)o, n); free(o); z_sync(); char m[300]; snprintf(m, 300, "[prueba] pdf guardado %s (%ld bytes): %d", p, n, er); z_log(m); if (er) { snprintf(g->msg, 160, "Error: %s", z_errstr(er)); dlg_draw(g); continue; } res = 0; break; }
-            strcpy(g->msg, tr("Enviando a la impresora...")); dlg_draw(g); g->s.dpi = dlg_ppp(g); int er = zp_print(g->doc, &g->pr[g->sel - 1], &g->s, tr(title)); zp_avance = 0; if (er == ZP_CANCELADO) break; if (er) { snprintf(g->msg, 160, "%s: %s", tr("No se pudo imprimir"), er <= -1000 ? tr("la impresora rechazó el trabajo") : z_errstr(er)); dlg_draw(g); continue; } res = 0; break; }
+                strcpy(g->msg, tr("Creando el PDF...")); dlg_draw(g); u8 *o; zpset S = dlg_set(g); long n = zp_render(g->doc, &S, "pdf", &o); int er = z_writefile(p, (char *)o, n); free(o); z_sync(); char m[300]; snprintf(m, 300, "[prueba] pdf guardado %s (%ld bytes): %d", p, n, er); z_log(m); if (er) { snprintf(g->msg, 160, "Error: %s", z_errstr(er)); dlg_draw(g); continue; } res = 0; break; }
+            strcpy(g->msg, tr("Enviando a la impresora...")); dlg_draw(g); g->s.dpi = dlg_ppp(g); zpset S = dlg_set(g); int er = g->lib ? dlg_librillo(g, &S) : zp_print(g->doc, &g->pr[g->sel - 1], &g->s, tr(title)); zp_avance = 0; if (er == ZP_CANCELADO) break; if (er) { snprintf(g->msg, 160, "%s: %s", tr("No se pudo imprimir"), er <= -1000 ? tr("la impresora rechazó el trabajo") : z_errstr(er)); dlg_draw(g); continue; } res = 0; break; }
         if (rb) dlg_build(g); dlg_draw(g); }
-    zw_close(g->w); zp_free(g->doc); g->doc = 0; free(g->pv); g->pv = 0; return res;
+    zw_close(g->w); zp_free(g->doc); zp_free(g->orig); g->doc = g->orig = 0; free(g->pv); g->pv = 0; return res;
 }
 /* ---------- ayudas para que cualquier programa pueda imprimir ---------- */
 typedef struct { const char *title, *text, *sub; int mono; const u32 *px; int w, h; } zpq_t;

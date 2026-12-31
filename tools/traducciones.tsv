@@ -672,6 +672,24 @@ Hasta la página	-	To page	Bis Seite
 última	-	last	letzte
 Guardar como PDF	-	Save as PDF	Als PDF speichern
 Imprimir	-	Print	Drucken
+Librillo	-	Booklet	Broschüre
+anverso	-	front	Vorderseite
+dorso	-	back	Rückseite
+anversos	-	fronts	Vorderseiten
+dorsos	-	backs	Rückseiten
+hoja	-	sheet	Blatt
+hojas	-	sheets	Blätter
+Numerar páginas	-	Number pages	Seitenzahlen
+Librillo: ahora, los dorsos	-	Booklet: now the backs	Broschüre: jetzt die Rückseiten
+Espera a que salgan todas las hojas	-	Wait until all the sheets are out	Warte, bis alle Blätter heraus sind
+2. Vuelve a ponerlas en la bandeja tal como han salido, sin girarlas.	-	2. Put them back in the tray just as they came out, without turning them.	2. Lege sie so ins Fach zurück, wie sie herauskamen, ohne sie zu wenden.
+3. Pulsa Imprimir los dorsos.	-	3. Press Print the backs.	3. Drücke auf Rückseiten drucken.
+Empezar por	-	Start with	Beginnen mit
+La última hoja	-	The last sheet	Letztes Blatt
+La primera hoja	-	The first sheet	Erstes Blatt
+Si los dorsos no caen detrás de su cara, cambia por dónde empezar.	-	If the backs do not match their fronts, change which one starts.	Passen Rückseite und Vorderseite nicht zusammen, ändere den Beginn.
+Si salen boca abajo, gira el montón media vuelta en la bandeja.	-	If they come out upside down, turn the stack half a turn in the tray.	Stehen sie auf dem Kopf, drehe den Stapel im Fach um 180 Grad.
+Imprimir los dorsos	-	Print the backs	Rückseiten drucken
 Orientación	-	Orientation	Ausrichtung
 Vertical	-	Portrait	Hochformat
 Horizontal	-	Landscape	Querformat

@@ -17,6 +17,7 @@ pub mod camara;
 pub mod dentro;
 mod dibujo;
 pub mod hilos;
+pub mod impresora;
 pub mod microfono;
 pub mod musica;
 pub mod ojo;
@@ -345,6 +346,16 @@ pub struct Colores { pub acc: u32, pub acc2: u32, pub panel: u32, pub texto: u32
 pub fn colores() -> Colores {
     // SEGURIDAD: la biblioteca actualiza el tema entre eventos, en este mismo hilo.
     unsafe { Colores { acc: TH.acc, acc2: TH.acc2, panel: TH.panel, texto: TH.texto, apagado: TH.apagado, blanco: TH.blanco } }
+}
+
+/// El fondo de los diálogos y las rayas de separar.
+pub fn fondo() -> u32 {
+    // SEGURIDAD: como `colores`.
+    unsafe { TH.fondo }
+}
+pub fn linea() -> u32 {
+    // SEGURIDAD: como `colores`.
+    unsafe { TH.linea }
 }
 
 /// La memoria dinámica de Rust (`Vec`, `String`) sale del `malloc` de `user/lib`, que alinea a 16 bytes. Lo que pide más

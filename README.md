@@ -2,7 +2,7 @@
 
 **A 64-bit operating system with its own kernel, written from scratch and moving to Rust piece by piece.**
 
-Version **0.9.14** · Created by **Tony Fluxá** · License **0BSD** · [Website](https://opentradingtop.github.io/ru-flux/) · [Download](https://github.com/opentradingtop/ru-flux/releases/tag/v0.9.14)
+Version **0.9.16** · Created by **Tony Fluxá** · License **0BSD** · [Website](https://opentradingtop.github.io/ru-flux/) · [Download](https://github.com/opentradingtop/ru-flux/releases/tag/v0.9.16)
 
 Ru Flux is not based on Linux, BSD or any other existing kernel. Boot loader, kernel, drivers, window manager,
 network stack, cryptography and applications are original code. It is the big brother of
@@ -66,7 +66,7 @@ Everything is also tested in QEMU, with an automated regression suite that drive
 | Linux programs | **Polen**, a Linux x86-64 system-call layer with its own Wayland server, runs an unmodified **Firefox ESR** (not included, built with a script). A built-in updater checks Alpine's signatures and downloads only what changed; if a new version does not open, the system goes back to the last one that worked |
 | Windows programs | **Néctar** runs simple 32- and 64-bit `.exe` programs with its own PE loader and Win32 subset |
 | Office | **Writer** (DOCX and ODT, export to PDF with form fields; rewritten in Rust), **PDF reader** with form filling, annotations and **finger signature** (Rust), Sheet, Present, Planner, Editor, Calculator, Contacts (vCard and CSV) |
-| Printing | Print dialog with preview and "Save as PDF"; Samsung SPL2 (ML-1640, ML-2240), IPP Everywhere / AirPrint, PCL 5 and PostScript printers |
+| Printing | Print dialog with preview and "Save as PDF"; A5 booklets, with manual two-sided printing for one-sided printers; Samsung SPL2 (ML-1640, ML-2240), IPP Everywhere / AirPrint, PCL 5 and PostScript printers |
 | Media | Camera program (photos, video with sound), music player with library, equalizer and own MP3 decoder, recorder with own MP3 encoder, internet radio |
 | Children | **Children's mode**: a separate session limited to the chosen programs and websites, enforced by the kernel, and a **School** with maths, English, Spanish, geography, computing and learning games for ages 8 to 14 |
 | Login | Administrator with a PIN or a guest session; optional **face login** with an own recognizer (no neural networks) |

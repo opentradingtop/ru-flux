@@ -23,6 +23,8 @@ KRS := $(B)/rs/k/libru_nucleo.a
 PKSRC := $(wildcard kernel/polen/*.c)
 KOBJ := $(B)/k/start.o $(patsubst kernel/%.c,$(B)/k/%.o,$(KSRC)) $(patsubst kernel/polen/%.c,$(B)/k/polen_%.o,$(PKSRC))
 LSRC := $(wildcard user/lib/*.c)
+# lo que la biblioteca tiene ya en Rust; al enlazar va lo ultimo, para no repetir lo que ya traigan los programas en Rust
+LIBRILLO := $(B)/rs/u/liblibrillo_c.a
 LOBJ := $(B)/u/crt0.o $(patsubst user/lib/%.c,$(B)/u/%.o,$(LSRC))
 # los que ya solo estan en Rust (gps) no tienen archivo en C
 APPS := $(sort $(patsubst user/apps/%.c,$(B)/rd/%,$(wildcard user/apps/*.c)) $(patsubst rust/programas/%.rs,$(B)/rd/%,$(wildcard rust/programas/*.rs)))
@@ -69,6 +71,7 @@ $(B)/u/crt0.o: user/lib/crt0.S | $(B)/u
 TEXTOS := $(B)/textos/textos-de.bin
 $(TEXTOS): tools/traducciones.tsv tools/mki18n.py
 	python3 -I tools/mki18n.py $(B)/textos && python3 -I tools/mki18n.py --tabla user/lib/i18n_tab.h
+$(B)/u/zprint.o $(B)/u/ztrama.o $(B)/u/zppdf.o: user/lib/zprint.h
 $(B)/u/%.o: user/lib/%.c user/lib/z.h user/lib/version.h | $(B)/u
 	$(CC) $(UCFLAGS) -c $< -o $@
 $(B)/a/%.o: user/apps/%.c user/lib/z.h user/lib/version.h | $(B)/a
@@ -127,20 +130,20 @@ NXLOBJ := $(filter-out $(B)/u/crt0.o,$(LOBJ))
 $(B)/a/nectar.o: $(wildcard user/apps/nectar/*.c user/apps/nectar/*.h)
 $(B)/a/puente.o: user/apps/nectar/puente.S | $(B)/a
 	$(CC) -target x86_64-unknown-none-elf -c $< -o $@
-$(B)/rd/nectar: $(B)/a/nectar.o $(B)/a/puente.o $(NXLOBJ) user/apps/nectar/nectar.ld | $(B)/rd
-	$(LD) -T user/apps/nectar/nectar.ld --gc-sections --oformat binary -z noexecstack -o $@ $(B)/a/puente.o $(NXLOBJ) $(B)/a/nectar.o
+$(B)/rd/nectar: $(B)/a/nectar.o $(B)/a/puente.o $(NXLOBJ) $(LIBRILLO) user/apps/nectar/nectar.ld | $(B)/rd
+	$(LD) -T user/apps/nectar/nectar.ld --gc-sections --oformat binary -z noexecstack -o $@ $(B)/a/puente.o $(NXLOBJ) $(B)/a/nectar.o $(LIBRILLO)
 $(B)/a/apps.o: UCFLAGS += -Iuser/colibri
 $(B)/a/apps.o: user/apps/apps/instala.c $(wildcard user/corola/*.h)
 $(B)/rd/browser: EXTRA := $(WOBJ)
 $(B)/rd/browser: $(WOBJ)
 # programas de prueba (tools/pruebas/nucleos, camara y panel): no van en el sistema
 define de_prueba
-$(B)/pru/%: tools/pruebas/$(1)/%.c $(LOBJ) user/lib/z.h user/lib/app.ld
-	mkdir -p $(B)/pru && $(CC) $(UCFLAGS) -c $$< -o $$@.o && $(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $$@ $(LOBJ) $$@.o
+$(B)/pru/%: tools/pruebas/$(1)/%.c $(LOBJ) $(LIBRILLO) user/lib/z.h user/lib/app.ld
+	mkdir -p $(B)/pru && $(CC) $(UCFLAGS) -c $$< -o $$@.o && $(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $$@ $(LOBJ) $$@.o $(LIBRILLO)
 endef
 $(foreach d,nucleos camara panel,$(eval $(call de_prueba,$(d))))
-$(B)/rd/%: $(B)/a/%.o $(LOBJ) user/lib/app.ld | $(B)/rd
-	$(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $@ $(LOBJ) $< $(EXTRA)
+$(B)/rd/%: $(B)/a/%.o $(LOBJ) $(LIBRILLO) user/lib/app.ld | $(B)/rd
+	$(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $@ $(LOBJ) $< $(EXTRA) $(LIBRILLO)
 
 $(B)/INITRD.BIN: $(APPS) $(RES) $(TEXTOS) tools/mkinitrd.py $(B)/boot.bin $(B)/BOOTX64.EFI $(B)/KERNEL.BIN
 	mkdir -p $(B)/inst && cp $(B)/boot.bin $(B)/BOOTX64.EFI $(B)/KERNEL.BIN docs/LEEME.TXT $(B)/inst/

@@ -3,7 +3,26 @@
 Las cifras están en `user/lib/version.h` (`RU_VERSION` la de Ru Flux, `ZZ_VERSION` la de ZunzúnOS de la que parte) y suben con cada actualización que se graba en la memoria USB o se publica.
 Se ve en Acerca de y en la primera línea del registro de arranque (y por tanto en `DIAGNOST.TXT`).
 
-## Sin publicar
+## Ru Flux 0.9.16 — 31/12/2026
+
+**Librillos: cualquier documento, en páginas A5 para doblar por la mitad.** En los PC de 64 bits.
+
+- **Imprimir → Librillo**, en todos los programas que imprimen. Pone las páginas de dos en dos en hojas A4 apaisadas (o Carta), ya ordenadas para que al doblar el montón se lean
+  seguidas, y con su número al pie (**Numerar páginas** lo quita; si el programa ya las numeraba, no sale dos veces). La vista previa enseña cada cara y por dónde se dobla, y dice
+  cuántas hojas hacen falta. Se puede sacar solo un trozo del documento, con «Páginas».
+- **Para impresoras que solo imprimen por una cara.** Salen primero todos los anversos; una ventana dice cómo volver a poner las hojas y espera; después salen los dorsos. Viene preparado
+  para las láser que dejan las hojas boca abajo, como la Samsung ML-1640: se ponen en la bandeja tal como han salido, sin girarlas. Para las demás se elige si se empieza por la última
+  hoja o por la primera, y se recuerda. Lo mejor es probar antes con un documento de cuatro a ocho páginas. Si los dorsos fallan se pueden volver a mandar sin repetir los anversos.
+- **Guardado como PDF**, cada anverso va seguido de su dorso: sirve para una impresora que imprima por las dos caras (girando por el lado corto) o para una copistería.
+- Las impresoras de agujas y tickets no lo ofrecen: no pueden encoger la letra.
+- **A Rust: el programa Impresoras** entero (`rust/programas/impresoras.rs`), con lo que hace falta para imprimir desde cualquier programa en Rust (`rust/programa/impresora.rs`), y las
+  cuentas del librillo (`rust/librillo`). Hace lo mismo que el de C: con los mismos clics salen las mismas ventanas y los mismos trabajos. Los botones «Carta» y «Escala de grises» ya no se
+  salen de su sitio.
+- **Dos fallos de antes, corregidos.** Una impresora de red no se podía añadir por su nombre, solo por su dirección; y la hora de Internet no llegaba a sus servidores, que van por nombre:
+  en los dos casos el sistema llamaba a una dirección cualquiera.
+
+Pruebas nuevas: las de `rust/librillo` (en `make rust-probar`; una imprime, da la vuelta, dobla y lee librillos de 1 a 200 páginas) y `tools/librillo_test.py`. Solo se ha probado en QEMU
+con impresoras de mentira: falta ver en papel que los dorsos caen en su sitio.
 
 **Flamboyán, un navegador propio.** Pestañas, barra que busca y recuerda, bloqueo de rastreadores, permisos sitio a sitio, vista de lectura y pestañas privadas. La forma de
 trabajar se inspira en Firefox; el código es de aquí (Corola pinta, Colibrí ejecuta el JavaScript). Cada página corre en un proceso encerrado por el núcleo. Detalles y límites en `FLAMBOYAN.md`.
@@ -18,6 +37,17 @@ trabajar se inspira en Firefox; el código es de aquí (Corola pinta, Colibrí e
 - **Otro fallo de antes, corregido**: una función `async` que llamaba muy hondo, o que hacía maquetar, podía pasarse de su pila sin aviso.
 
 Pruebas nuevas: `tools/flamboyan_test.py`, `tools/carpeta_test.py` y las de `rust/navega` (dentro de `make rust-probar`). Solo se ha probado en QEMU, no en un equipo de verdad.
+
+## Ru Flux 0.9.15 — 28/12/2026
+
+**Guardar en una carpeta que ya no existe no estropea otros archivos.** Es la 0.9.14 con este arreglo y nada más; conviene ponerla cuanto antes.
+
+- **El fallo**, en los discos FAT (el de la memoria de arranque incluido): al guardar, crear o mover algo a una carpeta que ya no estaba, el sistema apuntaba el archivo nuevo en un
+  sitio cualquiera del disco, a veces dentro de otro archivo. En las pruebas estropeó `KERNEL.BIN`, y lo que se movía se perdía. Pasaba, por ejemplo, al desinstalar una app web abierta.
+  Ahora da un error y no toca nada. Los discos exFAT no lo tenían.
+- Esta versión evita que vuelva a pasar, pero no repara lo que ya estuviera estropeado. Al ponerla se cambian el núcleo y los programas del sistema; los archivos propios no.
+
+Prueba nueva: `tools/carpeta_test.py`. Probada en QEMU, no en un equipo de verdad.
 
 ## Ru Flux 0.9.14 — 27/12/2026
 

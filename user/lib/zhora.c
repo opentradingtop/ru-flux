@@ -77,7 +77,7 @@ long z_hora_pon(long seg) {
 /* Se pregunta a varios sitios hasta que dos digan lo mismo: uno solo podria estar mal, o no ser quien dice. El ajuste "horaserv" pone uno propio */
 static const char *const SRV[] = {"hora.roa.es", "time.cloudflare.com", "ptbtime1.ptb.de", "time.nist.gov", 0};
 static long pregunta(const char *serv, u64 *cuando, int *mal) {   /* milisegundos desde 1970 en el instante *cuando; 0 si no contesta */
-    char h[64]; strncpy0(h, serv, 64); int port = 123; char *q = strchr(h, ':'); if (q) { *q = 0; port = atoi(q + 1); } u32 ip; int e = z_parse_ip(h, &ip) ? z_dns(h, &ip) : 0; if (e) { *mal = e; return 0; } int s = z_socket(2); if (s < 0) { *mal = s; return 0; }
+    char h[64]; strncpy0(h, serv, 64); int port = 123; char *q = strchr(h, ':'); if (q) { *q = 0; port = atoi(q + 1); } u32 ip; int e = z_parse_ip(h, &ip) ? 0 : z_dns(h, &ip);   /* z_parse_ip: 1 si es una IP */ if (e) { *mal = e; return 0; } int s = z_socket(2); if (s < 0) { *mal = s; return 0; }
     u8 p[48] = {0x23}, r[128]; u32 a = rnd() ^ (u32)z_cycles(), b = rnd() ^ (u32)(z_cycles() >> 7); memcpy(p + 40, &a, 4); memcpy(p + 44, &b, 4); long v = 0;   /* 0x23: version 4, cliente. En vez de la hora de aqui va un numero al azar, que tiene que volver */
     for (int k = 0; k < 2 && !v; k++) { u64 t0 = z_ms(); long w = z_sendto(s, ip, port, p, 48); if (w < 0) { *mal = (int)w; break; }
         for (;;) { long queda = 1500 - (long)(z_ms() - t0); u32 fr[2]; long n = queda > 0 ? z_recvfrom(s, r, 128, (int)queda, fr) : 0; if (n <= 0) break; u64 t1 = z_ms();

@@ -107,7 +107,7 @@ static int probe(const char *host, int quiet) {
     int rawp = port >= 9100 && port <= 9199 ? port : 9100; /* host:91xx = puerto RAW (JetDirect) indicado */
     if (!quiet) { snprintf(msg, 200, "%s %s...", _("Preguntando a"), host); draw(); }
     if (port == rawp) { } else if (!zp_ipp_query(uri, model, 64, fm, 600, &color)) { const char *lang = strstr(fm, "application/pdf") ? "pdf" : strstr(fm, "image/pwg-raster") ? "pwg" : strstr(fm, "application/postscript") ? "ps" : strstr(fm, "vnd.hp-PCL") ? "pcl" : "pwg"; char u[180]; snprintf(u, 180, "ipp://%s", uri); add(model[0] ? model : host, u, lang, model, color); return 1; }
-    u32 ip; if (z_parse_ip(host, &ip) && z_dns(host, &ip)) { if (!quiet) snprintf(msg, 200, "%s: %s", _("No se encuentra"), host); return 0; }
+    u32 ip; if (!z_parse_ip(host, &ip) && z_dns(host, &ip)) { if (!quiet) snprintf(msg, 200, "%s: %s", _("No se encuentra"), host); return 0; }
     int s = z_socket(1); int e = s < 0 ? s : z_connect(s, ip, rawp, quiet ? 400 : 4000); if (s >= 0) z_close(s);
     if (e) { if (!quiet) snprintf(msg, 200, "%s %s", host, _("no responde ni por IPP (631) ni por el puerto 9100.")); return 0; }
     if (quiet) { char u[180]; snprintf(u, 180, "socket://%s:%d", host, rawp); add(host, u, "pcl", "", 0); return 1; }
