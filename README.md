@@ -1,5 +1,7 @@
 # Ru Flux
 
+**English** · [Español](README.es.md) · [Deutsch](README.de.md)
+
 **A 64-bit operating system with its own kernel, written from scratch and moving to Rust piece by piece.**
 
 Version **0.9.26** · Created by **Tony Fluxá** · License **0BSD** · [Website](https://tonyfluxa.top/) · [Download](https://github.com/opentradingtop/ru-flux/releases/tag/v0.9.26) · Manual: [English](https://github.com/opentradingtop/ru-flux/releases/download/v0.9.26/Ru-Flux-Manual-EN.pdf), [Español](https://github.com/opentradingtop/ru-flux/releases/download/v0.9.26/Ru-Flux-Manual-ES.pdf), [Deutsch](https://github.com/opentradingtop/ru-flux/releases/download/v0.9.26/Ru-Flux-Handbuch-DE.pdf)
@@ -63,7 +65,8 @@ Ru Flux has run on these real devices:
 - Boots from a USB stick (hold Option) and from its internal disk.
 - Built-in **keyboard, trackpad, lights, sound, webcam and wired network** (NVIDIA MCP79), with Ru Flux's own drivers.
 - **WiFi**: Broadcom BCM4322, own driver, WPA2 on 2.4 GHz, with **Firefox** and video.
-- Version 0.9.14 changes how this Mac boots from USB, to make it much faster; that part has only been checked in QEMU so far.
+- How long it takes to start from USB depends on the stick: with a SanDisk Cruzer Blade, 0.9.26 reads the system (24 MB) in 1.1 seconds; with a PNY
+  stick, 0.9.6 took 109. For slow sticks, 0.9.14 added a shortcut that has only been checked in QEMU so far.
 
 ### Samsung ML-1640 laser printer
 
@@ -134,8 +137,8 @@ Ru Flux is an experimental, pre-1.0 system. Please read this before trying it.
   are ZunzúnOS 2.20 (C), not Ru Flux.
 - **The move to Rust is not finished.** Many kernel parts and most applications are still in C. Multi-core uses a
   single kernel lock: programs run in parallel on every core, but only one core is inside the kernel at a time.
-- **WiFi works only with a few Intel cards and the Broadcom BCM4322**, and WPA2-Personal (AES/CCMP). The 6205 and the 1000 have been used on
-  real laptops; the 6200 and 6300 are written but untested, and the 3165 (ThinkPad E560) works on 2.4 GHz only. The Realtek RTL8188CE is not supported.
+- **WiFi works only with a few Intel cards and the Broadcom BCM4322**, and WPA2-Personal (AES/CCMP). The 6205, the 1000 and the 6300 have been used on
+  real laptops; the 6200 is written but untested, and the 3165 (ThinkPad E560) works on 2.4 GHz only. The Realtek RTL8188CE is not supported.
   WPA3-only, WPA2-Enterprise and TKIP networks are not supported yet. The driver polls the card instead of using
   interrupts. The cards' firmware is **not included** (see below).
 - **No graphics acceleration.** Everything is drawn by the CPU, so heavy web pages and maps in Firefox can be slow.
@@ -193,6 +196,9 @@ tools/regresion.sh
 ```
 
 ## Put it on a USB stick
+
+The easiest way is to download the image from the [release page](https://github.com/opentradingtop/ru-flux/releases/tag/v0.9.26) and write it with
+balenaEtcher to a stick of 4 GB or more. If you built it yourself, use the script.
 
 **This erases the whole USB stick.** Without arguments the script lists the external disks; then pass the one to use:
 
