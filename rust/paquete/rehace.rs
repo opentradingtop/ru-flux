@@ -6,39 +6,100 @@ use crate::{apk, infla, Error, Escribe, Lee, Res};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::format;
 use alloc::string::{String, ToString};
-use alloc::vec;
 use alloc::vec::Vec;
 
 /// La lista de lo que lleva el paquete (se ve en «Acerca de» y la da `tools/polen/firefox/raiz.sh`) y de quién es cada archivo.
 pub const LISTA: &str = "usr/share/licenses/PAQUETES.TXT";
 const DUENOS: &str = "usr/share/licenses/PAQUETES.LST";
 const CONF: &str = "etc/polen.txt";
-const PROGRAMA: &str = "usr/lib/firefox-esr";
-/// Lo que Ru Flux pone de su parte (`tools/polen/firefox.sh`): no lo cambia ningún paquete.
-const NUESTRO: [&str; 6] = [
-    CONF,
-    "etc/asound.conf",
-    "usr/bin/bwrap",
-    "usr/lib/alsa-lib/libasound_module_pcm_zunzun.so",
-    "usr/lib/firefox-esr/browser/defaults/preferences/zunzun.js",
-    "usr/lib/firefox-esr/browser/extensions",
-];
-/// Lo que Firefox no necesita: lo mismo que `tools/polen/firefox/exclusiones.txt`.
-const SOBRA: [&str; 20] = [
-    "usr/share/man", "usr/share/doc", "usr/share/apk", "lib/apk", "usr/lib/apk", "sbin/apk", "usr/bin/apk", "etc/apk", "var/cache", "var/log",
-    "media", "mnt", "srv", "usr/lib/firefox-esr/crashreporter", "usr/lib/firefox-esr/crashhelper", "usr/lib/pulseaudio", "usr/share/hwdata",
-    "usr/share/icons/Adwaita/cursors/wait", "usr/share/icons/Adwaita/cursors/progress", "usr/lib/libpulse",
+/// Los programas de Linux que Ru Flux sabe poner y poner al día, y lo que hay que saber de cada uno.
+pub struct Programa {
+    pub nombre: &'static str,
+    /// El paquete de Alpine que le da la versión.
+    pub principal: &'static str,
+    /// Su carpeta, y donde busca sus bibliotecas antes que en las del sistema.
+    carpeta: &'static str,
+    libs: &'static str,
+    /// Lo que Ru Flux pone de su parte: no lo cambia ningún paquete.
+    nuestro: &'static [&'static str],
+    /// Lo que no necesita. Con `*` al final, todo lo que empiece así.
+    sobra: &'static [&'static str],
+    /// De las traducciones de GTK, las que se quedan.
+    idiomas: &'static [&'static str],
+    /// Lo que tiene que poder cargarse, además del programa; con `*`, todas las bibliotecas de esa carpeta.
+    raices: &'static [&'static str],
+}
+/// Lo que pone `tools/polen/firefox.sh`; lo que sobra es lo mismo que `tools/polen/firefox/exclusiones.txt`.
+pub static FIREFOX: Programa = Programa {
+    nombre: "Firefox",
+    principal: "firefox-esr",
+    carpeta: "usr/lib/firefox-esr",
+    libs: "usr/lib/firefox-esr",
+    nuestro: &[
+        CONF,
+        "etc/asound.conf",
+        "usr/bin/bwrap",
+        "usr/lib/alsa-lib/libasound_module_pcm_zunzun.so",
+        "usr/lib/firefox-esr/browser/defaults/preferences/zunzun.js",
+        "usr/lib/firefox-esr/browser/extensions",
+    ],
+    sobra: &[
+        "usr/lib/firefox-esr/crashreporter", "usr/lib/firefox-esr/crashhelper", "usr/lib/pulseaudio", "usr/share/hwdata",
+        "usr/share/icons/Adwaita/cursors/wait", "usr/share/icons/Adwaita/cursors/progress", "usr/lib/libpulse*",
+    ],
+    idiomas: &["es"],
+    raices: &["usr/lib/firefox-esr/libxul.so"],
+};
+/// Se instala desde cero: su semilla (`user/res/libreoffice.zpk`, la hace `tools/polen/libreoffice/semilla.sh`) solo trae la lista de
+/// componentes y lo nuestro. Sobran las piezas para otros escritorios (Qt, KDE, GTK 4) y las que arrastran una tarjeta gráfica.
+pub static LIBREOFFICE: Programa = Programa {
+    nombre: "LibreOffice",
+    principal: "libreoffice-common",
+    carpeta: "usr/lib/libreoffice",
+    libs: "usr/lib/libreoffice/program",
+    nuestro: &[
+        CONF, "etc/passwd", "etc/group", "usr/bin/bwrap", "usr/share/glib-2.0/schemas/gschemas.compiled", "usr/share/mime/mime.cache",
+        "usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache", "usr/lib/gtk-3.0/3.0.0/immodules.cache", "usr/share/hyphen", "usr/share/mythes", "usr/share/hunspell/es_ES.aff",
+        "usr/share/hunspell/es_ES.dic", "usr/share/fonts/caladea",
+    ],
+    sobra: &[
+        "usr/lib/libreoffice/program/libvclplug_gtk4lo.so", "usr/lib/libreoffice/program/libvclplug_genlo.so", "usr/lib/libreoffice/program/libavmediagtk.so", "usr/lib/libreoffice/program/libavmediaqt6.so",
+        "usr/lib/libreoffice/program/libofficebean.so", "usr/lib/libreoffice/program/gengal.bin", "usr/lib/libreoffice/program/libvclplug_qt*", "usr/lib/libreoffice/program/libvclplug_kf*",
+        "usr/share/icons/Adwaita/cursors/wait", "usr/share/icons/Adwaita/cursors/progress", "usr/share/gir-1.0", "usr/share/gtk-doc", "usr/share/bash-completion", "usr/share/vala", "usr/include",
+        "usr/lib/gstreamer-1.0/libgstopengl.so", "usr/lib/gstreamer-1.0/libgstximagesink.so", "usr/lib/gstreamer-1.0/libgstxvimagesink.so", "usr/lib/gstreamer-1.0/libgstcdparanoia.so", "usr/lib/libgstgl-1.0.so*",
+    ],
+    idiomas: &["es", "de"],
+    raices: &["usr/lib/libreoffice/program/*"],
+};
+impl Programa {
+    /// De qué programa es un paquete, por su `etc/polen.txt`.
+    fn de(conf: &str) -> &'static Programa {
+        if conf.lines().any(|l| l.strip_prefix("nombre=") == Some(LIBREOFFICE.nombre)) { &LIBREOFFICE } else { &FIREFOX }
+    }
+    fn nuestro(&self, r: &str) -> bool { self.nuestro.iter().any(|c| dentro(r, c)) }
+    fn sobra(&self, r: &str) -> bool {
+        let idioma = r.strip_prefix("usr/share/locale/").and_then(|x| x.split('/').next());
+        let es = |c: &&str| c.strip_suffix('*').map_or_else(|| dentro(r, c), |c| r.starts_with(c));
+        SOBRA.iter().chain(self.sobra).chain(&DEL_SISTEMA).any(es) || idioma.is_some_and(|i| !self.idiomas.contains(&i) && i != "locale.alias")
+    }
+}
+/// De qué programa es este paquete.
+pub fn programa<L: Lee>(p: &mut Paquete<L>) -> Res<&'static Programa> {
+    Ok(Programa::de(core::str::from_utf8(&p.entero(CONF)?).map_err(|_| Error::Formato)?))
+}
+/// Los componentes que el paquete dice que no quiere aunque otros los pidan (`sin=`, en `etc/polen.txt`).
+pub fn sin<L: Lee>(p: &mut Paquete<L>) -> Res<Vec<String>> {
+    let t = String::from_utf8(p.entero(CONF)?).map_err(|_| Error::Formato)?;
+    Ok(t.lines().filter_map(|l| l.strip_prefix("sin=")).flat_map(str::split_whitespace).map(String::from).collect())
+}
+/// Lo que no necesita ninguno.
+const SOBRA: [&str; 13] = [
+    "usr/share/man", "usr/share/doc", "usr/share/apk", "lib/apk", "usr/lib/apk", "sbin/apk", "usr/bin/apk", "etc/apk", "var/cache", "var/log", "media", "mnt", "srv",
 ];
 /// Lo que ponen el núcleo y `polen.c` al abrir el paquete: lo mismo que deja fuera `tools/polen/firefox/raiz.sh`. La carpeta `/proc`
 /// vacía de Alpine tapaba la del sistema, y sin ella Firefox no encuentra su propio programa.
 const DEL_SISTEMA: [&str; 6] = ["dev", "proc", "sys", "etc/hosts", "etc/hostname", "etc/resolv.conf"];
 fn dentro(r: &str, c: &str) -> bool { r.strip_prefix(c).is_some_and(|x| x.is_empty() || x.starts_with('/')) }
-fn nuestro(r: &str) -> bool { NUESTRO.iter().any(|c| dentro(r, c)) }
-fn sobra(r: &str) -> bool {
-    // de las traducciones de GTK, solo la española
-    let idioma = r.strip_prefix("usr/share/locale/").and_then(|x| x.split('/').next());
-    SOBRA.iter().chain(&DEL_SISTEMA).any(|c| dentro(r, c)) || r.starts_with("usr/lib/libpulse") || idioma.is_some_and(|i| i != "es" && i != "locale.alias")
-}
 
 /// Lo que lleva un paquete: nombre, versión, licencia y página.
 pub type Linea = [String; 4];
@@ -75,6 +136,7 @@ impl Busca {
 
 /// Va poniendo en el paquete nuevo los archivos de un `.apk`.
 struct Pone<'a, 'b> {
+    pr: &'static Programa,
     e: &'a mut Escritor<'b>,
     viejo: &'a Arbol,
     nuevo: &'a mut Arbol,
@@ -105,11 +167,11 @@ impl Pone<'_, '_> {
 impl Recibe for Pone<'_, '_> {
     fn entrada(&mut self, n: Entrada) -> Res<()> {
         self.ruta = None;
-        if n.ruta.is_empty() || n.ruta.starts_with('.') || sobra(&n.ruta) {
+        if n.ruta.is_empty() || n.ruta.starts_with('.') || self.pr.sobra(&n.ruta) {
             return Ok(());
         }
         let r = self.real(&n.ruta)?;
-        if nuestro(&r) || sobra(&r) {
+        if self.pr.nuestro(&r) || self.pr.sobra(&r) {
             return Ok(());
         }
         let hay = self.nuevo.get(&r).or(self.viejo.get(&r));
@@ -159,9 +221,9 @@ impl Recibe for Pone<'_, '_> {
 
 /// Quita lo que tenían los paquetes que se cambian y ya no tienen: `fuera`, por la lista de dueños, si el paquete viejo la lleva.
 /// Las bibliotecas viejas que se quedarían sin nadie que las use se buscan por el nombre.
-fn limpieza(viejo: &mut Arbol, nuevo: &Arbol, mut fuera: BTreeSet<String>, cambian: &[&Pieza], quedan: &[&Pieza]) {
-    if cambian.iter().any(|p| p.nombre == "firefox-esr") {
-        fuera.extend(viejo.iter().filter(|(r, n)| dentro(r, PROGRAMA) && !n.es(CARPETA)).map(|x| x.0.clone()));
+fn limpieza(pr: &Programa, viejo: &mut Arbol, nuevo: &Arbol, mut fuera: BTreeSet<String>, cambian: &[&Pieza], quedan: &[&Pieza]) {
+    if cambian.iter().any(|p| p.nombre == pr.principal) && pr.principal == FIREFOX.principal {
+        fuera.extend(viejo.iter().filter(|(r, n)| dentro(r, pr.carpeta) && !n.es(CARPETA)).map(|x| x.0.clone()));
     }
     let usan: BTreeSet<&str> = quedan.iter().flat_map(|p| necesita(p)).chain(quedan.iter().flat_map(|p| da(p))).filter_map(|d| d.strip_prefix("so:")).collect();
     let tronco = |s: &str| s.split_once(".so.").map(|x| x.0.to_string());
@@ -181,7 +243,34 @@ fn limpieza(viejo: &mut Arbol, nuevo: &Arbol, mut fuera: BTreeSet<String>, cambi
             fuera.insert(destino);
         }
     }
-    viejo.retain(|r, n| !DEL_SISTEMA.iter().any(|c| dentro(r, c)) && (n.es(CARPETA) || nuestro(r) || !fuera.contains(r)));
+    viejo.retain(|r, n| !DEL_SISTEMA.iter().any(|c| dentro(r, c)) && (n.es(CARPETA) || pr.nuestro(r) || !fuera.contains(r)));
+}
+
+/// El índice de un diccionario de sinónimos (MyThes): la primera línea es cómo está escrito; después, cada palabra va en una línea con
+/// `|` y cuántas acepciones tiene, y las acepciones detrás. El índice son las palabras, en orden, con el sitio de cada una.
+pub fn indice_sinonimos(b: &[u8]) -> Res<Vec<u8>> {
+    let mut l = b.split_inclusive(|c| *c == b'\n');
+    let cabeza = l.next().ok_or(Error::Formato)?;
+    let (mut aqui, mut v) = (cabeza.len(), Vec::new());
+    while let Some(x) = l.next() {
+        let desde = aqui;
+        aqui += x.len();
+        let t = x.trim_ascii_end();
+        let Some(i) = t.iter().rposition(|c| *c == b'|') else { if t.is_empty() { continue } else { return Err(Error::Formato) } };
+        let n: usize = core::str::from_utf8(&t[i + 1..]).ok().and_then(|n| n.parse().ok()).ok_or(Error::Formato)?;
+        for _ in 0..n {
+            aqui += l.next().ok_or(Error::Formato)?.len();
+        }
+        v.push((&t[..i], desde));
+    }
+    v.sort();
+    let mut o = cabeza.trim_ascii_end().to_vec();
+    o.extend_from_slice(format!("\n{}\n", v.len()).as_bytes());
+    for (p, d) in v {
+        o.extend_from_slice(p);
+        o.extend_from_slice(format!("|{d}\n").as_bytes());
+    }
+    Ok(o)
 }
 
 /// Con qué se hace el paquete nuevo.
@@ -222,6 +311,7 @@ pub fn rehace<L: Lee>(
         }
     }
     let mut conf = texto(viejo.entero(CONF)?)?;
+    let pr = Programa::de(&conf);
     let mut e = Escritor::nuevo(sal)?;
     let (mut nuevo, mut arbol) = (Arbol::new(), core::mem::take(&mut viejo.arbol));
     let total = x.cambian.iter().map(|p| p.tam).sum::<u64>() + viejo.trozos() as u64 * 1024;
@@ -233,7 +323,7 @@ pub fn rehace<L: Lee>(
         let b = trae(i)?;
         let datos = apk::mira(&b, p)?;
         let mut suyos = String::new();
-        let mut pone = Pone { e: &mut e, viejo: &arbol, nuevo: &mut nuevo, duenos: &mut suyos, ruta: None, busca: None, campo: &mut campo };
+        let mut pone = Pone { pr, e: &mut e, viejo: &arbol, nuevo: &mut nuevo, duenos: &mut suyos, ruta: None, busca: None, campo: &mut campo };
         let (mut t, mut d) = (Tar::default(), &b[datos..]);
         while !d.is_empty() {
             let k = infla::gz(d, &mut |c| { sigue(hecho, total)?; t.come(c, &mut pone) })?;
@@ -249,8 +339,10 @@ pub fn rehace<L: Lee>(
             Some(y) => *y = l,
             None => lineas.push(l),
         }
-        if p.nombre == "firefox-esr" {
+        if p.nombre == pr.principal {
             version = sin_revision(p.version).into();
+        }
+        if p.nombre == FIREFOX.principal {
             if let Some(y) = lineas.iter_mut().find(|y| y[0] == "es-ES.xpi") {
                 y[1] = version.clone();
             }
@@ -258,7 +350,7 @@ pub fn rehace<L: Lee>(
             conf.push_str(&format!("campo={}\n", campo.unwrap_or(0)));
         }
     }
-    limpieza(&mut arbol, &nuevo, tenian, &x.cambian, &x.quedan);
+    limpieza(pr, &mut arbol, &nuevo, tenian, &x.cambian, &x.quedan);
     // Alpine está juntando /lib, /bin y /sbin con los de /usr: lo que se mude queda enlazado desde donde estaba
     for c in ["lib", "bin", "sbin"] {
         let mudados: Vec<String> = arbol
@@ -275,7 +367,7 @@ pub fn rehace<L: Lee>(
 
     // ----- lo que escribe Ru Flux -----
     lineas.sort();
-    let mut t = format!("Firefox {version} para Ru Flux: componentes, version, licencia y pagina\n\n");
+    let mut t = format!("{} {version} para Ru Flux: componentes, version, licencia y pagina\n\n", pr.nombre);
     lineas.iter().for_each(|l| t.push_str(&format!("{}\n", l.join("  ").trim_end())));
     let d: String = duenos.iter().map(|(n, v)| format!("*{n}\n{}", v.iter().map(|r| format!("{r}\n")).collect::<String>())).collect();
     let propios = [(LISTA, t.as_bytes()), (DUENOS, d.as_bytes()), (CONF, conf.as_bytes())];
@@ -352,12 +444,23 @@ fn pide<L: Lee>(p: &mut Paquete<L>, ruta: &str) -> Res<Vec<String>> {
 /// ¿Se podría abrir? Que esté el programa, que nada tape lo que pone el sistema y que cada biblioteca que piden Firefox, y las que él
 /// pide, estén en el paquete. No asegura que funcione, pero lo que aquí no pasa seguro que no se abre.
 pub fn vale<L: Lee>(p: &mut Paquete<L>) -> Res<()> {
-    const SITIOS: [&str; 3] = [PROGRAMA, "usr/lib", "lib"];
     if p.arbol.keys().any(|r| DEL_SISTEMA.iter().any(|c| dentro(r, c))) {
         return Err(Error::Formato);
     }
     let conf = String::from_utf8(p.entero(CONF)?).map_err(|_| Error::Formato)?;
-    let mut falta = vec![p.sigue(&format!("{PROGRAMA}/libxul.so")).ok_or(Error::Falta)?];
+    let pr = Programa::de(&conf);
+    let sitios = [pr.libs, "usr/lib", "lib"];
+    let mut falta = Vec::new();
+    for r in pr.raices {
+        match r.strip_suffix('*') {
+            // todas: si a una le falta algo, lo que ella hace no iría, aunque el programa se abra
+            Some(c) => falta.extend(p.arbol.iter().filter(|(r, n)| r.strip_prefix(c).is_some_and(|x| !x.contains('/') && x.ends_with(".so")) && n.es(ARCHIVO)).map(|x| x.0.clone())),
+            None => falta.push(p.sigue(r).ok_or(Error::Falta)?),
+        }
+    }
+    if falta.is_empty() {
+        return Err(Error::Falta);
+    }
     if let Some(o) = conf.lines().find_map(|l| l.strip_prefix("orden=")) {
         let programa = o.split(' ').next().unwrap_or("").trim_start_matches('/');
         falta.push(p.sigue(programa).ok_or(Error::Falta)?);
@@ -365,7 +468,7 @@ pub fn vale<L: Lee>(p: &mut Paquete<L>) -> Res<()> {
     let mut vistas: BTreeSet<String> = falta.iter().cloned().collect();
     while let Some(r) = falta.pop() {
         for b in pide(p, &r)? {
-            let Some(donde) = SITIOS.iter().map(|s| format!("{s}/{b}")).find(|x| p.sigue(x).is_some()) else { return Err(Error::Falta) };
+            let Some(donde) = sitios.iter().map(|s| format!("{s}/{b}")).find(|x| p.sigue(x).is_some()) else { return Err(Error::Falta) };
             let real = p.sigue(&donde).ok_or(Error::Falta)?;
             if vistas.insert(real.clone()) {
                 falta.push(real);

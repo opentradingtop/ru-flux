@@ -3,6 +3,7 @@ use super::{Aparato, Canal};
 use crate::aparatos::{lanza, Caja, Comun, Dma};
 use crate::c::{self, Bloque};
 use crate::cerrojo::Turno;
+use crate::cpu::{rdtsc, tsc_khz};
 use crate::entrada::ahora;
 use crate::memoria::V2P;
 use crate::registro;
@@ -18,9 +19,31 @@ use ru_usb::{disco as scsi, Fallo, Orden, Resultado};
 static DETALLES: AtomicU32 = AtomicU32::new(0);
 /// `hechas`: cuántas órdenes ha cumplido. `quejas`: cuántos fallos se han contado ya en el registro. `seguidos`: cuántas cosas seguidas no
 /// ha hecho de ninguna manera.
-struct Dentro { va: Canal, viene: Canal, dma: Dma, interfaz: u8, numero: u32, ap: Comun<Aparato>, solo: bool, hechas: u32, quejas: u8, seguidos: u8 }
+struct Dentro { va: Canal, viene: Canal, dma: Dma, interfaz: u8, numero: u32, ap: Comun<Aparato>, solo: bool, hechas: u32, quejas: u8, seguidos: u8, ritmo: Ritmo }
 /// Lo que el sistema conserva de un disco: cuando lo quitan se queda vacío, por si alguien lo tenía abierto.
 struct Disco { d: Turno<Option<Dentro>> }
+/// Cómo de deprisa lee, para el registro: cuántas órdenes y bytes, y cuánto se va (en vueltas del reloj del procesador) en mandar el sobre,
+/// en los datos y en la respuesta. Se apunta al llegar a 256 MB y a 4 GB.
+#[derive(Default)]
+struct Ritmo { todo: u64, ultimo: u64, ordenes: u32, cortas: u32, bytes: u64, va: [u64; 3], dicho: u8 }
+impl Ritmo {
+    fn apunta(&mut self, n: usize, t: [u64; 4], id: (u16, u16)) {
+        let parada = t[0].wrapping_sub(self.ultimo);
+        self.todo += t[3].wrapping_sub(t[0]) + if parada < tsc_khz.load(Relaxed) * 1000 { parada } else { 0 }; // las pausas de más de un segundo no son del disco
+        self.ultimo = t[3];
+        (self.ordenes, self.bytes) = (self.ordenes.saturating_add(1), self.bytes + n as u64);
+        if n < 64 << 10 { self.cortas += 1 }
+        for i in 0..3 { self.va[i] += t[i + 1].wrapping_sub(t[i]) }
+        if self.dicho < 2 && self.bytes >= [256 << 20, 4 << 30][self.dicho as usize] {
+            self.dicho += 1;
+            let (por_us, o) = ((tsc_khz.load(Relaxed) / 1000).max(1), self.ordenes as u64);
+            let us = |v: u64| v / por_us / o;
+            let todo = self.todo / por_us;
+            registro!("usb: disco {:04x}:{:04x}: {} MB leidos en {} ordenes ({} cortas) y {} ms; cada una, {} us el sobre, {} los datos y {} la respuesta",
+                id.0, id.1, self.bytes >> 20, o, self.cortas, todo / 1000, us(self.va[0]), us(self.va[1]), us(self.va[2]));
+        }
+    }
+}
 #[derive(Clone, Copy)]
 enum Datos { Nada, Vienen(u32, usize), Van(u32, usize) }
 /// Dónde están, en la página del disco, el sobre, la respuesta y lo demás.
@@ -56,7 +79,9 @@ impl Dentro {
         self.numero = self.numero.wrapping_add(1);
         let (n, entra) = match datos { Datos::Nada => (0, false), Datos::Vienen(_, n) => (n, true), Datos::Van(_, n) => (n, false) };
         self.dma.mete(0, &scsi::sobre(self.numero, n as u32, entra, o));
+        let t0 = rdtsc();
         ap.mueve(&self.va, fis, scsi::SOBRE, 5000).inspect_err(|e| if *e == Fallo::Parado { ap.reanuda(&self.va) })?;
+        let t1 = rdtsc();
         let mut hecho = 0;
         *paso = "los datos";
         if let Datos::Vienen(f, n) | Datos::Van(f, n) = datos {
@@ -68,6 +93,7 @@ impl Dentro {
             }
         }
         *paso = "la respuesta";
+        let t2 = rdtsc();
         let lee = || ap.mueve(&self.viene, fis + RESPUESTA as u32, scsi::RESPUESTA, ms.max(5000));
         let k = match lee() {
             Err(Fallo::Parado) => {
@@ -79,6 +105,7 @@ impl Dentro {
         let mut r = [0; scsi::RESPUESTA];
         self.dma.saca(RESPUESTA, &mut r);
         let (bien, _) = scsi::respuesta(&r[..k.min(r.len())], self.numero)?;
+        if bien && entra && n >= 4096 { self.ritmo.apunta(n, [t0, t1, t2, rdtsc()], ap.id) }
         // si dice que bien pero no ha mandado todo, no vale
         if bien && entra && hecho < n { Err(Fallo::Malo) } else { Ok(bien) }
     }
@@ -143,9 +170,17 @@ unsafe fn mueve(b: *mut Bloque, lba: u64, n: u32, p: *const c_void, escribe: boo
     let Some(d) = d.as_mut() else { return IDO };
     match d.insiste(&o[..k], if escribe { Datos::Van(fis, n) } else { Datos::Vienen(fis, n) }) {
         Ok(()) => 0,
-        Err(_) if d.ap.ido() || d.ap.perdido() => IDO,
+        Err(e) if d.ap.ido() || d.ap.perdido() || e != Fallo::Malo && se_fue(&d.ap) => IDO,
         Err(_) => -1,
     }
+}
+/// Nadie contesta por el cable. En USB 1 eso se sabe antes que el desenchufe: las tomas se miran cada 100 ms, y las de un concentrador cada
+/// 300. Se espera a que toque, para no dar por roto lo que solo se ha soltado un momento.
+fn se_fue(ap: &Aparato) -> bool {
+    (0..60).any(|_| {
+        msleep(10);
+        ap.ido()
+    })
 }
 unsafe extern "C" fn lee(b: *mut Bloque, lba: u64, n: u32, p: *mut c_void) -> i32 { unsafe { mueve(b, lba, n, p, false) } }
 unsafe extern "C" fn escribe(b: *mut Bloque, lba: u64, n: u32, p: *const c_void) -> i32 { unsafe { mueve(b, lba, n, p, true) } }
@@ -176,7 +211,7 @@ pub fn retira(num: u32) {
 }
 /// `solo`: no es más que un disco. Si no se le entiende, se puede empezar otra vez con él sin estropear nada más.
 pub fn llega(ap: &Comun<Aparato>, d: Donde, c: (Canal, Canal), solo: bool) {
-    lanza(c"usb-msc", Dentro { va: c.0, viene: c.1, dma: Dma::nueva(4096), interfaz: d.interfaz, numero: 0, ap: ap.clone(), solo, hechas: 0, quejas: 0, seguidos: 0 }, |d| {
+    lanza(c"usb-msc", Dentro { va: c.0, viene: c.1, dma: Dma::nueva(4096), interfaz: d.interfaz, numero: 0, ap: ap.clone(), solo, hechas: 0, quejas: 0, seguidos: 0, ritmo: Ritmo::default() }, |d| {
         let (id, ap, solo) = (d.ap.id, d.ap.clone(), d.solo);
         if let Err(e) = saluda(d) {
             registro!("usb: el disco {:04x}:{:04x} no esta listo ({:?})", id.0, id.1, e);

@@ -11,7 +11,7 @@ use alloc::vec::Vec;
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, c_long, c_void, CStr};
 use ru_paquete::indice::{self, Pieza, Plan};
-use ru_paquete::rehace::{self, Encargo};
+use ru_paquete::rehace::{self, Encargo, Programa};
 use ru_paquete::sumas::{Sha1, Sha256};
 use ru_paquete::zpk::Paquete;
 use ru_paquete::{apk, Error, Escribe, Lee, Res};
@@ -83,7 +83,18 @@ impl Drop for Archivo {
     fn drop(&mut self) { unsafe { pa_suelta(self.f) } }
 }
 
-struct Todo { viejo: Paquete<Archivo>, puestos: Vec<(String, String)>, version: String, piezas: Vec<Pieza<'static>>, plan: Plan }
+struct Todo {
+    pr: &'static Programa,
+    /// Lo que no se descarga aunque otros lo pidan.
+    sin: Vec<String>,
+    /// Archivos que no salen de Alpine: dónde van y lo que son.
+    sueltos: Vec<(String, Vec<u8>)>,
+    viejo: Paquete<Archivo>, 
+    puestos: Vec<(String, String)>,
+    version: String,
+    piezas: Vec<Pieza<'static>>,
+    plan: Plan,
+}
 struct Uno(UnsafeCell<Option<Box<Todo>>>);
 // SEGURIDAD: solo lo usa el hilo de la ventana.
 unsafe impl Sync for Uno {}
@@ -108,10 +119,11 @@ fn abre(ruta: *const c_char) -> Res<Todo> {
     let t = String::from_utf8(viejo.entero(rehace::LISTA)?).map_err(|_| Error::Formato)?;
     let (version, l) = rehace::lista(&t);
     let puestos = l.into_iter().map(|[n, v, _, _]| (n, v)).collect();
-    Ok(Todo { viejo, puestos, version, piezas: Vec::new(), plan: Plan::default() })
+    let (pr, sin) = (rehace::programa(&mut viejo)?, rehace::sin(&mut viejo)?);
+    Ok(Todo { pr, sin, sueltos: Vec::new(), viejo, puestos, version, piezas: Vec::new(), plan: Plan::default() })
 }
 
-/// La versión de Firefox que lleva un paquete. 0, o qué ha pasado.
+/// La versión del programa que lleva un paquete. 0, o qué ha pasado.
 /// SEGURIDAD de todas las que siguen: los textos terminan en cero y los demás punteros apuntan a lo que dicen.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pa_version(ruta: *const c_char, o: *mut c_char, cap: usize) -> c_int {
@@ -147,14 +159,14 @@ pub unsafe extern "C" fn pa_indice(repo: c_int, b: *const u8, n: c_long, clave: 
 #[repr(C)]
 #[derive(Default)]
 pub struct Cuentas { paquetes: u32, firefox: u32, bytes: u64 }
-/// Con los índices leídos, qué hay que descargar. `version`: la de Firefox que quedará.
+/// Con los índices leídos, qué hay que descargar. `version`: la del programa que quedará.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pa_calcula(c: *mut Cuentas, version: *mut c_char, cap: usize) -> c_int {
     let Some(t) = uno() else { return Error::Lectura as c_int };
     let mut hace = || {
-        t.plan = indice::plan(&t.puestos, &t.piezas)?;
+        t.plan = indice::plan(&t.puestos, &t.sin, &t.piezas)?;
         let p = |i: &usize| &t.piezas[*i];
-        let ff = t.plan.queda.iter().map(p).find(|x| x.nombre == "firefox-esr").ok_or(Error::Falta)?;
+        let ff = t.plan.queda.iter().map(p).find(|x| x.nombre == t.pr.principal).ok_or(Error::Falta)?;
         // un índice atrasado no puede volver a poner una versión con fallos ya arreglados
         if indice::compara(indice::sin_revision(ff.version), &t.version).is_lt() {
             t.plan = Plan::default();
@@ -164,7 +176,7 @@ pub unsafe extern "C" fn pa_calcula(c: *mut Cuentas, version: *mut c_char, cap: 
         unsafe {
             *c = Cuentas {
                 paquetes: baja.len() as u32,
-                firefox: baja.iter().map(p).any(|x| x.nombre == "firefox-esr") as u32,
+                firefox: baja.iter().map(p).any(|x| x.nombre == t.pr.principal) as u32,
                 bytes: baja.iter().map(p).map(|x| x.tam).sum(),
             };
             escribe(if baja.is_empty() { &t.version } else { indice::sin_revision(ff.version) }, version, cap);
@@ -192,6 +204,23 @@ pub unsafe extern "C" fn pa_mira(i: u32, ruta: *const c_char) -> c_int {
     let hace = || apk::mira(&unsafe { Archivo::abre(ruta, false) }?.todo()?, &t.piezas[*t.plan.baja.get(i as usize).ok_or(Error::Falta)?]).map(|_| ());
     codigo(hace())
 }
+/// Un archivo que no sale de Alpine (un diccionario, una letra), ya comprobado: irá en `destino`. De un diccionario de sinónimos se
+/// hace también su índice, que LibreOffice necesita para usarlo.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pa_suelto(ruta: *const c_char, destino: *const c_char) -> c_int {
+    let Some(t) = uno() else { return Error::Lectura as c_int };
+    let mut hace = || {
+        // SEGURIDAD: de quien llama.
+        let d = unsafe { CStr::from_ptr(destino) }.to_str().map_err(|_| Error::Formato)?;
+        let b = unsafe { Archivo::abre(ruta, false) }?.todo()?;
+        if let Some(r) = d.strip_suffix(".dat") {
+            t.sueltos.push((format!("{r}.idx"), rehace::indice_sinonimos(&b)?));
+        }
+        t.sueltos.push((d.into(), b));
+        Ok(())
+    };
+    codigo(hace())
+}
 /// Hace el paquete nuevo en `nuevo` con lo descargado en `carpeta`, y lo repasa. `xpi`: el idioma español de esa versión de
 /// Firefox, o nulo si no cambia. Después hay que volver a empezar con `pa_abre`. `campo`: ver `Hecho`.
 #[unsafe(no_mangle)]
@@ -203,7 +232,7 @@ pub unsafe extern "C" fn pa_rehace(nuevo: *const c_char, carpeta: *const c_char,
         let mut x = Encargo {
             cambian: t.plan.baja.iter().map(|i| &t.piezas[*i]).collect(),
             quedan: t.plan.queda.iter().map(|i| &t.piezas[*i]).collect(),
-            sueltos: Vec::new(),
+            sueltos: core::mem::take(&mut t.sueltos),
         };
         if !xpi.is_null() {
             let b = unsafe { Archivo::abre(xpi, false) }?.todo()?;

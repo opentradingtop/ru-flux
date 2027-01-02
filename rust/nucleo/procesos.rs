@@ -242,6 +242,7 @@ pub extern "C" fn proc_exit(codigo: i32) -> ! {
             c::wm_proc_gone(p);
             crate::usb::serie::termina((*p).pid);
             crate::usb::camara::termina((*p).pid);
+            crate::usb::huella::termina((*p).pid);
             crate::microfono::termina((*p).pid);
             for i in 0..c::ARCHIVOS {
                 let f = core::mem::replace(&mut (*p).archivos[i], null_mut());

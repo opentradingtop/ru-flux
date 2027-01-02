@@ -10,7 +10,7 @@ extern void wm_set_dim(int);
 static int gma_kind(u16 d) {
     u16 f = d & 0xFF00;
     if (f == 0x0100) return 1;
-    if (f == 0x0400 || f == 0x0A00 || f == 0x0C00 || f == 0x0D00 || f == 0x1600) return 2;
+    if (f == 0x0400 || f == 0x0A00 || f == 0x0C00 || f == 0x0D00 || f == 0x1600 || f == 0x1900) return 2;   /* la ultima, Skylake: ThinkPad E560 */
     if (d == 0x2592 || d == 0x27A2 || d == 0x27AE || d == 0xA011) return 3;
     if (d == 0x2A02 || d == 0x2A12 || d == 0x2A42) return 4;
     return 0;
@@ -37,7 +37,7 @@ void backlight_init(void) {
     for (int i = 0; i < pci_count; i++) {
         pci_t *p = &pci_devs[i]; if (p->cls != 3 || p->vendor != 0x8086) continue; u16 d = p->device; int k = gma_kind(d); if (!k) continue;
         kind = k; gpu = p; pci_enable(p, 1, 0, 1); mm = ioremap(pci_bar(p, 0), k >= 3 ? 0x80000 : 0x100000);
-        if (k <= 2) { maxv = RD(0xC8254) >> 16; cpu_pwm = k == 2 && !(RD(0xC8250) & (1u << 30)) && (RD(0x48250) & (1u << 31)); }
+        if (k <= 2) { maxv = RD(0xC8254) >> 16; cpu_pwm = k == 2 && (d & 0xFF00) != 0x1900 && !(RD(0xC8250) & (1u << 30)) && (RD(0x48250) & (1u << 31)); }
         else if (k == 3) {
             u32 c = RD(0x61254); maxv = c >> 17;
             if ((c & (1 << 16)) && d != 0xA011) { u8 lbpc = pci_read(p, 0xF4) & 0xFF; kprintf("brillo: modo combinado (LBPC=%u): se pone al maximo\n", lbpc); pci_write(p, 0xF4, (pci_read(p, 0xF4) & ~0xFFu) | 0xFF); }

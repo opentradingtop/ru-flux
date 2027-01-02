@@ -55,6 +55,7 @@ const zapp z_apps[] = {
     {"Matemáticas","mates",0x2563EB,"+-",5},{"Inglés","ingles",0xDC2626,"Aa",5},{"Lengua","lengua",0xC2570C,"Ñ",5},{"Geografía","geografia",0x047857,"()",5},{"Informática","informatica",0x7C3AED,"</",5},{"Juegos didácticos","didacticos",0xBE185D,"?!",5},   /* los seis, el mismo programa: rust/programas/escuela.rs */
     {"Conversor a HTML","conversor",0x4F46E5,"{}",2},   /* una app web que trae el sistema: user/res/CONVERSOR.HTML */
     {"Flamboyán","flamboyan",0xE8451C,"Fl",2},   /* rust/programas/flamboyan.rs */
+    {"Actualizar LibreOffice","librea",0x18A303,"Lo",SIS},{"LibreOffice","libre",0x18A303,"Lo",1},   /* sin instalar, el segundo lo ofrece (user/apps/librea.c) y el primero no sale */
     {"Actualizar Firefox","renueva",0xEA580C,"Ff",SIS},{"Firefox","polen",0xEA580C,"Ff",2},   /* los dos ultimos: solo salen en los menus si esta instalado (z_firefox) */
 #endif
 };
@@ -111,22 +112,34 @@ int z_rules_load(void) { char *t = z_readfile(RULES, 0); int n = 0; z_guard(0, "
 int z_rules_save(void) { zrule r[256]; int n = z_guard(1, r, 256); if (n < 0) return n; char b[256 * 32]; int l = 0; zdirent d; int hay = !z_stat("/sys", &d); for (int i = 0; i < n; i++) { const char *q = r[i].name; if (!strncmp(q, "cam:", 4) || !strncmp(q, "mic:", 4)) q += 4; zwapp a; if (hay && !strncmp(q, "app.", 4) && z_wapp(q + 4, &a)) { z_guard(0, r[i].name, 0); continue; }   /* de una app que ya no esta */
         l += snprintf(b + l, sizeof b - l, "%s=%u\n", r[i].name, r[i].pol); } int e = z_writefile(RULES, b, l); z_sync(); return e; }
 /* .NUE y .ANT: si se fue la luz mientras se cambiaba de version; al abrirlo se arregla (user/apps/renueva/cambio.c) */
-int z_firefox(void) { static const char *const X[] = {"ZPK", "NUE", "ANT"}; zdirent d; char p[40]; for (int i = 0; i < 3; i++) { snprintf(p, 40, "/sys/PROGRAMAS/FIREFOX.%s", X[i]); if (!z_stat(p, &d)) return 1; } return 0; }
+static int hay_paq(const char *n) { static const char *const X[] = {"ZPK", "NUE", "ANT"}; zdirent d; char p[48]; for (int i = 0; i < 3; i++) { snprintf(p, 48, "/sys/PROGRAMAS/%s.%s", n, X[i]); if (!z_stat(p, &d)) return 1; } return 0; }
+int z_firefox(void) { return hay_paq("FIREFOX"); }
+int z_libre(void) { return hay_paq("LIBREOFFICE"); }
 /* Firefox (Polen) guarda sus datos al cerrarse: antes de apagar o reiniciar se le pide que se cierre y se le espera, un minuto como mucho */
-static int ff_pid(void) { zproc p[64]; int n = z_procs(p, 64); for (int i = 0; i < n; i++) if (!strcmp(p[i].name, "polen")) return p[i].pid; return 0; }
+static int ff_pid(const char *de) { zproc p[64]; int n = z_procs(p, 64); for (int i = 0; i < n; i++) if (!strcmp(p[i].name, de)) return p[i].pid; return 0; }
 /* informe del equipo y registro del sistema en /sys/DIAGNOST.TXT: lo guardan el escritorio y Polen */
 void z_diag(void) { zdirent d; if (z_stat("/sys", &d)) return; z_camara(5, 0, 0, 0);   /* en un X220 sin camara a la vista, que el registro diga si la BIOS la tiene activada */
-    char *b = malloc(90000); if (!b) return; int n = snprintf(b, 2000, ZZ_SISTEMA " diagnostico\nPCI:\n"); zpci p[64]; int k = z_pci(p, 64); for (int i = 0; i < k; i++) n += snprintf(b + n, 80, "%02x:%02x.%d %04x:%04x clase %02x.%02x.%02x\n", p[i].bus, p[i].dev, p[i].fn, p[i].vendor, p[i].device, p[i].cls, p[i].sub, p[i].pif); n += snprintf(b + n, 40, "\nREGISTRO:\n"); n += z_dmesg(b + n, 65536); z_writefile("/sys/DIAGNOST.TXT", b, n); free(b); if (z_stat("/sys/DIAGACPI.BIN", &d)) z_acpi_guarda("/sys/DIAGACPI.BIN"); }
-void z_firefox_fin(void) {
-    int pid = ff_pid(); if (!pid) return; zwininfo w[64]; int n = zw_list(w, 64); zsys s; z_sysinfo(&s); z_log("[zz] apagado: cerrando Firefox"); for (int i = 0; i < n; i++) if (w[i].pid == pid) zw_op(w[i].id, 5, CLOSE_APAGAR_YA, 0);
+    char *b = malloc(90000); if (!b) return; int n = snprintf(b, 2000, ZZ_SISTEMA " diagnostico\nPCI:\n"); zpci p[64]; int k = z_pci(p, 64); for (int i = 0; i < k; i++) n += snprintf(b + n, 80, "%02x:%02x.%d %04x:%04x clase %02x.%02x.%02x\n", p[i].bus, p[i].dev, p[i].fn, p[i].vendor, p[i].device, p[i].cls, p[i].sub, p[i].pif); n += snprintf(b + n, 40, "\nREGISTRO:\n"); n += z_dmesg(b + n, 65536); z_writefile("/sys/DIAGNOST.TXT", b, n); free(b); z_acpi_guarda("/sys/DIAGACPI.BIN"); }
+/* LibreOffice pregunta si se guardan los cambios: se espera a que se conteste, o a que aqui se diga que no se apaga (1) o que se apaga sin mas.
+   Al cerrar el ultimo documento deja su pantalla de inicio, que hay que cerrar tambien: la que queda sola, que sus preguntas llevan el mismo titulo. Sin nadie delante no se espera mas que unos segundos */
+static int libre_fin(int nadie) {
+    int pid = ff_pid("libre"), r = -1; if (!pid) return 0; zsys s; z_sysinfo(&s); u32 ya[64]; int ny = 0; u64 t0 = z_ms(), t1 = 0; zwin *d = 0; zevent e; z_log("[zz] apagado: cerrando LibreOffice");
+    while (r < 0) {
+        if (z_ms() - t1 > 600) { t1 = z_ms(); if (ff_pid("libre") != pid) break; zwininfo w[64]; int n = zw_list(w, 64), q = 0; for (int i = 0; i < n; i++) q += w[i].pid == pid; for (int i = 0; i < n; i++) { if (w[i].pid != pid || (t1 - t0 > 600 && (q > 1 || strcmp(w[i].title, "LibreOffice")))) continue; int v = 0; for (int k = 0; k < ny; k++) v |= ya[k] == w[i].id; if (!v && ny < 64) { ya[ny++] = w[i].id; zw_op(w[i].id, 5, CLOSE_APAGAR, 0); } } }
+        if (!d && z_ms() - t0 > 900 && (d = zw_new(ZZ_NOMBRE, ((int)s.scr_w - 520) / 2, 48, 520, 112, WF_DECOR))) { g_clear(d, UI_BG); g_parrafo(d, 20, 16, 480, _("Cerrando LibreOffice. Si pregunta si se guardan los cambios, contesta: en cuanto se cierre, se apaga o se reinicia el equipo."), UI_TEXT); ui_button(d, 20, 70, 150, 30, "Cancelar", 0); ui_button(d, 330, 70, 170, 30, "Seguir sin guardar", 0); zw_present(d); }
+        if (!z_event(&e, 150)) { if (nadie && z_ms() - t0 > 15000) r = 0; continue; } if (!d || e.win != (u32)d->id) continue; if (e.type == EV_CLOSE || (e.type == EV_KEY && e.ch == 27) || (e.type == EV_DOWN && ui_in(e.x, e.y, 20, 70, 150, 30))) r = 1; else if (e.type == EV_DOWN && ui_in(e.x, e.y, 330, 70, 170, 30)) r = 0; }
+    if (d) zw_close(d); if (r == 1) { z_log("[zz] apagado: no se apaga"); z_notify(); } return r == 1 && !nadie; }
+/* nadie: no hay quien conteste (pantalla bloqueada, bateria). 1 si al final no hay que apagar */
+int z_firefox_fin(int nadie) {
+    if (libre_fin(nadie)) return 1; int pid = ff_pid("polen"); if (!pid) return 0; zwininfo w[64]; int n = zw_list(w, 64); zsys s; z_sysinfo(&s); z_log("[zz] apagado: cerrando Firefox"); for (int i = 0; i < n; i++) if (w[i].pid == pid) zw_op(w[i].id, 5, CLOSE_APAGAR_YA, 0);
     zwin *d = zw_new(ZZ_NOMBRE, ((int)s.scr_w - 420) / 2, ((int)s.scr_h - 90) / 2, 420, 90, WF_DECOR); if (d) { g_clear(d, UI_BG); g_text(d, 20, 22, _("Cerrando Firefox y guardando sus datos..."), UI_TEXT); zw_present(d); }
-    u64 t = z_ms(); while (ff_pid() == pid && z_ms() - t < 60000) z_sleep(100); if (d) zw_close(d);
+    u64 t = z_ms(); while (ff_pid("polen") == pid && z_ms() - t < 60000) z_sleep(100); if (d) zw_close(d); return 0;
 }
 /* "zpk.nombre": un paquete de programas de Linux, tal como lo anota la guardia de red */
 const char *z_app_name(const char *bin) { static char z[64], y[96]; if (!strncmp(bin, "cam:", 4) || !strncmp(bin, "mic:", 4)) { snprintf(y, 96, "%s (%s)", z_app_name(bin + 4), bin[0] == 'c' ? _("cámara") : _("micrófono")); return y; }   /* los permisos de camara y de microfono */
     if (bin[0] == '~') { snprintf(z, 64, _("%s (no es del sistema)"), bin + 1); return z; }   /* viene de una memoria */
     if (!strncmp(bin, "app.", 4)) { const char *n = z_wapp_nombre(bin + 4); strncpy0(z, n ? n : bin, 64); return z; } if (!strcmp(bin, "corola")) return tr("HTML sin instalar");   /* apps web */
-    if (!strncmp(bin, "zpk.", 4) && bin[4]) { strncpy0(z, bin + 4, 24); if (z[0] >= 'a' && z[0] <= 'z') z[0] &= ~32; return z; } for (int i = 0; i < z_napps; i++) if (!strcmp(z_apps[i].bin, bin)) return tr(z_apps[i].name); if (!strcmp(bin, "brcm")) return tr("WiFi Broadcom"); return strcmp(bin, "hora") ? bin : tr("Fecha y hora"); }
+    if (!strncmp(bin, "zpk.", 4) && bin[4]) { if (!strcmp(bin, "zpk.libreoffice")) return "LibreOffice"; strncpy0(z, bin + 4, 24); if (z[0] >= 'a' && z[0] <= 'z') z[0] &= ~32; return z; } for (int i = 0; i < z_napps; i++) if (!strcmp(z_apps[i].bin, bin)) return tr(z_apps[i].name); if (!strcmp(bin, "brcm")) return tr("WiFi Broadcom"); return strcmp(bin, "hora") ? bin : tr("Fecha y hora"); }
 
 /* pide una frase sin mostrarla (puntos en lugar de letras). 1 si se acepto */
 int z_pass_dialog(const char *title, const char *msg, char *buf, int cap) { zsys s; z_sysinfo(&s); int w = 480, h = 150; zwin *d = zw_new(title, (s.scr_w - w) / 2, (s.scr_h - h) / 2, w, h, WF_DECOR); if (!d) return 0;

@@ -148,7 +148,16 @@ static void abusos(void) {
     pipe(p); leer_de = p[0]; pthread_create(&hi, 0, lee1, 0); usleep(40000); close(p[0]); signal(SIGPIPE, SIG_IGN); write(p[1], "ab", 2); pthread_join(hi, &r); T("cerrar mientras otro hilo lee", (long)r == 2); T("y despues no queda lector", write(p[1], "c", 1) == -1 && errno == EPIPE); close(p[1]); signal(SIGPIPE, SIG_DFL);
     mkdir("/tmp/vueltas", 0755); mkdir("/tmp/vueltas/d", 0755); symlink("d", "/tmp/vueltas/0"); char b[64], w[64]; for (int i = 1; i < 30; i++) { sprintf(b, "/tmp/vueltas/%d", i); sprintf(w, "%d/../%d", i - 1, i - 1); symlink(w, b); } t = ms(); T("enlaces que se multiplican", open("/tmp/vueltas/18", O_RDONLY) == -1 && errno == ELOOP && ms() - t < 2000);
 }
+/* archivos del disco de verdad: acortar, alargar y guardar encima algo mas corto, como hace LibreOffice */
+static void disco(const char *dir) {
+    char P[300]; sprintf(P, "%s/corta.bin", dir); printf("disco %s\n", dir); static unsigned char a[300000], b[300001]; for (unsigned i = 0; i < sizeof a; i++) a[i] = i * 7 ^ i >> 8; struct stat s; int f = open(P, O_RDWR | O_CREAT | O_TRUNC, 0644);
+    T("disco escribir", f >= 0 && write(f, a, sizeof a) == sizeof a); T("disco acortar", !ftruncate(f, 100001) && !fstat(f, &s) && s.st_size == 100001 && lseek(f, 0, SEEK_END) == 100001); close(f);
+    f = open(P, O_RDONLY); T("disco corto al volver a abrir", read(f, b, sizeof b) == 100001 && !memcmp(a, b, 100001) && !stat(P, &s) && s.st_size == 100001); T("disco acortar sin permiso", ftruncate(f, 5) == -1); close(f);
+    f = open(P, O_RDWR); T("disco alargar", !ftruncate(f, 200000) && lseek(f, 0, SEEK_SET) == 0 && read(f, b, sizeof b) == 200000); int z = 0; for (int i = 100001; i < 200000; i++) z |= b[i]; T("disco ceros al alargar", !z && !memcmp(a, b, 100001));
+    T("disco a cero", !ftruncate(f, 0) && lseek(f, 0, SEEK_SET) == 0 && write(f, a + 9, 70000) == 70000 && !fstat(f, &s) && s.st_size == 70000); close(f); f = open(P, O_RDONLY); T("disco guardar encima", read(f, b, sizeof b) == 70000 && !memcmp(a + 9, b, 70000)); close(f);
+    T("disco truncate por la ruta", !truncate(P, 33) && !stat(P, &s) && s.st_size == 33); f = open(P, O_RDONLY); T("disco queda lo de antes", read(f, b, sizeof b) == 33 && !memcmp(a + 9, b, 33)); close(f); T("disco borrar", !unlink(P));
+}
 int main(int c, char **v) {
     if (c > 2 && !strcmp(v[1], "--hijo")) { printf("hijo: %s %s\n", v[2], getenv("CLAVE")); return 33; }
-    memoria(); senales(); hilos(); procesos(v[0]); comunicacion(); archivos(); filtros(); abusos(); printf("FIN prueba: %d bien, %d mal\n", bien, mal); return mal != 0;
+    memoria(); senales(); hilos(); procesos(v[0]); comunicacion(); archivos(); disco("/zunzun/sys/DOCS"); DIR *d = opendir("/zunzun"); struct dirent *e; while (d && (e = readdir(d))) if (e->d_name[0] != '.' && strcmp(e->d_name, "sys") && strcmp(e->d_name, "rd")) { char b[300]; sprintf(b, "/zunzun/%s", e->d_name); disco(b); } filtros(); abusos(); printf("FIN prueba: %d bien, %d mal\n", bien, mal); return mal != 0;
 }

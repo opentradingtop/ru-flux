@@ -23,6 +23,7 @@ void lx_dispatch(regs_t *r) {
         if (!hit) { v = LE_NOSYS; if (nr >= 0 && nr < 512 && !(nosys[nr / 32] >> nr % 32 & 1)) { nosys[nr / 32] |= 1u << nr % 32; kprintf("polen: %s pide la llamada %ld, sin atender\n", LP->comm, nr); } }
         if (nr >= 0 && nr < 512) { count[nr]++; tcount[nr] += rdtsc() - t0; }
         if (lx_sampling == 3 && nr == 9 && b >= 1 << 20) kprintf("mmap %s: %lu KB prot %lx fl %lx fd %d\n", LT->comm, b >> 10, c, d, (int)e);
+        if (lx_trace && LP->pid >= lx_trace && (nr == 2 || nr == 4 || nr == 6 || nr == 21 || nr == 59 || nr == 82 || nr == 83 || nr == 87 || nr == 89)) { char q[128]; if (cstr(q, a, 128) > 0) kprintf("%d %s: %ld %s = %ld\n", LT->tid, LT->comm, nr, q, v); } else
         if (lx_trace && LP->pid >= lx_trace) kprintf("%d/%d %s: %ld(%lx, %lx, %lx, %lx, %lx) = %lx\n", LP->pid, LT->tid, LT->comm, nr, a, b, c, d, e, v);
         if (nr != 59 || v) r->rax = v;
         lx_soltar(LT);
@@ -42,13 +43,13 @@ int lx_page(regs_t *r, u64 a) { cur->nopre++; __asm__("sti"); int k = lx_fault(a
 int lx_foreign(void) { return LP && !LP->native; }
 void lx_return(regs_t *r) { if (!cur->lx || !lx_pending()) return; cur->nopre++; __asm__("sti"); lx_signals(r, -1, 0); __asm__("cli"); cur->nopre--; }
 
-/* llamada 123 del sistema, solo para el programa "polen": 0 preparar la capa con un paquete, 1 lanzar un programa de Linux, 2 descriptor
+/* llamada 123 del sistema, solo para los programas "polen" (Firefox y otros paquetes) y "libre" (LibreOffice): 0 preparar la capa con un paquete, 1 lanzar un programa de Linux, 2 descriptor
    que avisa de los sucesos de ventana, 3 segundos que hay que sumar a la hora, 4 estado (procesos, hilos, memoria), 5 traza,
-   6 parar (1) o seguir (0) todos los programas de Linux: para copiar sus archivos en un instante coherente, 7 dejarles ver una carpeta,
+   6 parar (1) o seguir (0) todos los programas de Linux: para copiar sus archivos en un instante coherente, 7 dejar que los de este paquete vean una carpeta (1: y que guarden en ella),
    8 la proxima vez, montar el paquete de cero */
 static int nt; static void cnt(task_t *t, void *a) { nt++; }
 long lx_native(u64 op, u64 a, u64 b) {
-    if (strcmp(cur->proc->name, "polen") || sess_modo() == 2) return E_ACCES; cur->nopre++; long r = E_INVAL; char p[256];
+    if ((strcmp(cur->proc->name, "polen") && strcmp(cur->proc->name, "libre")) || sess_modo() == 2) return E_ACCES; cur->nopre++; long r = E_INVAL; char p[256];
     if (op == 0) { if (user_str((char *)a, p, 256) >= 0) r = sess_ninos() && strcmp(p, "/sys/PROGRAMAS/FIREFOX.ZPK") ? E_ACCES : lx_enable(p); }   /* con los ninos, solo el Firefox que haya instalado el administrador */
     else if (!LP) r = E_INVAL;
     else if (op == 1) { if (b && b < 65536 && user_ok((void *)a, b) && !((char *)a)[b - 1]) r = lx_spawn((char *)a, b); }
@@ -57,7 +58,7 @@ long lx_native(u64 op, u64 a, u64 b) {
     else if (op == 4) { u64 o[4] = {0}; for (lxp_t *q = lx_procs; q; q = q->next) if (!q->native && q->p) { o[0]++; nt = 0; lx_tasks(q->p, cnt, 0); o[1] += nt; o[2] += q->mm ? q->mm->rss * 4 : 0; } if (user_ok((void *)a, 32)) { memcpy((void *)a, o, 32); r = 0; } }
     else if (op == 5) { if (a == 1) { for (int k = 0; k < 24; k++) { int m = 0; for (int i = 1; i < 512; i++) if (tcount[i] > tcount[m]) m = i; if (!tcount[m]) break; kprintf("polen: llamada %d: %lu veces, %lu ms\n", m, count[m], tcount[m] / tsc_khz); tcount[m] = 0; count[m] = 0; } } else if (a == 2) { if (b == 1) smp_dump(); lx_sampling = b == 2 ? 0 : b == 3 ? 3 : 1; } else lx_trace = b; r = 0; }
     else if (op == 6) { lx_hielo(a != 0); r = 0; }
-    else if (op == 7) { if (user_str((char *)a, p, 256) >= 0) r = fs_permite(p); }
+    else if (op == 7) { if (user_str((char *)a, p, 256) >= 0) r = fs_permite(p, b == 1); }
     else if (op == 8) { fs_olvida(LP->root); r = 0; }
     cur->nopre--; return r;
 }

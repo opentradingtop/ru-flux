@@ -54,6 +54,11 @@ pub struct Red {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Serie { pub chip: Chip, pub control: u8, pub datos: u8, pub par: Par }
 
+/// Un lector de huella Validity VFS5011: por dónde van las órdenes, por dónde contesta y por dónde manda los datos.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Huella { pub par: Par, pub datos: Punto }
+pub const VFS5011: (u16, u16) = (0x138A, 0x0011);
+
 pub struct Funciones {
     /// Con qué valor se elige esta configuración.
     pub valor: u8,
@@ -65,6 +70,7 @@ pub struct Funciones {
     /// El canal de datos del iPhone (usbmux).
     pub mux: Option<Par>,
     pub series: Lista<Serie, 4>,
+    pub huella: Option<Huella>,
 }
 
 /// Recorre los descriptores, uno detrás de otro: (tipo, bytes). Si uno dice medir menos de 2 o más de lo que queda, se acaba.
@@ -112,9 +118,17 @@ impl Pareja {
     fn par(&self) -> Option<Par> { Some(Par { viene: self.viene?, va: self.va? }) }
 }
 
+fn huella(c: &[u8]) -> Option<Huella> {
+    let busca = |num, entra| cada(c).filter(|(t, _)| *t == 5).filter_map(|(_, x)| Punto::de(x)).find(|p| p.num == num && p.entra == entra && p.clase == Clase::Masiva);
+    Some(Huella { par: Par { va: busca(1, false)?, viene: busca(1, true)? }, datos: busca(2, true)? })
+}
 /// Las funciones de una configuración entera. `id` es el fabricante y el modelo, para los chips serie que no dicen lo que son.
 pub fn funciones(c: &[u8], id: (u16, u16), version: u16) -> Funciones {
-    let mut f = Funciones { valor: c.get(5).copied().unwrap_or(1), hid: Lista::nueva(), disco: None, impresora: None, hub: false, red: None, mux: None, series: Lista::nueva() };
+    let mut f = Funciones { valor: c.get(5).copied().unwrap_or(1), hid: Lista::nueva(), disco: None, impresora: None, hub: false, red: None, mux: None, series: Lista::nueva(), huella: None };
+    if id == VFS5011 {
+        f.huella = huella(c);
+        return f;
+    }
     let propio = Chip::de_id(id.0, id.1, version);
     let (mut en, mut informe_n, mut pais) = (En::Nada, 0, 0);
     let (mut disco, mut mux, mut red_par) = (Pareja::default(), Pareja::default(), Pareja::default());
@@ -219,6 +233,16 @@ pub(crate) mod pruebas {
     pub fn ublox() -> Vec<u8> {
         config(&[interfaz(0, 0, 1, (2, 2, 1)), vec![5, 0x24, 0, 0x10, 1], vec![4, 0x24, 2, 2], vec![5, 0x24, 6, 0, 1], vec![5, 0x24, 1, 3, 1], punto(0x83, 3, 64),
             interfaz(1, 0, 2, (0x0A, 0, 0xFF)), punto(0x01, 2, 64), punto(0x82, 2, 64)])
+    }
+    #[test]
+    fn lector_de_huella() {
+        let c = config(&[interfaz(0, 0, 5, (0xFF, 0, 0)), punto(0x01, 2, 64), punto(0x81, 2, 64), punto(0x82, 2, 64), punto(0x83, 3, 8), punto(0x84, 3, 8)]);
+        let f = funciones(&c, VFS5011, 0x78);
+        let h = f.huella.unwrap();
+        assert!(h.par.va.dir() == 1 && h.par.viene.dir() == 0x81 && h.datos.dir() == 0x82 && f.disco.is_none() && f.series.cuantos() == 0);
+        assert!(funciones(&c, (0x138A, 0x0050), 0).huella.is_none());
+        let corta = config(&[interfaz(0, 0, 2, (0xFF, 0, 0)), punto(0x01, 2, 64), punto(0x81, 2, 64)]);
+        assert!(funciones(&corta, VFS5011, 0).huella.is_none());
     }
     #[test]
     fn gps() {

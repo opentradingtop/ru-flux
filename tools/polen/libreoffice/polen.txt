@@ -1,0 +1,17 @@
+nombre=LibreOffice
+orden=/usr/lib/libreoffice/program/soffice.bin --nologo
+datos=.config/libreoffice .cache/fontconfig .config/gtk-3.0
+otra=81,79
+env=SAL_USE_VCLPLUGIN=gtk3
+env=LD_LIBRARY_PATH=/usr/lib/jvm/java-21-openjdk/lib/server:/usr/lib/jvm/java-21-openjdk/lib
+env=SAL_ENABLE_FILE_LOCKING=1
+env=SAL_DISABLEGL=1
+env=SAL_DISABLESKIA=1
+env=SAL_DISABLE_OPENCL=1
+env=NO_AT_BRIDGE=1
+env=GTK_USE_PORTAL=0
+env=GTK_CSD=0
+env=GSETTINGS_BACKEND=memory
+env=GIO_USE_VFS=local
+env=DBUS_SESSION_BUS_ADDRESS=disabled:
+sin=alpine-keys java-common java-cacerts p11-kit-trust aom-libs at-spi2-core boost1.84-program_options bubblewrap ca-certificates cdparanoia-libs directfb double-conversion duktape-libs encodings eudev-libs faac faad2-libs fdk-aac file flite gdbm gnupg-dirmngr gnupg-gpgconf gnupg-keyboxd gobject-introspection gpg gpg-agent gpgsm graphene gsm gst-plugins-bad gstreamer-ptp-helper gtk-update-icon-cache gtk4.0 harfbuzz-subset hwdata-pci imath iso-codes lame-libs libSvtAv1Enc libass libasyncns libb2 libcap2 libdc1394 libde265 libdeflate libdvdcss libdvdnav libdvdread libelf libevdev libflac libfontenc libfreeaptx libgcrypt libgomp libgudev libinput-libs libixion libksba libldac libmagic libmodplug libpciaccess libpcre2-16 libproxy libpulse libraw1394 libreoffice librtmp libsndfile libsrt libsrtp libunibreak libusb libva libwebpmux libxft libxkbcommon-x11 libxmu libxshmfence libxt libxtst libxv libxxf86vm libzbar llvm23-libs mesa mesa-egl mesa-gbm mesa-gl mesa-gles mkfontscale mpg123-libs mtdev musl-utils ncurses-terminfo-base neon npth numactl openal-soft-libs openexr-libiex openexr-libilmthread openexr-libopenexr openexr-libopenexrcore openh264 pinentry pkgconf pyc python3-pyc python3-pycache-pyc0 qt6-qtbase qt6-qtbase-x11 qt6-qtdeclarative qt6-qtmultimedia qt6-qtsvg sbc sndio-libs soundtouch soxr spandsp speexdsp spirv-tools ssl_client tdb-libs tslib vo-aacenc vo-amrwbenc vulkan-loader x265-libs xcb-util xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm xdg-utils xprop xset

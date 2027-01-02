@@ -84,7 +84,7 @@ u64 syscall_dispatch(regs_t *r) {
     case 84: { if (!rec_hay()) return E_NOSYS; int g = guard_aparato('M'); return g ? g : rec_start(); }
     case 85: UCHK(a, b); return rec_read((void *)a, b);
     case 86: rec_stop(); return 0;
-    case 87: { extern int rec_oyentes(void); if ((int)a == -1) return rec_oyentes(); rec_gain(a); return 0; }   /* -1: cuantos estan escuchando ahora */
+    case 87: { extern int rec_oyentes(void); if ((int)a == -1) return rec_oyentes(); if ((int)a == -2) { extern int rec_mudo(void); return rec_mudo(); } rec_gain(a); return 0; }   /* -1: cuantos estan escuchando ahora; -2: callar el microfono o devolverlo */
 
     case 93: return backlight_set(a);
     case 94: return backlight_get();
@@ -147,7 +147,7 @@ u64 syscall_dispatch(regs_t *r) {
     case 128: if (a >= 2) { if (a > 6 || (a == 6 && b > 255 ? 0 : a != 2 && a != 4 && cur->proc->pid != 1)) return E_ACCES; return ps2_panel((int)a - 2, b); }   /* panel tactil: 2 que hay, 3 gustos (solo el escritorio), 4 paquete de mentira (solo en maquina virtual), 5 gustos del teclado de Apple y 6 su luz (cambiarla, solo el escritorio) */
         return ps2_dedo(a != 0, cur->proc ? cur->proc->pid : 0);   /* panel tactil en "modo dedo" (para firmar): 1 si queda puesto */
     case 126:   /* camaras USB (rust/nucleo/usb/camara.rs): 0 lista, 1 encender, 2 ultima imagen, 3 apagar, 4 cuantas hay encendidas, 5 la de dentro
-                   de un X220 que no aparece (acpi_camara) */
+                   de un X220 o un E560 que no aparece (acpi_camara) */
 #ifndef __x86_64__
         return E_NOSYS;
 #else
@@ -178,6 +178,11 @@ u64 syscall_dispatch(regs_t *r) {
 #ifdef __x86_64__
     /* ventanas de dentro (los marcos de las apps web): 0 mandarle un suceso a la otra (zevent_t en b), 1 la imagen de la de dentro (c puntos en b) */
     case 132: { extern int wm_manda(int, const zevent_t *), wm_imagen(int, u32 *, u64); if (a == 0) { UCHK(c, sizeof(zevent_t)); zevent_t e = *(zevent_t *)c; return wm_manda((int)b, &e); } if (a != 1 || d > 4096 * 4096) return E_INVAL; UCHK(c, d * 4); return wm_imagen((int)b, (u32 *)c, d); }
+#endif
+#ifdef __x86_64__
+    /* lector de huella (rust/nucleo/usb/huella.rs): 0 como esta (24 bytes en b), 1 empezar a usarlo, 2 las lineas de la ultima lectura (c bytes en b),
+       3 dejarlo. Lo que ve el lector solo se le da al programa Huella que trae el sistema, y con el administrador */
+    case 133: { extern long huella_sys(long, void *, u64); if (sess_guest()) return E_ACCES; if (a == 0) UCHK(b, 24); else { if (a > 3 || !sess_huella()) return E_ACCES; if (a == 2) UCHK(b, c); } return huella_sys(a, a == 0 || a == 2 ? (void *)b : 0, a == 2 ? c : 0); }
 #endif
     case 120: thread_exit((int)a);   /* terminar solo este hilo */
 #ifdef __x86_64__

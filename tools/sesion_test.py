@@ -48,7 +48,7 @@ ok &= r == 0 and order(log, ['sesion: pantalla de inicio', '[prueba] idioma 1', 
 if 'sesion: administrador' in log: print('FALLO: entro sin PIN'); ok = False
 logs.append(log)
 # pantalla bloqueada con el Editor abierto y cambios: tres PIN incorrectos, el Editor guarda sin preguntar y se apaga
-FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos']]
+FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos', 'libre']]
 f, i = 1, FAM[1].index('editor'); EY = MY + max(42, min(42 + f * 28, MH - 6 - len(FAM[f]) * 28)) + 28 * i + 14; OY = MY + 42 + 28 * f + 14
 EDITOR = ['click:50,782', 'sleep:0.6', f'move:100,{OY}', 'sleep:0.5', f'move:245,{OY}', 'sleep:0.3', f'move:350,{EY}', 'sleep:0.3', f'click:350,{EY}', 'sleep:2']
 r, log = run('s5', BOOT + ['click:520,400', 'sleep:1', 'type:1234', 'wait:sesion: escritorio', 'sleep:1.5'] + EDITOR + ['type:texto sin guardar', 'sleep:0.5'] + MENU + ['click:215,476', 'wait:sesion: bloqueada', 'sleep:0.8',

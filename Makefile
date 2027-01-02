@@ -123,7 +123,7 @@ $(B)/a/term.o: $(wildcard user/apps/term/*.c user/apps/term/*.h)
 # Escritorio remoto: user/apps/remoto/*.c entra por #include en user/apps/remoto.c (lo mismo se compila para Linux)
 $(B)/a/remoto.o: $(wildcard user/apps/remoto/*.c user/apps/remoto/*.h) user/lib/zcrypto.h
 # Polen (programas de Linux): el servidor de ventanas entra por #include en user/apps/polen.c; la capa del kernel, en kernel/polen
-$(B)/a/polen.o: $(wildcard user/apps/polen/*.c user/apps/polen/*.h user/apps/polen/*.js)
+$(B)/a/polen.o $(B)/a/libre.o: user/apps/polen.c user/apps/renueva/cambio.c $(wildcard user/apps/polen/*.c user/apps/polen/*.h user/apps/polen/*.js)
 # Nectar (programas de Windows): el motor esta en user/apps/nectar/ y entra por #include en user/apps/nectar.c.
 # Se carga en 0x7C000000 (cabecera ZUNAPP02) con su propio arranque y el puente entre 64 y 32 bits (puente.S).
 NXLOBJ := $(filter-out $(B)/u/crt0.o,$(LOBJ))

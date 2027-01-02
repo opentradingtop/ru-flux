@@ -27,7 +27,7 @@ static inline long lsc(long n, long a, long b, long c, long d, long e, long f) {
 #define pl_evfd() SC1(123, 2)
 #define pl_offset(s) SC2(123, 3, s)
 #define pl_ice(v) SC2(123, 6, v)
-#define pl_permite(p) SC2(123, 7, p)   /* deja leer esa carpeta o archivo de /sys a los programas de Linux */
+#define pl_permite(p, w) SC3(123, 7, p, w)   /* deja leer esa carpeta o archivo de /sys a los programas de este paquete; con w, tambien guardar */
 /* el GPS enchufado (rust/programa/lugar_c.rs): 1 posicion nueva en o, 0 nada nuevo, -1 no hay ninguno. Lo que no se sabe, en NaN */
 typedef struct { double lat, lon, altura, error, error_altura, rumbo, velocidad; } zlugar;
 int lugar_paso(u64 ahora, zlugar *o); void lugar_deja(void);

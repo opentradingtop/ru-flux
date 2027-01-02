@@ -4,7 +4,7 @@ use crate::aparatos::{a_usuario, Dma};
 use crate::c::{self, E_AGAIN, E_BUSY, E_FAULT, E_INVAL, E_IO, E_NOSYS};
 use crate::cerrojo::Turno;
 use crate::registro;
-use core::sync::atomic::{AtomicU32, Ordering::*};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::*};
 use ru_sonido::{Fase, Oyente};
 
 /// Algo más de un segundo: 48 kHz, 16 bits y dos lados.
@@ -15,6 +15,8 @@ struct Mic { anillo: Option<Dma>, escrito: u64, fase: Fase, quien: [Option<Oye>;
 static MIC: Turno<Mic> = Turno::nuevo(Mic { anillo: None, escrito: 0, fase: Fase::nueva(), quien: [const { None }; 8], ultimo: 0 });
 /// Cuántos están escuchando ahora mismo.
 static CUANTOS: AtomicU32 = AtomicU32::new(0);
+/// Callado con su tecla (en los ThinkPad, Fn+F4): los programas siguen escuchando, pero solo oyen silencio.
+static MUDO: AtomicBool = AtomicBool::new(false);
 
 impl Mic {
     fn uno(&mut self, num: u32) -> Option<&mut Oye> { self.quien.iter_mut().flatten().find(|q| q.num == num) }
@@ -90,6 +92,9 @@ unsafe extern "C" fn rec_llega(d: *mut i16, n: u32) {
     let Some(a) = &mut m.anillo else { return };
     let antes = m.fase.vuelta();
     m.fase.arregla(b);
+    if MUDO.load(Relaxed) {
+        b.fill(0);
+    }
     if m.fase.vuelta() != antes {
         registro!("microfono: los dos lados {}", if antes { "van iguales" } else { "van al reves; se arregla" });
     }
@@ -137,6 +142,13 @@ extern "C" fn rec_read(b: *mut u8, n: u64) -> i64 {
 }
 #[unsafe(no_mangle)]
 extern "C" fn rec_oyentes() -> i32 { CUANTOS.load(Acquire) as i32 }
+/// Lo calla o lo devuelve; 1 si queda callado.
+#[unsafe(no_mangle)]
+extern "C" fn rec_mudo() -> i32 {
+    let m = !MUDO.fetch_xor(true, AcqRel);
+    registro!("microfono: {}", if m { "callado con su tecla" } else { "otra vez con sonido" });
+    m as i32
+}
 /// Un programa ha terminado.
 pub fn termina(pid: i32) {
     let mut m = MIC.coge();

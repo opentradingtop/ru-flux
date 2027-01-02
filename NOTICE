@@ -237,3 +237,26 @@ lists with. Ru Flux neither includes nor distributes Firefox or Alpine
 packages: each user's computer downloads them from Alpine and Mozilla. Language
 models are not included either: each has its own license, which LUMEN shows
 before downloading it.
+
+-------------------------------------------------------------------------
+LibreOffice (opcional) / LibreOffice (optional)
+
+Ru Flux no incluye ni distribuye LibreOffice. Si su dueño lo pide, cada equipo
+lo descarga de Alpine Linux, con las bibliotecas que necesita (MPL-2.0, LGPL,
+GPL, MIT...); la lista, con la licencia de cada una, queda dentro del paquete en
+usr/share/licenses/PAQUETES.TXT. Los diccionarios vienen del repositorio de
+diccionarios de LibreOffice y la letra Caladea (OFL-1.1) del de Google Fonts.
+LibreOffice es una marca de The Document Foundation, que no tiene relación con
+Ru Flux. user/res/libreoffice.zpk lleva la lista de componentes, piezas propias y
+cuatro índices hechos con los datos de GTK y GLib (LGPL-2.1+), gdk-pixbuf
+(LGPL-2.1+) y shared-mime-info (GPL-2.0+), sin cambios.
+
+Ru Flux neither includes nor distributes LibreOffice. If its owner asks for it,
+each computer downloads it from Alpine Linux, with the libraries it needs
+(MPL-2.0, LGPL, GPL, MIT...); the list, with each license, is kept inside the
+package in usr/share/licenses/PAQUETES.TXT. The dictionaries come from the
+LibreOffice dictionaries repository and the Caladea font (OFL-1.1) from Google
+Fonts. LibreOffice is a trademark of The Document Foundation, which is not
+related to Ru Flux. user/res/libreoffice.zpk holds the component list, original
+pieces and four indexes built from the data of GTK and GLib (LGPL-2.1+),
+gdk-pixbuf (LGPL-2.1+) and shared-mime-info (GPL-2.0+), unchanged.

@@ -15,14 +15,14 @@ def disco(nombre, paquete, mb):
     d = os.path.join(out, 'd-' + nombre, 'POLEN'); os.makedirs(d, exist_ok=True); z = os.path.join(d, os.path.basename(paquete))
     if os.path.exists(z): os.unlink(z)
     os.link(paquete, z); img = os.path.join(out, nombre + '.img'); subprocess.run([sys.executable, '-I', 'tools/mkimage.py', 'build/boot.bin', 'build/BOOTX64.EFI', 'build/KERNEL.BIN', 'build/INITRD.BIN', 'docs/LEEME.TXT', img, '--disk-bytes', str(mb << 20), '--docs', d], check=True, stdout=subprocess.DEVNULL); os.truncate(img, mb << 20); return img
-FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar', 'forense', 'clonar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor', 'flamboyan', 'polen'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
+FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar', 'forense', 'clonar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos', 'libre'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor', 'flamboyan', 'polen'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
 def M(b):
     f = [i for i, l in enumerate(FAM) if b in l][0]; L = FAM[f]; i = L.index(b); MH = 42 + 10 * 28 + 14; MY = 800 - 36 - MH - 2; F = (MH - 8) // 28; h = min(len(L), F) * 28   # las que no caben de alto van en otra columna
     y0 = max(2, MH - 6 - h) if MH - 6 - h < 42 else min(42 + f * 28, MH - 6 - h); fy = MY + 42 + 28 * f + 14; ay = MY + y0 + 28 * (i % F) + 14; ax = 350 + 250 * (i // F)
     return ['click:50,782', 'sleep:0.6', f'move:100,{fy}', 'sleep:0.5', f'move:245,{fy}', 'sleep:0.3', f'move:{ax},{ay}', 'sleep:0.3', f'click:{ax},{ay}']
 INI = ['wait:escritorio listo', 'wait:vfs: /sys', 'sleep:1']; TERM = M('term') + ['sleep:1.5', 'click:400,300', 'sleep:0.3']
-def vm(nombre, img, pasos, mem=os.environ.get('MEM', '2048'), timeout='400', son=None):
-    d = os.path.join(out, nombre); q = ((f'-audiodev wav,id=w,path={son} -device AC97,audiodev=w ' if son else '') + os.environ.get('QX', '')).strip()
+def vm(nombre, img, pasos, mem=os.environ.get('MEM', '2048'), timeout='400', son=None, otro=''):
+    d = os.path.join(out, nombre); q = ((f'-audiodev wav,id=w,path={son} -device AC97,audiodev=w ' if son else '') + (f'-drive file={otro},format=raw,if=ide,index=1 ' if otro else '') + os.environ.get('QX', '')).strip()
     r = subprocess.run([sys.executable, '-I', 'tools/vm.py', '--mode', 'bios', '--img', img, '--out', d, '--mem', mem, '--timeout', timeout, '--port', os.environ.get('PUERTO', '4668')] + (['--qemu=' + q] if q else []) + pasos, capture_output=True, text=True); open(os.path.join(d, 'vm.txt'), 'w').write(r.stdout + r.stderr)
     return r.returncode, open(os.path.join(d, 'serial-bios.log'), errors='replace').read()
 def tonos(f, frecs):   # segundos en que suena cada frecuencia y en que suenan todas a la vez
@@ -37,17 +37,36 @@ def tonos(f, frecs):   # segundos en que suena cada frecuencia y en que suenan t
         for x, y in zip(frecs, v): c[x] += y / 4
         j += all(v) / 4
     return c, j
+MAC = sys.platform == 'darwin'
+def conecta(f): return subprocess.run(['hdiutil', 'attach', '-nomount', '-imagekey', 'diskimage-class=CRawDiskImage', f], capture_output=True, text=True, check=True).stdout.split()[0]
+def suelta(d): subprocess.run(['hdiutil', 'detach', '-force', d], stdout=subprocess.DEVNULL)
+def exfat(f, mb=120):   # un disco exFAT vacio, con bloques de 32 KB
+    N = mb * 2048; m = bytearray(512); m[446:462] = bytes(4) + b'\x07' + bytes(3) + (2048).to_bytes(4, 'little') + (N - 2048).to_bytes(4, 'little'); m[510:] = b'\x55\xAA'
+    with open(f, 'wb') as g: g.truncate(N * 512); g.write(m)
+    d = conecta(f)
+    try: subprocess.run(['newfs_exfat', '-b', '32768', '-v', 'EXTRA', d.replace('/disk', '/rdisk') + 's1'], check=True, stdout=subprocess.DEVNULL)
+    finally: suelta(d)
+def sano(f, orden):
+    d = conecta(f)
+    try: r = subprocess.run([orden, '-n', d + 's1'], capture_output=True, text=True)
+    finally: suelta(d)
+    t = r.stdout + r.stderr; return not r.returncode and not re.search(r'lost c|orphaned|bad|incorrect|wrong', t, re.I), t[-300:]
 P = 'build/polen/PRUEBA.ZPK'; F = 'build/polen/FIREFOX.ZPK'
 if que in ('capa', 'todo'):
     if not os.path.exists(P): print('se salta la capa: falta ' + P + ' (tools/pruebas/polen/paquete.sh)')
     else:
-        img = disco('capa', P, 400); son = os.path.join(out, 'capa.wav'); ordenes = ['/usr/bin/prueba-est', '/usr/bin/prueba-din', '/usr/bin/python3 /usr/bin/prueba.py', '/bin/sh /usr/bin/suena.sh']; s = INI + TERM
+        img = disco('capa', P, 400); son = os.path.join(out, 'capa.wav'); ordenes = ['/usr/bin/prueba-est', '/usr/bin/prueba-din', '/usr/bin/python3 /usr/bin/prueba.py', '/bin/sh /usr/bin/suena.sh']; s = INI + TERM + (['type:desbloquear ata1p1\n', 'sleep:0.5'] if MAC else [])
         for i, c in enumerate(ordenes): s += [f'type:polen --prueba /sys/DOCS/POLEN/PRUEBA.ZPK {c}\n', f'waitcount:(polen) termino|{i + 1}', 'sleep:0.5']
-        rc, log = vm('r-capa', img, s, son=son, timeout='240'); ok = len(re.findall(r'\] OK ', log))
+        ex = os.path.join(out, 'extra.img') if MAC else ''
+        if ex: exfat(ex)
+        rc, log = vm('r-capa', img, s + ['type:apagar\n', 'exit:30'], son=son, timeout='240', otro=ex); ok = len(re.findall(r'\] OK ', log))
         for m in re.findall(r'\] (MAL [^\n]*)', log): mal('polen: ' + m)
         fin = re.findall(r'FIN (?:prueba|python): (\d+) bien, (\d+) mal', log)
         if rc or len(fin) != 3 or 'FIN sonido' not in log: mal(f'polen: la prueba de la capa no termino (vm={rc}, {len(fin)} de 3)')
         else: print(f'ok polen capa: {ok} comprobaciones bien')
+        if ex:
+            for f, o in ((img, 'fsck_msdos'), (ex, 'fsck_exfat')): v, t = sano(f, o); print(f'ok polen: {o} no encuentra nada mal tras acortar y alargar') if v else mal(f'polen: {o}: {t}')
+            if log.count('] OK disco guardar encima') != 4: mal('polen: faltan pruebas de disco')
         c, j = tonos(son, (440, 1000)) if os.path.exists(son) else ({440: 0, 1000: 0}, 0)
         print(f'ok polen sonido: dos programas a la vez durante {j:.1f} s') if c[440] >= 2.4 and c[1000] >= 2.4 and j >= 1 else mal(f'polen sonido: {c}, juntos {j}')
 if que in ('firefox', 'todo'):

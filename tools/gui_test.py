@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Prueba las aplicaciones graficas a traves del menu Inicio."""
 import subprocess, sys
-FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor', 'flamboyan'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
+FAM = [['rescate', 'files', 'discos', 'papelera', 'restaurar', 'instalar'], ['escritor', 'hoja', 'diapos', 'agenda', 'editor', 'calc', 'pdf', 'contactos', 'libre'], ['browser', 'apps', 'correo', 'lumen', 'redlocal', 'navjs', 'jsconsola', 'nube', 'remoto', 'conversor', 'flamboyan'], ['viewer', 'player', 'grabadora', 'paint', 'pantalla', 'video', 'radio', 'camara'], ['snake', 'mines', 'blocks', 'enjambre', 'escaque'], ['mates', 'ingles', 'lengua', 'geografia', 'informatica', 'didacticos'], ['config', 'impresoras', 'term', 'sysmon', 'acerca', 'alquimia', 'nectar', 'gps', 'llavero']]
 # ZZ_I386=1: sistema de 32 bits, sin Navegador JS, Consola JavaScript ni Nectar (el menu es mas corto)
 import os
-if os.environ.get('ZZ_I386'): FAM = [[b for b in l if b not in ('navjs', 'jsconsola', 'nectar', 'gps', 'camara', 'escaque', 'contactos', 'llavero', 'conversor')] for l in FAM if 'mates' not in l]
+if os.environ.get('ZZ_I386'): FAM = [[b for b in l if b not in ('navjs', 'jsconsola', 'nectar', 'gps', 'camara', 'escaque', 'contactos', 'llavero', 'conversor', 'flamboyan', 'libre')] for l in FAM if 'mates' not in l]
 def M(b):
     """Abre un programa desde el menu Inicio: familia y despues su subpersiana."""
     f = [i for i, l in enumerate(FAM) if b in l][0]; L = FAM[f]; i = L.index(b); MH = 42 + (len(FAM) + 3) * 28 + 14; MY = 800 - 36 - MH - 2

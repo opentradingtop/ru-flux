@@ -3,7 +3,9 @@
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
+pub mod alps;
 pub mod panel;
+pub mod thinkpad;
 
 pub const M_MAYUS: u32 = 1;
 pub const M_CTRL: u32 = 2;
@@ -153,6 +155,8 @@ fn extendida(s: u8) -> u8 {
     match s {
         0x20 => SILENCIO, 0x2E => BAJA_VOL, 0x30 => SUBE_VOL,
         0x22 => TOCA, 0x24 => PARA, 0x10 => ANTERIOR, 0x19 => SIGUIENTE,
+        // las de los programas: en los ThinkPad E, encima del teclado numérico
+        0x21 => thinkpad::CALCULADORA, 0x32 => thinkpad::NAVEGADOR, 0x65 => thinkpad::BUSCAR, 0x6B => thinkpad::ARCHIVOS, 0x6C => thinkpad::CORREO,
         0x1C => 0x58, 0x1D => 0xE4, 0x35 => 0x54, 0x37 => 0x46, 0x38 => 0xE6,
         0x47 => 0x4A, 0x48 => 0x52, 0x49 => 0x4B, 0x4B => 0x50, 0x4D => 0x4F, 0x4F => 0x4D,
         0x50 => 0x51, 0x51 => 0x4E, 0x52 => 0x49, 0x53 => 0x4C,
@@ -184,6 +188,10 @@ pub struct Ps2 {
     pub dedo: bool,
     /// Lo mismo, pero para los gestos: los paquetes salen enteros.
     pub gestos: bool,
+    /// El panel es de ALPS: los paquetes son otros.
+    pub alps: bool,
+    /// Lo último que no ha encajado, y en qué byte, para el registro.
+    pub roto: Option<(u8, [u8; 6])>,
     /// Bytes seguidos que no encajan en ningún paquete: el panel ha vuelto por su cuenta a ser un ratón.
     pub perdidos: u32,
     paquete: [u8; 6],
@@ -197,9 +205,24 @@ pub struct Ps2 {
 /// La tecla Pausa (código USB).
 pub const PAUSA: u8 = 0x48;
 impl Ps2 {
-    pub const fn nuevo() -> Self { Ps2 { con_rueda: false, dedo: false, gestos: false, perdidos: 0, paquete: [0; 6], n: 0, e0: false, e1: 0, rara: 0 } }
+    pub const fn nuevo() -> Self { Ps2 { con_rueda: false, dedo: false, gestos: false, alps: false, roto: None, perdidos: 0, paquete: [0; 6], n: 0, e0: false, e1: 0, rara: 0 } }
     /// Empieza un paquete nuevo (al cambiar de modo).
     pub fn de_cero(&mut self) { self.n = 0; }
+    fn de_alps(&mut self, d: u8) -> Option<Suceso> {
+        self.paquete[self.n] = d;
+        if !alps::encaja(self.n, d) {
+            self.roto = Some((self.n as u8, self.paquete));
+            self.perdidos += 1 + self.n as u32;
+            self.n = 0;
+            return None;
+        }
+        self.n += 1;
+        if self.n < 6 {
+            return None;
+        }
+        (self.n, self.perdidos) = (0, 0);
+        Some(Suceso::Paquete(self.paquete))
+    }
     /// Paquete de 6 bytes del modo absoluto de Synaptics (el formato de su guía, el mismo que lee Linux).
     fn synaptics(&mut self, d: u8) -> Option<Suceso> {
         // el primer byte lleva 10xx0xxx y el cuarto 11xx0xxx: si no, se ha perdido alguno y se espera al siguiente
@@ -229,11 +252,11 @@ impl Ps2 {
         }
         let x = (p[3] & 0x10) << 8 | (p[1] & 0x0F) << 8 | p[4];
         let y = (p[3] & 0x20) << 7 | (p[1] & 0xF0) << 4 | p[5];
-        Some(Suceso::Dedo { x, y, z: p[2], w, botones: p[0] & 3 })
+        Some(Suceso::Dedo { x, y, z: p[2], w, botones: p[0] & 1 | p[0] & p[3] & 2 })
     }
     pub fn byte(&mut self, es_raton: bool, d: u8) -> Option<Suceso> {
         if es_raton && (self.dedo || self.gestos) {
-            return self.synaptics(d);
+            return if self.alps { self.de_alps(d) } else { self.synaptics(d) };
         }
         if es_raton {
             if self.n == 0 && d & 8 == 0 {
@@ -322,6 +345,9 @@ mod pruebas {
         // Pausa: solo Pausa, sin Ctrl ni Bloq Num
         let pausa = |baja| Suceso::Tecla { tecla: PAUSA, baja };
         assert_eq!(teclas(&mut p, &[0xE1, 0x1D, 0x45, 0xE1, 0x9D, 0xC5, 0x1E]), [pausa(true), pausa(false), Suceso::Tecla { tecla: 0x04, baja: true }]);
+        // calculadora, navegador, buscar, equipo y correo
+        let t = |tecla| Suceso::Tecla { tecla, baja: true };
+        assert_eq!(teclas(&mut p, &[0xE0, 0x21, 0xE0, 0x32, 0xE0, 0x65, 0xE0, 0x6B, 0xE0, 0x6C]), [0xBF, 0xC0, 0xBC, 0xBE, 0xC1].map(t));
         assert_eq!(p.rara, 0);
         teclas(&mut p, &[0x7A]);
         assert_eq!(p.rara, 0x7A);

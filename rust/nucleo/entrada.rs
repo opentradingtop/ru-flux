@@ -6,6 +6,7 @@ use crate::cpu::{ticks, udelay};
 use crate::{puertos, registro, tareas};
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
+use ru_entrada::alps::{self, Alps};
 use ru_entrada::panel::{Medidas, Panel, Sabe};
 use ru_entrada::{Distribucion, Ps2, Suceso, Teclado};
 
@@ -115,10 +116,49 @@ fn manda(puerto: u16, v: u8) {
     unsafe { puertos::escribe(puerto, v) };
 }
 fn respuesta() -> Option<u8> { espera(1, 1).then(lee) }
+/// Lo siguiente que dice el ratón. Lo que llegue del teclado no cuenta: tomarlo por una respuesta las corre todas un sitio.
+fn del_raton() -> Option<u8> {
+    for _ in 0..8 {
+        if !espera(1, 1) {
+            break;
+        }
+        let suyo = estado() & 0x20 != 0;
+        let d = lee();
+        if suyo {
+            return Some(d);
+        }
+    }
+    None
+}
+/// Tira lo que hubiera por leer.
+fn vacia() -> u32 {
+    let mut n = 0;
+    while n < 64 && estado() & 1 != 0 {
+        lee();
+        udelay(50);
+        n += 1;
+    }
+    n
+}
+/// Una orden al ratón, con lo de antes ya leído. Da lo que contesta: 0xFA si la acepta; si pide que se repita, se repite.
 fn al_raton(v: u8) -> Option<u8> {
-    manda(ESTADO, 0xD4);
-    manda(DATO, v);
-    respuesta()
+    let mut r = None;
+    for _ in 0..3 {
+        vacia();
+        manda(ESTADO, 0xD4);
+        manda(DATO, v);
+        // delante puede venir un movimiento que estaba de camino
+        for _ in 0..7 {
+            r = del_raton();
+            if matches!(r, None | Some(0xFA | 0xFE | 0xFC)) {
+                break;
+            }
+        }
+        if r != Some(0xFE) {
+            break;
+        }
+    }
+    r
 }
 // -------------------------------------------------------------------- panel Synaptics y su "modo dedo"
 /// Hay un panel Synaptics (el del X220 y casi todos los ThinkPad), con su modo de antes y si admite el modo W.
@@ -152,7 +192,7 @@ fn pregunta(c: u8) -> Option<[u8; 3]> {
     if al_raton(0xE9)? != 0xFA {
         return None;
     }
-    Some([respuesta()?, respuesta()?, respuesta()?])
+    Some([del_raton()?, del_raton()?, del_raton()?])
 }
 /// Cambia el byte de modo del panel (troceada y velocidad 20, que es como lo pide su guía).
 fn pon_modo(m: u8) {
@@ -169,7 +209,7 @@ fn raton_normal(p: &Ps2) {
             al_raton(v);
         }
         al_raton(0xF2);
-        respuesta();
+        del_raton();
     }
     al_raton(0xF4);
 }
@@ -177,17 +217,39 @@ fn raton_normal(p: &Ps2) {
 fn calla() {
     manda(ESTADO, 0xAD);
     al_raton(0xF5);
-    for _ in 0..64 {
-        if estado() & 1 == 0 {
-            break;
-        }
-        lee();
-        udelay(50);
+    vacia();
+}
+/// Apaga y enciende el ratón (o el panel), que se comprueba a sí mismo y avisa con AA 00. Tarda medio segundo.
+fn de_nuevas() -> bool {
+    if al_raton(0xFF) != Some(0xFA) {
+        return false;
     }
+    let bien = (0..12).find_map(|_| del_raton()) == Some(0xAA); // cada espera, una décima de segundo
+    del_raton();
+    bien
+}
+/// Lo que contesta un panel que no se conoce a las preguntas con las que se presentan los de ALPS y Elantech. Con esto en el registro se sabe
+/// cuál es: ALPS dice `00 00 64` a la primera y `73 ...` a la segunda; Elantech, `3c 03 ...` a la primera; un ratón, solo su estado.
+fn firmas() -> [Option<[u8; 3]>; 4] {
+    let tres = |c: u8| {
+        al_raton(0xE8);
+        al_raton(0);
+        for _ in 0..3 {
+            al_raton(c);
+        }
+        if al_raton(0xE9)? != 0xFA {
+            return None;
+        }
+        Some([del_raton()?, del_raton()?, del_raton()?])
+    };
+    let f = [pregunta(0), tres(0xE6), tres(0xE7), tres(0xEC)];
+    al_raton(0xEA); // los de ALPS se quedan esperando órdenes tras la última
+    al_raton(0xF6);
+    f
 }
 /// Si es un panel Synaptics, lo apunta en el registro (versión, modelo, capacidades y modo) para el modo dedo.
-fn mira_synaptics() {
-    let Some(id) = pregunta(0x00).filter(|r| r[1] == 0x47) else { return };
+fn mira_synaptics() -> bool {
+    let Some(id) = pregunta(0x00).filter(|r| r[1] == 0x47) else { return false };
     let modo = pregunta(0x01).map(|r| r[2]).unwrap_or(0);
     let cap = pregunta(0x02).unwrap_or([0; 3]);
     // cuántas preguntas más admite; las que no conoce contestan cualquier cosa, y `Medidas` lo descarta
@@ -198,7 +260,9 @@ fn mira_synaptics() {
     let medidas = Medidas::de(res, max, min);
     let extras = (ext[0] & 4 != 0) as u8 | if gestos[0] & 8 != 0 || gestos[1] & 8 != 0 { 2 } else { 0 };
     EXTRAS.store(extras, Relaxed);
-    PANEL.coge().prepara(medidas, Sabe { clic: gestos[0] & 0x10 != 0 || gestos[1] & 1 != 0, segundo: extras != 0, cuenta: cap[2] & 2 != 0 });
+    // los botones del TrackPoint, en los ThinkPad desde 2014, van al panel: son sus «botones de más»
+    let demas = Some(ext[1] >> 4).filter(|n| *n <= 8).unwrap_or(0);
+    PANEL.coge().prepara(medidas, Sabe { clic: gestos[0] & 0x10 != 0 || gestos[1] & 1 != 0, segundo: extras != 0, cuenta: cap[2] & 2 != 0, demas });
     // resolución y velocidad de fábrica otra vez: las preguntas las han cambiado
     al_raton(0xF6);
     MODO_ANTES.store(modo, Relaxed);
@@ -219,6 +283,105 @@ fn mira_synaptics() {
         "ps2: panel, más capacidades {:02x}{:02x}{:02x}/{:02x}{:02x}{:02x}, de {},{} a {},{} ({}x{} por mm)",
         ext[0], ext[1], ext[2], gestos[0], gestos[1], gestos[2], medidas.x0, medidas.y0, medidas.x1, medidas.y1, medidas.rx, medidas.ry
     );
+    true
+}
+// -------------------------------------------------------------------- panel ALPS de la versión 7 (ThinkPad E560)
+/// Hay uno de esos, y está en modo absoluto.
+static HAY_ALPS: AtomicBool = AtomicBool::new(false);
+static ALPS_PUESTO: AtomicBool = AtomicBool::new(false);
+static ALPS: Cerrojo<Alps> = Cerrojo::nuevo(Alps::nuevo());
+fn alps_cuarteto(n: u8) -> Option<()> {
+    let (orden, dato) = alps::cuarteto(n);
+    for v in [Some(orden), dato].into_iter().flatten() {
+        if al_raton(v)? != 0xFA {
+            return None;
+        }
+    }
+    if orden == 0xF2 {
+        while del_raton().is_some() {} // contesta quién es: hasta que calle
+    }
+    Some(())
+}
+/// Dice de qué registro se va a hablar.
+fn alps_registro(r: u16) -> Option<()> {
+    if al_raton(0xEC)? != 0xFA {
+        return None;
+    }
+    (0..4).rev().try_for_each(|i| alps_cuarteto((r >> (i * 4)) as u8 & 15))
+}
+/// Lee un registro del panel, que contesta también con su número.
+fn alps_lee(r: u16) -> Option<u8> {
+    alps_registro(r)?;
+    if al_raton(0xE9)? != 0xFA {
+        return None;
+    }
+    let b = [del_raton()?, del_raton()?, del_raton()?];
+    (b[..2] == r.to_be_bytes()).then_some(b[2])
+}
+/// Escribe en el registro del que se estaba hablando.
+fn alps_pon(v: u8) -> Option<()> {
+    alps_cuarteto(v >> 4)?;
+    alps_cuarteto(v & 15)
+}
+/// Pone el panel en modo absoluto, como se describe en la documentación de Linux y en NetBSD. Da lo que dicen sus registros.
+fn alps_absoluto() -> Option<[u8; 4]> {
+    // al modo de órdenes se entra con tres EC seguidos y una pregunta
+    al_raton(0xE8);
+    al_raton(0);
+    for _ in 0..3 {
+        al_raton(0xEC);
+    }
+    if al_raton(0xE9)? != 0xFA {
+        return None;
+    }
+    let ec = [del_raton()?, del_raton()?, del_raton()?];
+    if ec[0] != 0x88 {
+        return None;
+    }
+    let mira = alps_lee(alps::MIRA)?;
+    let (paso, hilos) = (alps_lee(alps::PASO)?, alps_lee(alps::HILOS)?);
+    alps_registro(alps::RITMO)?;
+    alps_pon(0x64)?;
+    let modo = alps_lee(alps::MODO)?;
+    alps_pon(modo | alps::ABSOLUTO)?;
+    Some([mira, paso, hilos, modo])
+}
+/// Con el ratón callado, pone los gestos en el panel de ALPS. Si no se deja, vuelve a ser un ratón.
+fn prepara_alps(p: &mut Ps2) {
+    let quiere = CON_GESTOS.load(Relaxed);
+    let mut r = None;
+    for _ in 0..if quiere { 2 } else { 0 } {
+        r = alps_absoluto();
+        al_raton(0xEA); // se acaban las órdenes
+        if r.is_some() {
+            break;
+        }
+        de_nuevas();
+    }
+    if let Some([mira, paso, hilos, modo]) = r {
+        let (ancho, alto) = ALPS.coge().prepara(paso, hilos, &mut PANEL.coge());
+        al_raton(0xF4);
+        registro!("ps2: panel ALPS 7 en modo absoluto, registros {:02x} {:02x} {:02x} {:02x}, {}x{} micras", mira, paso, hilos, modo, ancho, alto);
+    } else {
+        if quiere {
+            registro!("ps2: el panel ALPS no acepta el modo absoluto; se queda como ratón");
+        } else if ALPS_PUESTO.load(Relaxed) {
+            de_nuevas(); // es lo que lo saca de ese modo
+        }
+        raton_normal(p);
+    }
+    ALPS_PUESTO.store(r.is_some(), Relaxed);
+    (p.gestos, p.alps) = (r.is_some(), r.is_some());
+}
+/// Un paquete del panel de ALPS. El primero de cada clase se apunta: si algo no va en un equipo, el registro dice qué manda.
+fn de_alps(b: [u8; 6]) {
+    let clase = ALPS.coge().paquete(b, &mut PANEL.coge(), ahora(), &mut cuenta);
+    PANEL_VIVO.store(true, Relaxed);
+    static VISTO: AtomicU8 = AtomicU8::new(0);
+    if VISTO.fetch_or(1 << clase, Relaxed) >> clase & 1 == 0 {
+        let que = ["TrackPoint", "cambio de dedos", "desconocido", "sin dedos", "un dedo", "dos dedos", "tres dedos", "cuatro dedos"][clase as usize & 7];
+        registro!("ps2: panel ALPS, {}: {:02x} {:02x} {:02x} {:02x} {:02x} {:02x}", que, b[0], b[1], b[2], b[3], b[4], b[5]);
+    }
 }
 /// Pone el panel en modo absoluto, con los dedos de más que sepa contar.
 fn absoluto() {
@@ -232,6 +395,11 @@ fn absoluto() {
 }
 /// Con el ratón callado, lo deja con gestos o como un ratón normal, según lo que quiera el usuario.
 fn prepara_panel(p: &mut Ps2) {
+    (p.dedo, p.perdidos) = (false, 0);
+    p.de_cero();
+    if HAY_ALPS.load(Relaxed) {
+        return prepara_alps(p);
+    }
     p.gestos = CON_GESTOS.load(Relaxed) && CON_W.load(Relaxed) && SYNAPTICS.load(Relaxed);
     if p.gestos {
         absoluto();
@@ -242,8 +410,6 @@ fn prepara_panel(p: &mut Ps2) {
         }
         raton_normal(p);
     }
-    (p.dedo, p.perdidos) = (false, 0);
-    p.de_cero();
 }
 /// El panel táctil: 0 qué hay (1 panel, 2 gestos puestos, 4 manda el segundo dedo, 8 los cuenta, 16 todo él es un botón, 32 es de Apple, 64
 /// hay un teclado de Apple),
@@ -258,14 +424,14 @@ extern "C" fn ps2_panel(op: i32, v: u64) -> i64 {
         0 => {
             let s = PANEL.coge().sabe();
             let (de_apple, teclado) = (PANEL_APPLE.load(Relaxed), TECLADO_APPLE.load(Relaxed));
-            let hay = SYNAPTICS.load(Relaxed) || SIMULADO.load(Relaxed) || de_apple;
+            let hay = SYNAPTICS.load(Relaxed) || HAY_ALPS.load(Relaxed) || SIMULADO.load(Relaxed) || de_apple;
             let puestos = PS2.coge().gestos || SIMULADO.load(Relaxed) || de_apple && CON_GESTOS.load(Relaxed);
             hay as i64 | (puestos as i64) << 1 | (s.segundo as i64) << 2 | (s.cuenta as i64) << 3 | (s.clic as i64) << 4 | (de_apple as i64) << 5 | (teclado as i64) << 6
         }
         1 => {
             PANEL.coge().gustos.como_movil = v & 2 != 0;
             let quiere = v & 1 != 0;
-            if CON_GESTOS.swap(quiere, Relaxed) != quiere && SYNAPTICS.load(Relaxed) && HAY_PS2.load(Relaxed) {
+            if CON_GESTOS.swap(quiere, Relaxed) != quiere && (SYNAPTICS.load(Relaxed) || HAY_ALPS.load(Relaxed)) && HAY_PS2.load(Relaxed) {
                 let mut p = PS2.coge();
                 calla();
                 prepara_panel(&mut p);
@@ -284,11 +450,11 @@ extern "C" fn ps2_panel(op: i32, v: u64) -> i64 {
         4 => crate::mac::luz_teclado(u8::try_from(v).ok()),
         2 => {
             let b = v.to_le_bytes();
-            if SYNAPTICS.load(Relaxed) || crate::cpu::cpuid(1, 0)[2] >> 31 == 0 {
+            if SYNAPTICS.load(Relaxed) || HAY_ALPS.load(Relaxed) || crate::cpu::cpuid(1, 0)[2] >> 31 == 0 {
                 return NO_HAY;
             }
             if !SIMULADO.swap(true, Relaxed) {
-                PANEL.coge().prepara(Medidas::NORMAL, Sabe { segundo: b[6] & 4 != 0, cuenta: b[6] & 8 != 0, clic: b[6] & 16 != 0 });
+                PANEL.coge().prepara(Medidas::NORMAL, Sabe { segundo: b[6] & 4 != 0, cuenta: b[6] & 8 != 0, clic: b[6] & 16 != 0, demas: 0 });
             }
             de_panel([b[0], b[1], b[2], b[3], b[4], b[5]]);
             0
@@ -301,8 +467,16 @@ fn de_panel(b: [u8; 6]) {
     let mut p = PANEL.coge();
     p.paquete(b, ahora(), &mut cuenta);
     PANEL_VIVO.store(true, Relaxed);
-    let (dedos, w) = (p.dedos(), (b[0] & 0x30) >> 2 | (b[0] & 4) >> 1 | (b[3] & 4) >> 2);
+    let (dedos, w, demas) = (p.dedos(), (b[0] & 0x30) >> 2 | (b[0] & 4) >> 1 | (b[3] & 4) >> 2, p.sabe().demas);
     drop(p);
+    if demas > 0 && w != 2 && w != 3 && (b[0] ^ b[3]) & 2 != 0 {
+        // y cada botón de más la primera vez, por si en un equipo no es el que se cree
+        static BOTONES: AtomicU32 = AtomicU32::new(0);
+        let cual = 1 << ((b[4] & 3) | (b[5] & 3) << 2);
+        if BOTONES.fetch_or(cual, Relaxed) & cual == 0 {
+            registro!("ps2: panel, botones de más: {:02x} {:02x} {:02x} {:02x} {:02x} {:02x}", b[0], b[1], b[2], b[3], b[4], b[5]);
+        }
+    }
     // la primera vez que hay dos y tres dedos, qué manda este panel: si en un equipo no va, el registro lo cuenta
     static VISTO: AtomicU8 = AtomicU8::new(0);
     let cual = if w == 2 { 1 << (b[5] >> 4 & 3) } else if dedos >= 2 { 8 << dedos.min(4) as u32 } else { return };
@@ -425,12 +599,7 @@ extern "C" fn input_init() {
     let mut p = PS2.coge(); // y con las interrupciones cortadas hasta el final
     manda(ESTADO, 0xAD); // los dos aparatos callados mientras se prepara
     manda(ESTADO, 0xA7);
-    for _ in 0..64 {
-        if estado() & 1 == 0 {
-            break;
-        }
-        lee();
-    }
+    vacia();
     manda(ESTADO, 0x20);
     let Some(modo) = respuesta() else {
         drop(p);
@@ -439,27 +608,44 @@ extern "C" fn input_init() {
     };
     manda(ESTADO, 0x60); // sin interrupciones propias, con los dos encendidos y las teclas traducidas al juego 1
     manda(DATO, (modo & !3 | 0x40) & !0x30);
-    manda(ESTADO, 0xAE);
+    manda(ESTADO, 0xAD); // el teclado, callado hasta el final: lo que mande se mezclaría con lo que contesta el ratón
     manda(ESTADO, 0xA8);
-    if al_raton(0xF6).is_some() {
-        mira_synaptics();
+    let sobraban = vacia();
+    let mut raras = None;
+    if al_raton(0xF6).or_else(|| al_raton(0xF6)).is_some() {
+        if !mira_synaptics() {
+            // puede que quien lo usó antes lo dejara a medias: se pregunta otra vez, recién encendido
+            let bien = de_nuevas();
+            al_raton(0xF6);
+            if !mira_synaptics() {
+                let f = firmas();
+                HAY_ALPS.store(matches!(f, [_, _, Some(e7), Some(ec)] if alps::es_v7(e7, ec)), Relaxed);
+                raras = Some((bien, f));
+            }
+        }
         // esta secuencia de velocidades le pide a un ratón con rueda que la use
         for v in [200, 100, 80] {
             al_raton(0xF3);
             al_raton(v);
         }
         al_raton(0xF2);
-        p.con_rueda = respuesta() == Some(3);
-        if SYNAPTICS.load(Relaxed) {
+        p.con_rueda = del_raton() == Some(3);
+        if SYNAPTICS.load(Relaxed) || HAY_ALPS.load(Relaxed) {
             prepara_panel(&mut p);
         } else {
             al_raton(0xF4);
         }
     }
+    manda(ESTADO, 0xAE);
     HAY_PS2.store(true, Relaxed);
     let (rueda, gestos) = (p.con_rueda, p.gestos);
     drop(p);
     luces_ps2();
+    if let Some((bien, f)) = raras {
+        // ffffffff: no contesta
+        let t = f.map(|r| r.map_or(0xFFFF_FFFF, |r| (r[0] as u32) << 16 | (r[1] as u32) << 8 | r[2] as u32));
+        registro!("ps2: el panel no es Synaptics (reinicio {}, sobraban {}): id {:06x}, E6 {:06x}, E7 {:06x}, EC {:06x}", if bien { "bien" } else { "sin respuesta" }, sobraban, t[0], t[1], t[2], t[3]);
+    }
     registro!("ps2: listo, rueda={}{} (en Rust)", rueda as u8, if gestos { ", con gestos en el panel" } else { "" });
 }
 /// Deja en el registro, una vez cada una, las teclas que todavía no hacen nada: así se sabe qué manda cada portátil.
@@ -499,7 +685,14 @@ pub fn ps2_poll() {
             let s = p.byte(e & 0x20 != 0, lee());
             let rara = core::mem::take(&mut p.rara);
             let perdido = p.perdidos > PERDIDOS;
+            let roto = p.roto.take();
             drop(p);
+            if let Some((n, b)) = roto {
+                static ROTOS: AtomicU32 = AtomicU32::new(0);
+                if ROTOS.fetch_add(1, Relaxed) < 4 {
+                    registro!("ps2: panel ALPS, no encaja el byte {}: {:02x} {:02x} {:02x} {:02x} {:02x} {:02x}", n, b[0], b[1], b[2], b[3], b[4], b[5]);
+                }
+            }
             if perdido {
                 return repon_panel();
             }
@@ -516,7 +709,7 @@ pub fn ps2_poll() {
             }
             Some(Suceso::Raton { dx, dy, botones, rueda }) => input_mouse(dx, dy, botones, rueda),
             Some(Suceso::Dedo { x, y, z, w, botones }) => llega(5, x, y, z | w << 8, botones),
-            Some(Suceso::Paquete(b)) => de_panel(b),
+            Some(Suceso::Paquete(b)) => if ALPS_PUESTO.load(Relaxed) { de_alps(b) } else { de_panel(b) },
             Some(Suceso::Desliza { .. } | Suceso::Zoom(_)) | None => {}
         }
     }
@@ -536,6 +729,18 @@ extern "C" fn input_abs(x: i32, y: i32, mx: i32, my: i32, botones: i32, rueda: i
 }
 #[unsafe(no_mangle)]
 extern "C" fn input_joy(botones: u32, dx: i32, dy: i32, cual: u32) { llega(4, botones as i32, dx, dy, cual as i32) }
+
+/// Las teclas que avisa el controlador de los ThinkPad (`kernel/acpi.c`): apunta en `en` el código de cada aviso.
+///
+/// # Safety
+/// `tabla` son `n` bytes y `en`, 256 números.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn thinkpad_avisos(tabla: *const u8, n: u32, en: *mut [u16; 256]) -> i32 {
+    // SEGURIDAD: lo asegura quien llama.
+    unsafe { ru_entrada::thinkpad::avisos(core::slice::from_raw_parts(tabla, n as usize), &mut *en) as i32 }
+}
+#[unsafe(no_mangle)]
+extern "C" fn thinkpad_tecla(codigo: u16) -> i32 { ru_entrada::thinkpad::tecla(codigo) as i32 }
 
 /// Lo que cuenta un teclado, ratón o mando USB. `quien` distingue unos mandos de otros.
 pub fn entra(s: ru_usb::hid::Suceso, quien: u32) {

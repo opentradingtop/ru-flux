@@ -121,10 +121,10 @@ static u32 firma(blkdev_t *d) {
 /* n acaba de llegar y se parece a v. 0: tiene lo que tenia que tener (y se le ha vuelto a escribir lo que le faltaba); 1: no; -1: no se deja leer */
 static int compara(blkdev_t *v, blkdev_t *n) {
     u8 *a = kmalloc(4096), *b = kmalloc(4096); int mal = !a || !b, otra = 0, vistos = 0;
-    for (int i = 0; i < CN && !mal; i++) {
+    for (int j = 0; j < 2 * CN && !mal; j++) { int i = j % CN;   /* primero se mira todo y luego se escribe: si lo ha cambiado alguien, no se le toca nada */
         mutex_lock(&cache_lock); centry_t *e = &cache[i]; int hay = e->d == v && e->data; u64 lba = e->lba; int nuevo = e->vez && (e->vez > v->limpio || e->cuando + RECIENTE > v->ido); if (hay) memcpy(a, e->data, v->ssize); mutex_unlock(&cache_lock);
-        if (!hay) continue; vistos++; if (raw(n, lba, 1, b, 0)) { kfree(a); kfree(b); return -1; } if (!memcmp(a, b, v->ssize)) continue;
-        if (!nuevo || raw(n, lba, 1, a, 1)) mal = 1; else otra++; }
+        if (!hay) continue; vistos += j < CN; if (raw(n, lba, 1, b, 0)) { kfree(a); kfree(b); return -1; } if (!memcmp(a, b, v->ssize)) continue;
+        if (!nuevo) mal = 1; else if (j < CN) continue; else if (raw(n, lba, 1, a, 1)) mal = 1; else otra++; }
     if (!mal) kprintf("disco %s: es el mismo (%d sectores mirados, %d escritos otra vez)\n", v->name, vistos, otra);
     kfree(a); kfree(b); return mal; }
 static int vuelve(blkdev_t *n) {

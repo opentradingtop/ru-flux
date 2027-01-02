@@ -44,6 +44,9 @@ const ESTADO: usize = 4;
 const fn toma(i: usize) -> usize { 0x400 + i * 16 }
 /// Lo que hay que conservar al escribir en una toma, y sus avisos, que se borran escribiendo un 1.
 const NEUTRO: u32 = 0x0E00_C3E0;
+const CORRIENTE: u32 = 1 << 9;
+/// Con la orden `DIRECCION`: prepararlo todo, pero sin decirle todavía su dirección al aparato.
+const CALLADA: u32 = 1 << 9;
 const AVISOS: u32 = 0x00FE_0000;
 
 struct Anillo { dma: Dma, i: usize, ciclo: u32 }
@@ -103,15 +106,43 @@ pub struct Xhci {
     ordenes: Turno<Anillo>,
     orden: Marcha,
     sucesos: Cerrojo<Sucesos>,
+    /// La última respuesta mala: de la orden que fuera (de 8 en adelante) y el código. Para el registro.
+    pub ultimo: AtomicU32,
+    /// Las tomas con algo que no ha contestado.
+    otra_vez: AtomicU64,
 }
 
 impl Xhci {
     pub fn nombre(&self) -> &'static str { self.nombre }
     pub fn tomas(&self) -> usize { self.tomas }
-    /// Aquí no hace falta: cada aparato lleva desde el principio su propia ranura.
-    pub fn apaga(&self, _i: usize) {}
+    /// Aquí no hace falta apagarla, que cada aparato lleva desde el principio su propia ranura; pero la próxima vez hay que reiniciarla, que
+    /// la toma sigue activa y sin eso se le volvería a hablar a lo mismo que no contestó.
+    pub fn apaga(&self, i: usize) { self.otra_vez.fetch_or(1 << (i & 63), AcqRel); }
     pub fn estado(&self, i: usize) -> u32 { self.op.lee(toma(i)) }
 
+    /// Le quita la corriente a una toma y se la vuelve a dar.
+    pub fn corta(&self, i: usize) {
+        let v = self.op.lee(toma(i)) & NEUTRO;
+        self.op.pon(toma(i), v & !CORRIENTE);
+        msleep(500);
+        let sin = self.op.lee(toma(i));
+        self.op.pon(toma(i), v | CORRIENTE);
+        msleep(200);
+        registro!("{}: toma {} sin corriente {:x}, y otra vez con ella {:x}", self.nombre, i + 1, sin, self.op.lee(toma(i)));
+    }
+    pub fn reinicia(&self, i: usize) {
+        let r = toma(i);
+        let pon = |v: u32| self.op.pon(r, self.op.lee(r) & NEUTRO | v);
+        pon(1 << 4);
+        for _ in 0..100 {
+            msleep(5);
+            if self.op.lee(r) & 1 << 21 != 0 {
+                break;
+            }
+        }
+        msleep(20);
+        pon(1 << 21 | 1 << 17);
+    }
     pub fn mira_toma(&self, i: usize, sigue: bool) -> Toma {
         let r = toma(i);
         let pon = |v: u32| self.op.pon(r, self.op.lee(r) & NEUTRO | v);
@@ -125,18 +156,11 @@ impl Xhci {
         if sigue {
             return if v & 1 << 17 != 0 { Toma::Fuera } else { Toma::Igual };
         }
-        if v & 2 == 0 {
-            pon(1 << 4); // reiniciar la toma
-            for _ in 0..100 {
-                msleep(5);
-                if self.op.lee(r) & 1 << 21 != 0 {
-                    break;
-                }
-            }
-            msleep(20);
-            pon(1 << 21 | 1 << 17);
+        let otra = self.otra_vez.fetch_and(!(1 << (i & 63)), AcqRel) >> (i & 63) & 1 != 0;
+        if v & 2 == 0 || otra {
+            self.reinicia(i);
         }
-        msleep(20);
+        msleep(if otra { 100 } else { 20 });
         let v = self.op.lee(r);
         match v >> 10 & 15 {
             _ if v & 1 == 0 => Toma::Fuera,
@@ -204,7 +228,7 @@ impl Xhci {
             self.recoge();
             let f = self.orden.fin.load(Acquire);
             if f != 0 {
-                return match (f >> 32) as u32 & 0xFF { BIEN => Ok(f as u8), _ => Err(Fallo::Malo) };
+                return match (f >> 32) as u32 & 0xFF { BIEN => Ok(f as u8), c => { self.ultimo.store((que >> 10 & 63) << 8 | c, Relaxed); Err(Fallo::Malo) } };
             }
             if ahora() > t {
                 registro!("{}: el controlador no contesta a la orden {}", self.nombre, que >> 10 & 63);
@@ -275,7 +299,8 @@ impl Sitio {
 }
 impl Ranura {
     /// Da de alta un aparato recién enchufado. `tt`: la ranura y la toma del concentrador que traduce para él.
-    pub fn nueva(m: &'static Xhci, vel: Velocidad, tt: Option<(u8, u8)>, raiz: u8, ruta: u32) -> Resultado<(Ranura, Canal)> {
+    /// `callada`: todavía no se le da dirección, y se le habla por la 0.
+    pub fn nueva(m: &'static Xhci, vel: Velocidad, tt: Option<(u8, u8)>, raiz: u8, ruta: u32, callada: bool) -> Resultado<(Ranura, Canal)> {
         let num = m.manda(0, RANURA)?;
         if num == 0 || num as usize > RANURAS {
             return Err(Fallo::Malo);
@@ -286,7 +311,7 @@ impl Ranura {
         m.sucesos.coge().canales[num as usize] = Some(marchas);
         let (v, paquete) = match vel { Velocidad::Plena => (1, 8), Velocidad::Baja => (2, 8), Velocidad::Alta => (3, 64), Velocidad::Super => (4, 512) };
         let anillo = Anillo::nuevo();
-        s.cambia(DIRECCION, |e, k| {
+        s.cambia(DIRECCION | if callada { CALLADA } else { 0 }, |e, k| {
             e.dma.pon32(4, 3);
             e.dma.pon32(k, ruta | v << 20 | 1 << 27);
             e.dma.pon32(k + 4, (raiz as u32) << 16);
@@ -468,6 +493,7 @@ impl Canal {
         let r = match (f >> 32) as u32 & 0xFF {
             BIEN | CORTO => Ok(n.saturating_sub(f as u32 as usize)),
             c => {
+                self.s.m.ultimo.store(c, Relaxed);
                 let _ = self.s.orden(LEVANTA, self.dci);
                 self.situa();
                 Err(if c == PARADO { Fallo::Parado } else { Fallo::Cable })
@@ -508,7 +534,9 @@ impl Drop for Canal {
 pub fn arranca(p: &Pci) -> Option<Xhci> {
     static CUENTA: AtomicUsize = AtomicUsize::new(0);
     let nombre = ["xhci0", "xhci1", "xhci2", "xhci3"].get(CUENTA.fetch_add(1, Relaxed))?;
-    if p.id().0 == 0x8086 { // en los Intel, las tomas están al principio en el controlador USB 2: se pasan todas a este
+    // en los Intel con los dos controladores, las tomas están al principio en el USB 2: se pasan todas a este. Los de Skylake ya no lo
+    // tienen, y esos registros son otra cosa
+    if p.id().0 == 0x8086 && super::pci::todos().iter().any(|q| q.id().0 == 0x8086 && q.es(0x0C, 3, 0x20)) {
         p.pon(0xD8, p.lee(0xDC));
         p.pon(0xD0, p.lee(0xD4));
     }
@@ -523,6 +551,10 @@ pub fn arranca(p: &Pci) -> Option<Xhci> {
         return None;
     }
     let (op, rt, db) = (cap.desde(o), cap.desde(r), cap.desde(d));
+    // si la BIOS se entendió con lo que hay en cada una, se ve aquí: el bit 1, y la velocidad en los bits 10 a 13
+    let mut v = [0u32; 16];
+    v.iter_mut().take(tomas).enumerate().for_each(|(i, v)| *v = op.lee(toma(i)));
+    registro!("{}: como lo deja la BIOS: tomas {:x?}", nombre, &v[..tomas.min(16)]);
     // que la BIOS lo suelte
     let mut x = (hcc >> 16) as usize * 4;
     while x != 0 && x + 8 <= N {
@@ -581,5 +613,5 @@ pub fn arranca(p: &Pci) -> Option<Xhci> {
     }
     msleep(30);
     let sucesos = Cerrojo::nuevo(Sucesos { dma, _tabla: tabla, i: 0, ciclo: 1, canales: [const { None }; RANURAS + 1] });
-    Some(Xhci { nombre, op, rt, db, tomas, cuanto: if hcc & 4 != 0 { 64 } else { 32 }, contextos, ordenes: Turno::nuevo(ordenes), orden: Marcha::default(), sucesos })
+    Some(Xhci { nombre, op, rt, db, tomas, cuanto: if hcc & 4 != 0 { 64 } else { 32 }, contextos, ordenes: Turno::nuevo(ordenes), orden: Marcha::default(), sucesos, ultimo: AtomicU32::new(0), otra_vez: AtomicU64::new(0) })
 }

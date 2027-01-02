@@ -75,6 +75,7 @@ int rec_start(void) { if (!rec_ok) return E_NOSYS; if (rec_on) return 0; if (!rr
 void rec_stop(void) { rec_hw(0); }
 i64 rec_read(void *b, u64 n) { if (!rec_on && !rrl) return 0; u8 *p = b; u64 f = irq_save(); u32 c = MIN(n, (u64)rrl); irq_restore(f); for (u32 i = 0; i < c; i++) p[i] = rring[(rrh + i) % RRING]; f = irq_save(); rrh = (rrh + c) % RRING; rrl -= c; irq_restore(f); return c; }
 int rec_oyentes(void) { return rec_on; }
+int rec_mudo(void) { return E_NOSYS; }
 #endif
 int snd_monitor(int on) { if (!ring) return E_NOSYS; if (on && !mring) { mring = kmalloc(MRING); if (!mring) return E_NOMEM; } u64 f = irq_save(); mh = ml = 0; mon_on = on && mring; irq_restore(f); return 0; }
 i64 snd_monitor_read(void *b, u64 n) { if (!mring) return 0; u8 *p = b; u64 f = irq_save(); u32 c = MIN(n, (u64)ml); irq_restore(f); for (u32 i = 0; i < c; i++) p[i] = mring[(mh + i) % MRING]; f = irq_save(); mh = (mh + c) % MRING; ml -= c; irq_restore(f); return c; }
@@ -154,9 +155,11 @@ static void hda_init(pci_t *p) {
     pci_enable(p, 1, 0, 1);
     if (p->vendor == 0x8086) { pci_write(p, 0x44, pci_read(p, 0x44) & ~7u); pci_write16(p, 0x78, pci_read16(p, 0x78) & ~(1u << 11)); }
     H = ioremap(pci_bar(p, 0), 0x4000);
+    int skl = p->vendor == 0x8086 && p->device == 0x9D70; u32 cg = 0; if (skl) { cg = pci_read(p, 0x48); pci_write(p, 0x48, cg & ~(1u << 6)); }   /* sin esto puede no ver el codec al reiniciarse */
     HR8(0x4C) = 0; HR8(0x5C) = 0; HR32(8) = 0; for (int i = 0; i < 100 && (HR32(8) & 1); i++) msleep(1); msleep(1); HR32(8) = 1; for (int i = 0; i < 200 && !(HR32(8) & 1); i++) msleep(1); msleep(10);
     if (!(HR32(8) & 1)) { kprintf("hda: no sale de reset\n"); return; }
     u16 st = HR16(0xE); for (int i = 0; i < 20 && !st; i++) { msleep(10); st = HR16(0xE); }
+    if (skl) pci_write(p, 0x48, cg);
     u16 gcap = HR16(0); int iss = gcap >> 8 & 15; kprintf("hda: %04x:%04x codecs=%x entradas=%d\n", p->vendor, p->device, st, iss);
     corb = dma_alloc(4096); rirb = dma_alloc(4096);
     HR32(0x40) = V2P(corb); HR32(0x44) = 0; HR8(0x4E) = 2; HR16(0x4A) = 0x8000; for (int i = 0; i < 100 && !(HR16(0x4A) & 0x8000); i++) udelay(50); HR16(0x4A) = 0; for (int i = 0; i < 100 && (HR16(0x4A) & 0x8000); i++) udelay(50); HR16(0x48) = 0; corbn = 0;
@@ -192,5 +195,6 @@ static void hda_init(pci_t *p) {
 }
 void snd_init(void) {
     for (int i = 0; i < pci_count; i++) { pci_t *p = &pci_devs[i]; if (p->cls != 4) continue;
-        if (p->sub == 3) { hda_init(p); if (ring) return; } else if (p->sub == 1) { ac97_init(p); return; } }
+        if (p->sub == 3 || (p->vendor == 0x8086 && p->device == 0x9D70)) {   /* la de Skylake puede decir que es otra cosa (clase 04.01) */
+            hda_init(p); if (ring) return; } else if (p->sub == 1) { ac97_init(p); return; } }
 }

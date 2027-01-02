@@ -10,6 +10,8 @@ Todo lo que hay en ZunzúnOS es código propio: la capa del núcleo (`kernel/pol
 propias licencias, que se instala aparte desde el archivo `FIREFOX.ZPK`. Ni el repositorio ni la imagen del sistema lo
 llevan.
 
+También ejecuta **LibreOffice**, que se instala desde el propio sistema: [LIBREOFFICE.md](LIBREOFFICE.md).
+
 **Autor:** [tonyfluxa.top](https://tonyfluxa.top)
 
 ---
@@ -243,6 +245,7 @@ hay otro (compara la cabecera, el índice y la fecha). Lo del sistema (`/proc`, 
 | `kernel/polen/seccomp.c` | Filtros seccomp-BPF |
 | `user/apps/polen.c` | Instalar, arrancar y guardar los datos |
 | `user/apps/polen/wl.c` | Servidor Wayland |
+| `user/apps/libre.c`, `librea.c` | Lo mismo para LibreOffice: abrirlo, e instalarlo y actualizarlo |
 | `user/apps/renueva.c` | Actualizar Firefox: la ventana, las descargas y volver a la anterior |
 | `rust/paquete` | Leer y comprobar la lista y los paquetes de Alpine, y hacer el `.ZPK` nuevo |
 | `tools/polen/` | Hacer los paquetes |
@@ -261,8 +264,8 @@ tools/polen_test.py CARPETA [capa|firefox|todo]
 
 La primera orden hace el paquete de pruebas (Docker y red). La segunda arranca ZunzúnOS en QEMU y comprueba dos cosas:
 
-- **capa:** 233 comprobaciones de las llamadas de Linux con un programa en C (estático y dinámico) y otro en Python, y
-  dos programas sonando a la vez.
+- **capa:** 277 comprobaciones de las llamadas de Linux con un programa en C (estático y dinámico) y otro en Python, y
+  dos programas sonando a la vez. Acorta y alarga archivos en FAT y en exFAT, y en un Mac repasa después los dos discos.
 - **firefox:** instalar el paquete, dar permiso en la Guardia, una página con JavaScript, WebAssembly, Workers y
   almacenamiento, escribir, pegar, la rueda, una descarga, sonido, cerrar, volver a abrir con los datos guardados y
   apagar el equipo con Firefox abierto.

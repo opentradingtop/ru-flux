@@ -138,7 +138,7 @@ long proc_call(regs_t *r, long nr, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f, int
 long sys_futex(u64 u, int op, u32 val, u64 to, u64 u2, u32 v3); void futex_wake_at(u64 u, int n);
 void lx_signals(regs_t *r, long nr, int in_sys); u64 sig_return(regs_t *r); int sig_fault(regs_t *r, int sig, int code, u64 addr);
 int lx_spawn(const char *args, u64 alen); int lx_enable(const char *zpk); int lxt_make(lxp_t *p, task_t *t, int tid);
-int fs_permite(const char *p); void lx_thread_gone(void); void lx_proc_gone(proc_t *p); long lx_native(u64 op, u64 a, u64 b); void sec_put(lxsec_t *s); void sec_inherit(lxt_t *to, lxt_t *from); long sec_set(u64 fl, u64 prog); int sec_check(regs_t *r, long nr); long ipc_evq(void); long ipc_snd(int fl); void lx_init(void);
+int fs_permite(const char *p, int w); void lx_thread_gone(void); void lx_proc_gone(proc_t *p); long lx_native(u64 op, u64 a, u64 b); void sec_put(lxsec_t *s); void sec_inherit(lxt_t *to, lxt_t *from); long sec_set(u64 fl, u64 prog); int sec_check(regs_t *r, long nr); long ipc_evq(void); long ipc_snd(int fl); void lx_init(void);
 void lx_exit_group(int code) __attribute__((noreturn)); u64 lx_ns(void); u64 lx_real_ns(void);
 void lx_random(void *b, u64 n); void tmask_set(u64 set); long tmask_end(long r); u64 sig_take(u64 mask, u32 *info); void lx_timers_init(void); void lx_timer_kick(u64 at); u64 ipc_timers(u64 now); u64 proc_timers(u64 now); void lx_ev(task_t *t); int ts_ms(u64 uts, u64 *until);
 typedef struct { i64 s, ns; } ts_t;

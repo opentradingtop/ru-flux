@@ -75,7 +75,7 @@ static int cpy_utf8(char *o, int cap, const char *s, long n) { int k = 0; for (l
 static void dnorm_str(const char *s, char *o, int cap) { sb_t b = {0}; dnorm(&b, s, strlen(s)); cpy_utf8(o, cap, b.p, b.n); free(b.p); }
 
 /* ---------- ajustes ---------- */
-typedef struct { char key[256], model[128], api[200], sys[1024]; int temp, maxtok, stream, side; int prov; char k2[4][256], m2[4][128], custom[200]; char disco[16], hf[160]; int piensa; } cfg_t;   /* prov: 0 OpenRouter, 1 Lyceum, 2 otro servidor, 3 un modelo en este equipo (lumen/local.c); hf: otro servidor en vez de Hugging Face */
+typedef struct { char key[256], model[128], api[200], sys[1024]; int temp, maxtok, stream, side; int prov; char k2[4][256], m2[4][128], custom[200]; char disco[16], hf[160]; int piensa, partes; } cfg_t;   /* prov: 0 OpenRouter, 1 Lyceum, 2 otro servidor, 3 un modelo en este equipo (lumen/local.c); hf: otro servidor en vez de Hugging Face */
 #ifdef __x86_64__
 #define PROVS 4
 #else
@@ -92,13 +92,13 @@ static void prov_use(int p) { C.prov = p; strcpy(C.key, C.k2[p]); strcpy(C.model
 static void cfg_load(void) { memset(&C, 0, sizeof C); strcpy(C.model, DEF_MODEL); strcpy(C.api, DEF_API); C.temp = 7; C.stream = 1; C.side = 1; char p[96]; path_of(p, 96, "LUMEN.TXT"); char *t = z_readfile(p, 0); if (!t) return; char v[32];
     kv(t, "clave", C.key, 256); kv(t, "modelo", C.model, 128); kv(t, "servidor", C.api, 200); kv(t, "sistema", C.sys, 1024); unesc_nl(C.sys);
     { char pv[8] = ""; kv(t, "proveedor", pv, 8); strcpy(C.m2[1], LYC_MODEL);
-      kv(t, "modelo_local", C.m2[3], 128); kv(t, "disco_modelos", C.disco, 16); kv(t, "huggingface", C.hf, 160); { char pi[8] = ""; kv(t, "piensa", pi, 8); C.piensa = atoi(pi); }
+      kv(t, "modelo_local", C.m2[3], 128); kv(t, "disco_modelos", C.disco, 16); kv(t, "huggingface", C.hf, 160); { char pi[8] = ""; kv(t, "piensa", pi, 8); C.piensa = atoi(pi); pi[0] = 0; kv(t, "partes", pi, 8); C.partes = atoi(pi); }
       if (pv[0]) { C.prov = atoi(pv) % PROVS; strcpy(C.k2[0], C.key); strcpy(C.m2[0], C.model); kv(t, "clave_lyceum", C.k2[1], 256); kv(t, "clave_otro", C.k2[2], 256); kv(t, "modelo_lyceum", C.m2[1], 128); kv(t, "modelo_otro", C.m2[2], 128); if (!C.m2[1][0]) strcpy(C.m2[1], LYC_MODEL); }
       else { C.prov = strstr(C.api, "openrouter.ai") ? 0 : strstr(C.api, "lyceum.technology") ? 1 : 2; strcpy(C.k2[C.prov], C.key); strcpy(C.m2[C.prov], C.model); if (!C.m2[0][0]) strcpy(C.m2[0], DEF_MODEL); }   /* formato anterior */
       if (C.prov == 2) strncpy0(C.custom, C.api, 200); prov_use(C.prov); }
     v[0] = 0; kv(t, "temperatura", v, 32); if (v[0]) C.temp = atoi(v); v[0] = 0; kv(t, "max_tokens", v, 32); if (v[0]) C.maxtok = atoi(v); v[0] = 0; kv(t, "en_vivo", v, 32); if (v[0]) C.stream = atoi(v); v[0] = 0; kv(t, "lateral", v, 32); if (v[0]) C.side = atoi(v);
     if (!C.model[0] && C.prov != 3) strcpy(C.model, DEF_MODEL); if (!C.api[0]) strcpy(C.api, DEF_API); free(t); }
-static int cfg_save(void) { prov_keep(); sb_t b = {0}; sb_f(&b, "proveedor=%d\nclave=%s\nclave_lyceum=%s\nclave_otro=%s\nmodelo=%s\nmodelo_lyceum=%s\nmodelo_otro=%s\nmodelo_local=%s\ndisco_modelos=%s\npiensa=%d\nservidor=%s\ntemperatura=%d\nmax_tokens=%d\nen_vivo=%d\nlateral=%d\nsistema=", C.prov, C.k2[0], C.k2[1], C.k2[2], C.m2[0], C.m2[1], C.m2[2], C.m2[3], C.disco, C.piensa, C.custom, C.temp, C.maxtok, C.stream, C.side); esc_nl(&b, C.sys); sb_s(&b, "\n"); if (C.hf[0]) sb_f(&b, "huggingface=%s\n", C.hf);
+static int cfg_save(void) { prov_keep(); sb_t b = {0}; sb_f(&b, "proveedor=%d\nclave=%s\nclave_lyceum=%s\nclave_otro=%s\nmodelo=%s\nmodelo_lyceum=%s\nmodelo_otro=%s\nmodelo_local=%s\ndisco_modelos=%s\npiensa=%d\nservidor=%s\ntemperatura=%d\nmax_tokens=%d\nen_vivo=%d\nlateral=%d\nsistema=", C.prov, C.k2[0], C.k2[1], C.k2[2], C.m2[0], C.m2[1], C.m2[2], C.m2[3], C.disco, C.piensa, C.custom, C.temp, C.maxtok, C.stream, C.side); esc_nl(&b, C.sys); sb_s(&b, "\n"); if (C.hf[0]) sb_f(&b, "huggingface=%s\n", C.hf); if (C.partes) sb_f(&b, "partes=%d\n", C.partes);
     char p[96]; path_of(p, 96, "LUMEN.TXT"); int e = z_writefile(p, b.p, b.n); free(b.p); z_sync(); return e; }
 static int is_or(void) { return strstr(C.api, "openrouter.ai") != 0; }
 static int is_lo(void) { return C.prov == 3; }
@@ -167,7 +167,7 @@ static void md_load(void) { char p[96]; path_of(p, 96, "LUMEN-MODELOS.TXT"); cha
     for (; l && *l; l = e ? e + 1 : 0) { e = strchr(l, '\n'); if (e) *e = 0; char *f[6]; int k = 0; f[k++] = l; for (char *q = l; *q && k < 6; q++) if (*q == '\t') { *q = 0; f[k++] = q + 1; } if (k == 6) md_add(f[0], f[1], atol(f[2]), num(f[3], 0), num(f[4], 0), atoi(f[5])); }
     if (!nmd) { nmd = n0; md_fallback(); } else { md_at = at; md_pinned(); } free(t); qsort(MD, nmd, sizeof *MD, md_cmp); }
 static model_t *md_find(const char *id) { for (int i = 0; i < nmd; i++) if (!strcmp(MD[i].id, id)) return &MD[i]; return 0; }
-static const char *model_name(const char *id) { model_t *m = md_find(id); if (m) return m->name; const char *s = strrchr(id, '/'); s = s ? s + 1 : id; if (!z_ends(s, ".gguf")) return s; static char o[4][128]; static int k; k = (k + 1) & 3; strncpy0(o[k], s, 128); o[k][strlen(o[k]) - 5] = 0; return o[k]; }
+static const char *model_name(const char *id) { model_t *m = md_find(id); if (m) return m->name; const char *s = strrchr(id, '/'); s = s ? s + 1 : id; int q = z_ends(s, ".gguf") ? 5 : z_ends(s, ".gguf.001") ? 9 : 0; if (!q) return s; static char o[4][128]; static int k; k = (k + 1) & 3; strncpy0(o[k], s, 128); o[k][strlen(o[k]) - q] = 0; return o[k]; }
 static void fmt_ctx(long c, char *o, int cap) { if (c >= 1000000) snprintf(o, cap, "%ldM", (c + 500000) / 1000000); else if (c >= 1000) snprintf(o, cap, "%ldK", (c + 500) / 1000); else snprintf(o, cap, "%ld", c); }
 static void fmt_price(const model_t *m, char *o, int cap) { if (m->fr) { strncpy0(o, tr("Gratis"), cap); return; } if (m->pin < 0 || m->pout < 0) { strncpy0(o, tr("precio variable"), cap); return; } snprintf(o, cap, "$%.2f / $%.2f M", m->pin * 1e6, m->pout * 1e6); }
 

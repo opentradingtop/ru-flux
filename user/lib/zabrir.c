@@ -2,6 +2,9 @@
    Lo elegido con "Abrir siempre con..." se guarda en AJUSTES.TXT: abrir=html:polen,pdf:pdf */
 #include "z.h"
 int z_ff(void) { int m = z_sess(0, 0, 0) & 7; return z_firefox() && m != 2 && (m != 3 || z_sess(13, "polen", 0) == 1); }   /* instalado, y en esta sesion se puede abrir */
+static int z_lo(void) { int m = z_sess(0, 0, 0) & 7; return z_libre() && m != 2 && m != 3; }
+/* los documentos que aqui solo entiende LibreOffice: si esta instalado, los abre el. Los de Escritor, Hoja y Diapos siguen siendo suyos, y "Abrir con..." da a elegir */
+static const char OFI[] = " doc dot dotx docm xls xlsm xlsb xlt xltx ppt pptx pptm pps ppsx pot potx ods ots odp otp odg otg odb odf ott odm fodt fods fodp fodg sxw sxc sxi vsd vsdx pub wpd wps ";
 /* lo que solo entiende Firefox o entiende mucho mejor: si esta instalado lo abre el */
 static const char WEB[] = " html htm xhtml xht shtml mhtml svg webp avif ico mp4 m4v webm ogv ogg oga opus flac m4a aac ";
 static const struct { const char *bin, *ex; } AB[] = {
@@ -9,7 +12,11 @@ static const struct { const char *bin, *ex; } AB[] = {
     {"flamboyan", " html htm xhtml "}, {"corola", " html htm "},   /* en el navegador, o como un programa sin el */
 #endif
     {"pdf", " pdf "}, {"browser", " html htm xhtml "}, {"navjs", " html htm "}, {"apps", " html htm "}, {"viewer", " png bmp jpg jpeg gif "}, {"player", " wav mp3 "}, {"video", " avi "},
-    {"escritor", " zes docx odt rtf txt md "}, {"hoja", " xlsx csv "}, {"diapos", " zdp "}, {"alquimia", " zip tar gz tgz docx xlsx odt "},
+    {"escritor", " zes docx odt rtf txt md "}, {"hoja", " xlsx csv "}, {"diapos", " zdp "},
+#if !defined(__arm__) && !defined(__i386__)
+    {"libre", " docx odt rtf txt xlsx csv tsv "}, {"libre", OFI},
+#endif
+    {"alquimia", " zip tar gz tgz docx xlsx odt "},
 #if !defined(__arm__) && !defined(__i386__)
     {"nectar", " exe "}, {"contactos", " vcf "},
 #endif
@@ -18,11 +25,11 @@ static void ext(const char *p, char *o) {   /* " html " en minusculas; "  " si n
     const char *b = strrchr(p, '/'), *d = strrchr(b ? b : p, '.'); int k = 0; o[k++] = ' '; if (d) for (d++; *d && *d != ' ' && k < 14; d++) o[k++] = *d >= 'A' && *d <= 'Z' ? *d | 32 : *d; o[k++] = ' '; o[k] = 0; }
 static int cfgfind(char *c, const char *e, char **val) {   /* busca "html:" en la lista; e va sin espacios */
     int l = strlen(e); for (char *p = c; *p;) { if (!strncmp(p, e, l) && p[l] == ':') { *val = p + l + 1; return 1; } p = strchr(p, ','); if (!p) break; p++; } return 0; }
-static int puede(const char *bin) { if (!strcmp(bin, "polen")) return z_ff(); char p[64]; zdirent d; snprintf(p, 64, "/rd/bin/%s", bin); return !z_stat(p, &d); }
+static int puede(const char *bin) { if (!strcmp(bin, "polen")) return z_ff(); if (!strcmp(bin, "libre")) return z_lo(); char p[64]; zdirent d; snprintf(p, 64, "/rd/bin/%s", bin); return !z_stat(p, &d); }
 /* el programa de doble clic: 1 si hay uno elegido por el usuario o le toca a Firefox; si no, decide z_app_for */
 int z_abrir_def(const char *path, char *bin, int cap) {
     char e[20], c[400], *v; ext(path, e); int l = strlen(e); if (l > 2) { e[l - 1] = 0; z_cfg_gets("abrir", c, 400); if (cfgfind(c, e + 1, &v)) { char *q = strchr(v, ','); if (q) *q = 0; if (puede(v)) { strncpy0(bin, v, cap); return 1; } } e[l - 1] = ' '; }
-    if (l > 2 && strstr(WEB, e) && z_ff()) { strncpy0(bin, "polen", cap); return 1; } return 0;
+    if (l > 2 && strstr(WEB, e) && z_ff()) { strncpy0(bin, "polen", cap); return 1; } if (l > 2 && strstr(OFI, e) && z_lo()) { strncpy0(bin, "libre", cap); return 1; } return 0;
 }
 static void pon_def(const char *path, const char *bin) {
     char e[20], c[400], o[440] = "", *v; ext(path, e); int l = strlen(e); if (l <= 2) return; e[l - 1] = 0; z_cfg_gets("abrir", c, 400);
@@ -37,9 +44,9 @@ static const char *nombre(const char *bin) { if (!strcmp(bin, "corola")) return 
 int z_abrir_prog(const char *bin, const char *path) { char a[64], m[500]; snprintf(a, 64, "/rd/bin/%s", bin); int r = z_spawn(a, path); snprintf(m, 500, "[prueba] abrir con %s: %s", bin, path); z_log(m); return r; }
 /* "Abrir en ventana nueva": otra ventana del programa, con la carpeta, la pagina o el archivo que se le pida (o nada). Los
    programas de la casa abren una ventana cada vez que se lanzan; a Firefox, que ya esta abierto, hay que pedirsela */
-int z_admite_nueva(const char *bin) { char t[40]; snprintf(t, 40, " %s ", bin); return bin[0] && strstr(" polen flamboyan browser navjs corola files discos editor term escritor hoja diapos pdf viewer calc ", t) != 0; }
+int z_admite_nueva(const char *bin) { char t[40]; snprintf(t, 40, " %s ", bin); return bin[0] && strstr(" polen flamboyan browser navjs corola libre files discos editor term escritor hoja diapos pdf viewer calc ", t) != 0; }
 int z_ventana_nueva(const char *bin, const char *arg) {
-    char a[64], b[1200], m[300]; snprintf(a, 64, "/rd/bin/%s", bin); if (!arg) arg = ""; int ff = !strcmp(bin, "polen"); snprintf(b, sizeof b, ff ? "--ventana %s" : "%s", arg);
+    char a[64], b[1200], m[300]; snprintf(a, 64, "/rd/bin/%s", bin); if (!arg) arg = ""; int ff = !strcmp(bin, "polen") || !strcmp(bin, "libre"); snprintf(b, sizeof b, ff ? "--ventana %s" : "%s", arg);
     int r = z_spawn(a, b); snprintf(m, 300, "[prueba] ventana nueva: %s %s", bin, arg); z_log(m); return r; }
 /* menu de "Abrir con..." en ese punto de la pantalla; 1 si se abrio algo */
 int z_abrir_con(const char *p, int sx, int sy) {

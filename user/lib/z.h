@@ -188,6 +188,7 @@ typedef struct { char nombre[16], producto[64]; u16 fabricante, modelo; u32 ocup
 typedef struct { char nombre[16]; zmedida m; } zcamara_pide;
 static inline long z_wifi(int op, void *p, long n, const void *q) { return SC4(129, op, p, n, q); } /* 0 estado (128 bytes), 1 redes (48 bytes cada una), 2 buscar, 3 conectar (p nombre, n = largo | largo de la contrasena << 8, q contrasena), 4 desconectar, 5 olvidar (p nombre, n largo) */
 static inline long z_camara(int op, long h, void *p, long n) { return SC4(126, op, h, p, n); } /* 0 lista (n fichas), 1 encender (zcamara_pide, que vuelve con lo que hay), 2 la ultima imagen si es nueva, 3 apagar, 4 cuantas hay encendidas */
+static inline long z_huella(int op, void *p, long n) { return SC3(133, op, p, n); } /* lector de huella: 0 como esta (6 u32: si hay, estado, lecturas, lineas, vistas, paso); lo demas, solo el programa Huella */
 static inline long z_imux(int op, void *buf, long n, int ms) { return SC4(117, op, buf, n, ms); } /* usbmux del iPhone: 0 conexion, 1 escribir, 2 leer */
 static inline void z_theme_set(const ztheme *t) { SC1(103, t); }
 static inline int z_set_ro(const char *mnt, int ro) { return SC2(99, mnt, ro); }
@@ -255,6 +256,7 @@ static inline int z_rec_start(void) { return SC0(84); }
 static inline long z_rec_read(void *b, long n) { return SC2(85, b, n); }
 static inline void z_rec_stop(void) { SC0(86); }
 static inline void z_rec_gain(int g) { SC1(87, g); }
+static inline int z_rec_mudo(void) { return SC1(87, -2); }   /* calla el microfono, o lo devuelve: 1 si queda callado */
 static inline int z_rec_oyentes(void) { return SC1(87, -1); }   /* cuantos programas estan escuchando el microfono */
 
 /* C */
@@ -318,7 +320,7 @@ int z_reloj_utc(int pon); int z_reloj_base(int *supuesta); void z_reloj(void); v
 /* ajustes guardados en /sys/ZUNZUN/AJUSTES.TXT */
 int z_cfg_get(const char *key, int def); void z_cfg_gets(const char *key, char *out, int cap); void z_cfg_set(const char *key, int v); void z_cfg_sets(const char *key, const char *v);
 int z_rotulo(zwin *w, int x, int y, const char *s, int cuerpo, u32 c, int fam);   /* zrotulo.c: texto suave; fam 0 normal, 1 negrita, 2 fija; w = 0, solo mide */
-typedef struct { const char *name, *bin; u32 col; const char *sym; int fam; } zapp; extern const char *const z_fams[]; extern const u32 z_famcol[]; extern const int z_nfams; const char *z_app_for(const char *path); int z_open_path(const char *path); extern const zapp z_apps[]; extern const int z_napps; int z_firefox(void); int z_ff(void); int z_abrir_def(const char *path, char *bin, int cap); int z_abrir_lista(const char *path, const char **bin, int max); int z_abrir_prog(const char *bin, const char *path); int z_abrir_con(const char *path, int sx, int sy); void z_firefox_fin(void); void z_diag(void); int z_hidden(const char *bin); void z_set_hidden(const char *bin, int hide); void z_notify(void); void z_flag(zwin *w, int x, int y, int lang);
+typedef struct { const char *name, *bin; u32 col; const char *sym; int fam; } zapp; extern const char *const z_fams[]; extern const u32 z_famcol[]; extern const int z_nfams; const char *z_app_for(const char *path); int z_open_path(const char *path); extern const zapp z_apps[]; extern const int z_napps; int z_firefox(void); int z_ff(void); int z_abrir_def(const char *path, char *bin, int cap); int z_abrir_lista(const char *path, const char **bin, int max); int z_abrir_prog(const char *bin, const char *path); int z_abrir_con(const char *path, int sx, int sy); int z_firefox_fin(int nadie); int z_libre(void); void z_diag(void); int z_hidden(const char *bin); void z_set_hidden(const char *bin, int hide); void z_notify(void); void z_flag(zwin *w, int x, int y, int lang);
 /* papelera, menus y fechas */
 /* apps web instaladas (zwapp.c): bin es "app:ID" y las abre corola */
 typedef struct { char id[16], bin[20], nombre[48], sim[8], dir[64]; u32 col; int fam, w, h; } zwapp;
@@ -393,8 +395,8 @@ void z_http_raices(void);   /* lee los certificados raiz: antes de pedir cosas d
 int z_http_ex(const char *method, const char *url, const char *body, long bl, const char *ctype, const zhttp_opt *o, char **out, long *len, zhttp_info *inf);
 /* descargar un archivo de tamano conocido (zbaja.c). Se rellena la primera linea; sigue() se llama a menudo y para si no devuelve 0 */
 typedef struct zbaja { const char *url, *ruta; u64 total; int (*sigue)(struct zbaja *); void *ctx;
-    u64 pos, desde, t0; int f, mal, paro, ya; long n; char *b; zhttp_info inf; } zbaja;
-int z_baja(zbaja *x); u64 z_baja_ritmo(const zbaja *x);
+    u64 pos, desde, t0; int f, mal, paro, ya; long n; char *b; zhttp_info inf; u64 tope; } zbaja;   /* tope: si no es 0, se guarda en partes de ese tamano, ruta.001, ruta.002... */
+int z_baja(zbaja *x); int z_baja_abre(zbaja *x, int nueva); void z_baja_borra(const zbaja *x, u64 i); u64 z_baja_ritmo(const zbaja *x);
 extern int z_sin_galletas; extern int z_https_allow_bad; void z_https_allow(const char *host); const char *z_http_err(int e);
 /* JSON (zjson.c): sobre el texto, sin copiarlo; v/obj/arr apuntan al inicio de un valor y e al final del texto */
 const char *zj_skip(const char *p, const char *e); const char *zj_get(const char *obj, const char *e, const char *key); const char *zj_item(const char *arr, const char *e, int i);

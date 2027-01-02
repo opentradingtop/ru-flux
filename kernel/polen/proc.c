@@ -46,7 +46,11 @@ void lx_thread_gone(void) {
     lx_soltar(t); cur->lx = 0; sec_put(t->sec); kfree(t);
 }
 int lx_ice; int lx_frozen(task_t *t) { return t->lx && !t->lx->p->native; }
-void lx_hielo(int si) { if (si) { lx_ice = 1; cpus_hielo(); } else if (lx_ice) { lx_ice = 0; cpus_deshielo(); } }
+/* si hay dos Polen abiertos (Firefox y LibreOffice), cada uno suelta solo lo que ha parado el; si al segundo le toca a la vez, espera su turno */
+static proc_t *ice_de;
+void lx_hielo(int si) {
+    if (si) { while (lx_ice && ice_de != cur->proc) { if (cur->proc->killed) return; msleep(2); } ice_de = cur->proc; lx_ice = 1; cpus_hielo(); }
+    else if (lx_ice && ice_de == cur->proc) { lx_ice = 0; ice_de = 0; cpus_deshielo(); } }
 static void reap(lxp_t *c) { c->zombie = 2; lxp_put(c); }
 /* termino el ultimo hilo: se suelta todo y queda el resultado para el padre */
 void lx_proc_gone(proc_t *pp) {
@@ -54,7 +58,7 @@ void lx_proc_gone(proc_t *pp) {
     files_put(p->fs); p->fs = 0; if (p->cwd) node_put(p->cwd); if (p->exe) node_put(p->exe); if (p->root) node_put(p->root); p->cwd = p->exe = p->root = 0;
     lx_set_cr3(pp, kernel_cr3); mm_put(p->mm); p->mm = 0; p->vfork = 0; wq_wake(&p->vfq);
     for (lxp_t *c = lx_procs, *n; c; c = n) { n = c->next; if (c->ppid != p->pid || c == p) continue; c->ppid = 0; if (c->zombie == 1) reap(c); else if (c->pdeath) lx_kill(c, c->pdeath); }
-    if (p->native) lx_hielo(0); if (p->native) for (lxp_t *c = lx_procs; c; c = c->next) if (c != p && c->sid == p->pid) lx_kill(c, 9);   /* se cierra el servidor de ventanas: fuera sus programas */
+    if (p->native && lx_ice && ice_de == pp) { lx_ice = 0; ice_de = 0; cpus_deshielo(); } if (p->native) for (lxp_t *c = lx_procs; c; c = c->next) if (c != p && c->sid == p->pid) lx_kill(c, 9);   /* se cierra el servidor de ventanas: fuera sus programas */
     p->p = 0; pp->lx = 0; lxp_t *q = p->ppid ? lxp_find(p->ppid) : 0;
     if (q && !q->zombie && q->p) { p->zombie = 1; int ign = q->sa[17].h == 1 || q->sa[17].fl & 2; if (ign) reap(p); lx_kill(q, 17); wq_wake(&q->chq); } else reap(p);
 }

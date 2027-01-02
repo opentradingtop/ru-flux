@@ -2519,6 +2519,7 @@ para programar	-	for programming	zum Programmieren
 mejor redacción, de Meta	-	better writing, by Meta	schreibt besser, von Meta
 el más capaz de los pequeños	-	the most capable of the small ones	das beste unter den kleinen
 razona mucho; para equipos con bastante memoria	-	reasons a lot; for computers with plenty of memory	denkt viel nach; für Rechner mit viel Speicher
+rápido para lo grande que es; pide 16 GB de memoria	-	fast for its size; needs 16 GB of memory	schnell für seine Größe; braucht 16 GB Speicher
 No se pudo hablar con Hugging Face: revisa la red	-	Could not reach Hugging Face: check the network	Hugging Face war nicht erreichbar: Prüfe das Netz
 Este modelo pide registrarse en Hugging Face: elige otro	-	This model requires signing up at Hugging Face: choose another	Dieses Modell verlangt eine Anmeldung bei Hugging Face: Nimm ein anderes
 Buscando en Hugging Face...	-	Searching Hugging Face...	Suche bei Hugging Face...
@@ -3527,3 +3528,55 @@ quiere enseñarte avisos.	-	wants to show you notifications.	möchte dir Mitteil
 quiere usar el micrófono.	-	wants to use the microphone.	möchte das Mikrofon benutzen.
 quiere usar la cámara.	-	wants to use the camera.	möchte die Kamera benutzen.
 ¿Borro todo el historial?	-	Delete all the history?	Den ganzen Verlauf löschen?
+Micrófono apagado	-	Microphone off	Mikrofon aus
+Micrófono encendido	-	Microphone on	Mikrofon an
+Solo se usa la pantalla del equipo	-	Only the built-in screen is used	Nur der eingebaute Bildschirm wird verwendet
+Lector de huella	-	Fingerprint reader	Fingerabdruckleser
+Todavía no sirve para entrar: por ahora solo se puede probar.	-	It can't log you in yet: for now you can only test it.	Zum Anmelden taugt er noch nicht: vorerst lässt er sich nur testen.
+Probar el lector	-	Test the reader	Leser testen
+No hay ningún lector de huella que Ru Flux conozca	-	There is no fingerprint reader that Ru Flux knows	Es gibt keinen Fingerabdruckleser, den Ru Flux kennt
+Falta el archivo VFS5011.BIN en ZUNZUN/FIRMWARE	-	The file VFS5011.BIN is missing in ZUNZUN/FIRMWARE	Die Datei VFS5011.BIN fehlt in ZUNZUN/FIRMWARE
+El lector no contesta	-	The reader does not answer	Der Leser antwortet nicht
+Preparando el lector...	-	Getting the reader ready...	Leser wird vorbereitet...
+Pasa el dedo por el lector	-	Swipe your finger over the reader	Zieh den Finger über den Leser
+Leyendo...	-	Reading...	Wird gelesen...
+De arriba abajo, despacio y sin parar, con la yema entera apoyada.	-	From top to bottom, slowly and without stopping, with the whole fingertip down.	Von oben nach unten, langsam und ohne anzuhalten, mit der ganzen Fingerkuppe.
+Lectura	-	Reading	Lesung
+líneas	-	lines	Zeilen
+Ha sido muy corta: pasa el dedo entero.	-	Too short: swipe the whole finger.	Zu kurz: zieh den ganzen Finger durch.
+No se ha podido montar la imagen: pásalo otra vez.	-	The image could not be put together: swipe again.	Das Bild ließ sich nicht zusammensetzen: noch einmal ziehen.
+La imagen puede salir deformada: pásalo más despacio.	-	The image may look distorted: swipe more slowly.	Das Bild kann verzerrt sein: zieh langsamer.
+Guardada en DOCS: 	-	Saved in DOCS: 	Gespeichert in DOCS: 
+Guardar esta lectura	-	Save this reading	Diese Lesung speichern
+Guardar escribe la imagen de tu dedo en la memoria: borra el archivo cuando ya no haga falta.	-	Saving writes the image of your finger to the drive: delete the file when you no longer need it.	Speichern schreibt das Bild deines Fingers auf den Speicher: Lösch die Datei, wenn du sie nicht mehr brauchst.
+Todavía no sirve para entrar: el PIN vale siempre.	-	It can't log you in yet: the PIN always works.	Zum Anmelden taugt er noch nicht: Die PIN gilt immer.
+No cabe en el disco: es demasiado grande para FAT32	-	It does not fit on the disk: it is too big for FAT32	Passt nicht auf den Datenträger: zu groß für FAT32
+¿Copiar %.90s a %s? Ocupa %s y quedan %s libres.	-	Copy %.90s to %s? It takes %s and %s are free.	%.90s nach %s kopieren? Größe: %s, frei: %s.
+ Se guarda en %d partes, porque el disco es FAT32; LUMEN lo usa como uno solo.	-	 It is saved in %d parts because the disk is FAT32; LUMEN uses it as a single file.	 Es wird in %d Teilen gespeichert, weil der Datenträger FAT32 ist; LUMEN nutzt es wie eine einzige Datei.
+Copiar modelo	-	Copy model	Modell kopieren
+Copiando %.60s: %lu %%, %s de %s	-	Copying %.60s: %lu %%, %s of %s	%.60s wird kopiert: %lu %%, %s von %s
+Comprobando la copia de %.60s: %lu %%, %s de %s	-	Checking the copy of %.60s: %lu %%, %s of %s	Kopie von %.60s wird geprüft: %lu %%, %s von %s
+Copia parada: no se ha guardado nada	-	Copy stopped: nothing has been saved	Kopieren angehalten: Es wurde nichts gespeichert
+La copia no ha salido igual que el original y se ha borrado. Prueba otra vez.	-	The copy did not match the original and has been deleted. Try again.	Die Kopie stimmte nicht mit dem Original überein und wurde gelöscht. Versuch es noch einmal.
+No se pudo copiar el modelo	-	The model could not be copied	Das Modell konnte nicht kopiert werden
+Modelo copiado y comprobado en %s: ya no hace falta el otro disco	-	Model copied and checked in %s: the other disk is no longer needed	Modell nach %s kopiert und geprüft: Der andere Datenträger wird nicht mehr gebraucht
+Impresora de Ru Flux	-	Ru Flux printer	Ru-Flux-Drucker
+Cierra LibreOffice antes de desinstalarlo.	-	Close LibreOffice before uninstalling it.	Schließ LibreOffice, bevor du es deinstallierst.
+¿Quitar LibreOffice de este equipo? Tus documentos no se tocan.	-	Remove LibreOffice from this computer? Your documents are not touched.	LibreOffice von diesem Computer entfernen? Deine Dokumente bleiben unberührt.
+Datos de LibreOffice	-	LibreOffice data	LibreOffice-Daten
+¿Borrar también los ajustes de LibreOffice? Si no, seguirán ahí si lo vuelves a instalar.	-	Delete the LibreOffice settings too? If not, they will still be there if you install it again.	Auch die Einstellungen von LibreOffice löschen? Sonst sind sie noch da, wenn du es wieder installierst.
+LibreOffice no se puede abrir en el modo niños.	-	LibreOffice cannot be opened in children's mode.	LibreOffice kann im Kindermodus nicht geöffnet werden.
+Sin instalar	-	Not installed	Nicht installiert
+Desde un archivo...	-	From a file...	Aus einer Datei...
+¿Dejarlo a medias? Lo que ya ha llegado no se pierde: la próxima vez se sigue por donde iba.	-	Stop halfway? What has already arrived is not lost: next time it carries on from there.	Mittendrin aufhören? Was schon da ist, geht nicht verloren: Beim nächsten Mal geht es dort weiter.
+Parado. Lo que ya ha llegado no se pierde.	-	Stopped. What has already arrived is not lost.	Angehalten. Was schon da ist, geht nicht verloren.
+Alpine Linux ha cambiado sus paquetes y esta versión de Ru Flux no los entiende.	-	Alpine Linux has changed its packages and this version of Ru Flux does not understand them.	Alpine Linux hat seine Pakete geändert und diese Version von Ru Flux versteht sie nicht.
+No se pudo escribir en el disco: está lleno o falla.	-	Could not write to the disk: it is full or failing.	Auf den Datenträger konnte nicht geschrieben werden: Er ist voll oder defekt.
+Se instalará LibreOffice %s. Se descargan %s.	-	LibreOffice %s will be installed. %s will be downloaded.	LibreOffice %s wird installiert. %s werden heruntergeladen.
+Instalando LibreOffice %s. Puedes seguir usando el equipo.	-	Installing LibreOffice %s. You can keep using the computer.	LibreOffice %s wird installiert. Du kannst den Computer weiter benutzen.
+LibreOffice ya está instalado: lo tienes en Inicio, en Oficina. Para ponerlo al día está Actualizar LibreOffice, en Sistema; para quitarlo, Desinstalar programas, en Configuración.	-	LibreOffice is installed: you will find it in Start, under Office. To bring it up to date, use Update LibreOffice, under System; to remove it, Uninstall programs, in Settings.	LibreOffice ist installiert: Du findest es unter Start, im Büro. Zum Aktualisieren gibt es LibreOffice aktualisieren, unter System; zum Entfernen Programme entfernen, in den Einstellungen.
+LibreOffice es una suite ofimática completa, libre y gratuita: Writer, Calc, Impress, Draw, Base y Math. Abre y guarda los documentos de Word, Excel y PowerPoint.\nNo viene con Ru Flux y es opcional: se descarga de Alpine Linux (unos %s) y ocupa unos %s en el disco del sistema. Si ya lo tienes en otro equipo con Ru Flux, puedes traer en una memoria su archivo LIBREOFFICE.ZPK, que está en PROGRAMAS.	-	LibreOffice is a complete, free and open office suite: Writer, Calc, Impress, Draw, Base and Math. It opens and saves Word, Excel and PowerPoint documents.\nIt does not come with Ru Flux and is optional: it is downloaded from Alpine Linux (about %s) and takes about %s on the system disk. If you already have it on another computer with Ru Flux, you can bring its file LIBREOFFICE.ZPK, which is in PROGRAMAS, on a memory stick.	LibreOffice ist ein vollständiges, freies und kostenloses Büropaket: Writer, Calc, Impress, Draw, Base und Math. Es öffnet und speichert Dokumente von Word, Excel und PowerPoint.\nEs gehört nicht zu Ru Flux und ist freiwillig: Es wird von Alpine Linux heruntergeladen (etwa %s) und belegt etwa %s auf dem Systemdatenträger. Wenn du es schon auf einem anderen Computer mit Ru Flux hast, kannst du dessen Datei LIBREOFFICE.ZPK aus PROGRAMAS auf einem USB-Stick mitbringen.
+Cerrando LibreOffice. Si pregunta si se guardan los cambios, contesta: en cuanto se cierre, se apaga o se reinicia el equipo.	-	Closing LibreOffice. If it asks whether to save the changes, answer: as soon as it closes, the computer shuts down or restarts.	LibreOffice wird geschlossen. Wenn es fragt, ob die Änderungen gespeichert werden sollen, antworte: Sobald es zu ist, wird der Computer ausgeschaltet oder neu gestartet.
+Instalar LibreOffice	-	Install LibreOffice	LibreOffice installieren
+Actualizar LibreOffice	-	Update LibreOffice	LibreOffice aktualisieren
+Seguir sin guardar	-	Go on without saving	Ohne Speichern fortfahren

@@ -194,8 +194,8 @@ long sys_mmap(u64 a, u64 len, u32 prot, u32 fl, int fd, u64 off) {
     }
     lxf_t *f = fget(fd); if (!f) return LE_BADF;
     if (f->type == F_ZFILE) {   /* archivo de una unidad de ZunzunOS: copia privada completa */
-        node_t *n = node_new(N_REG, S_IFREG | 0600); u64 sz = ((file_t *)f->o)->size; if (!n) return LE_NOMEM; node_trunc(n, sz > off ? MIN(sz - off, len) : 0);
-        u8 *b = kmalloc(65536); u64 p = 0; file_t *z = f->o; while (b && p < n->size) { z->pos = off + p; i64 r = vfs_read(z, b, MIN(65536UL, n->size - p)); if (r <= 0) break; if (node_rw(n, p, 0, b, r, 1) != r) { kfree(b); node_put(n); return LE_NOMEM; } p += r; } kfree(b);
+        node_t *n = node_new(N_REG, S_IFREG | 0600); u64 sz = vfs_size(f->o); if (!n) return LE_NOMEM; node_trunc(n, sz > off ? MIN(sz - off, len) : 0);
+        u8 *b = kmalloc(65536); u64 p = 0; file_t *z = f->o; while (b && p < n->size) { vfs_seek(z, off + p, 0); i64 r = vfs_read(z, b, MIN(65536UL, n->size - p)); if (r <= 0) break; if (node_rw(n, p, 0, b, r, 1) != r) { kfree(b); node_put(n); return LE_NOMEM; } p += r; } kfree(b);
         long r = mm_map(mm, a, len, prot, VM_FILE, n, 0, fixed); node_put(n); return r;
     }
     if (f->type == F_NODE && f->n->type == N_CHR) return mm_map(mm, a, len, prot, 0, 0, 0, fixed);   /* /dev/zero */

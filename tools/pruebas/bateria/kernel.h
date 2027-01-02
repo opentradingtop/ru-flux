@@ -23,6 +23,6 @@ typedef struct { int x; } task_t; task_t *kthread(const char *n, void (*f)(void 
 typedef struct { u8 bus, dev, fn, cls, sub, pif; u16 vendor, device; } pci_t; static pci_t pci_devs[1]; static int pci_count;
 static inline u32 pci_read(pci_t *p, int r) { (void)p; (void)r; return 0; } static inline u32 inl(u16 p) { (void)p; return 0; }
 #define R32(p) (*(volatile u32 *)(p))
-enum { O_WRITE = 1, O_CREATE = 2, O_TRUNC = 4 }; typedef struct { int x; } file_t;
-static inline int vfs_open(const char *r, int m, file_t **f) { (void)r; (void)m; (void)f; return -2; } static inline i64 vfs_write(file_t *f, const void *b, u64 n) { (void)f; (void)b; return n; } static inline void vfs_close(file_t *f) { (void)f; }
+enum { O_READ = 8, O_WRITE = 1, O_CREATE = 2, O_TRUNC = 4 }; typedef struct { int x; } file_t;
+static inline int vfs_open(const char *r, int m, file_t **f) { (void)r; (void)m; (void)f; return -2; } static inline i64 vfs_read(file_t *f, void *b, u64 n) { (void)f; (void)b; (void)n; return 0; } static inline i64 vfs_write(file_t *f, const void *b, u64 n) { (void)f; (void)b; return n; } static inline void vfs_close(file_t *f) { (void)f; }
 typedef struct { char name[16]; } blkdev_t; extern blkdev_t *blkdevs[4]; extern int blk_count;

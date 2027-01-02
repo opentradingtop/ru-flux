@@ -74,6 +74,9 @@ void kmain(bootinfo_t *p) {
 #endif
     backlight_init();
     acpi_usb_interno();   /* antes de buscar aparatos USB: en los ThinkPad, la corriente de la camara y los de dentro */
+#ifdef __x86_64__
+    acpi_teclas();
+#endif
     ata_init(); ahci_init(); nvme_init(); sdhci_init(); xhci_init(); ehci_init(); uhci_init();
 #ifdef __x86_64__
     ohci_init();   /* los companeros de los EHCI de NVIDIA y AMD; en los MacBook de 2009 y 2010, el teclado y el panel */

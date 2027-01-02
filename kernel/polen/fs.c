@@ -233,20 +233,22 @@ static node_t *proc_look(node_t *d, const char *nm, int *err) {
 /* que ven los programas de Linux de las unidades de ZunzunOS: las memorias y los demas discos, y del disco del sistema solo
    los documentos y el escritorio (ni ajustes, ni permisos de red, ni programas). Todas las rutas pasan por aqui */
 /* Ademas, de solo lectura: las apps web instaladas (PROGRAMAS) y las carpetas de los archivos que el usuario abre con "Abrir con..." */
-static char permit[24][256]; static int npermit;
+static struct { char pkg[24], p[256]; int w; } permit[24]; static int npermit;   /* de que paquete, que carpeta y si puede guardar en ella */
 static int dentro(const char *p, const char *d) { for (; *d; p++, d++) { int a = *p, b = *d; if (a >= 'A' && a <= 'Z') a |= 32; if (b >= 'A' && b <= 'Z') b |= 32; if (a != b) return 0; } return !*p || *p == '/'; }   /* p es d o esta dentro */
 static int oculta(const char *p) { return dentro(p, "/sys/ZUNZUN") || dentro(p, "/sys/EFI"); }   /* aqui las rutas ya llegan sin ".." */
-int fs_permite(const char *p) {   /* p: carpeta o archivo de /sys */
-    if (!dentro(p, "/sys") || strlen(p) < 6 || oculta(p) || strlen(p) > 250) return E_ACCES; for (const char *q = p; *q; q++) if (q[0] == '.' && q[1] == '.' && q[-1] == '/') return E_ACCES; for (int i = 0; i < npermit && i < 24; i++) if (!strcasecmp(permit[i], p)) return 0; strncpy0(permit[npermit++ % 24], p, 256); return 0; }
+int fs_permite(const char *p, int w) {   /* p: carpeta o archivo de /sys */
+    if (!dentro(p, "/sys") || strlen(p) < 6 || oculta(p) || strlen(p) > 250) return E_ACCES; for (const char *q = p; *q; q++) if (q[0] == '.' && q[1] == '.' && q[-1] == '/') return E_ACCES; if (w && dentro(p, "/sys/PROGRAMAS")) w = 0; for (int i = 0; i < npermit && i < 24; i++) if (!strcasecmp(permit[i].p, p) && !strcmp(permit[i].pkg, LP->pkg)) { permit[i].w |= w; return 0; }
+    int i = npermit++ % 24; permit[i].w = w; strncpy0(permit[i].pkg, LP->pkg, 24); strncpy0(permit[i].p, p, 256); return 0; }
 static int zpath(char *p, int w) {
     static const char *sys[] = {"DOCS", "ESCRITORIO", 0}, *rd[] = {"tmp", 0}; char a[16], b[16]; int i = 1, k = 0; while (p[i] && p[i] != '/' && k < 15) a[k++] = p[i++]; a[k] = 0; while (p[i] == '/') i++; k = 0; while (p[i] && p[i] != '/' && k < 15) b[k++] = p[i++]; b[k] = 0;
-    const char **l = !strcasecmp(a, "sys") ? sys : !strcasecmp(a, "rd") ? rd : 0; if (l && b[0]) { int ok = 0; for (; *l; l++) if (!strcasecmp(b, *l) && (!p[i] || p[i] == '/')) ok = 1; if (!ok && !w && !strcasecmp(a, "sys") && !oculta(p)) { ok = dentro(p, "/sys/PROGRAMAS"); for (int j = 0; j < npermit && j < 24 && !ok; j++) ok = dentro(p, permit[j]) || dentro(permit[j], p); } if (!ok) return E_ACCES; } if (l && !b[0] && w) return E_ACCES; return sess_path(p, w);
+    const char **l = !strcasecmp(a, "sys") ? sys : !strcasecmp(a, "rd") ? rd : 0; if (l && b[0]) { int ok = 0; for (; *l; l++) if (!strcasecmp(b, *l) && (!p[i] || p[i] == '/')) ok = 1; if (!ok && !strcasecmp(a, "sys") && !oculta(p)) { ok = !w && dentro(p, "/sys/PROGRAMAS"); for (int j = 0; j < npermit && j < 24 && !ok; j++) if (!strcmp(permit[j].pkg, LP->pkg)) ok = (dentro(p, permit[j].p) && (!w || permit[j].w)) || (!w && dentro(permit[j].p, p)); } if (!ok) return E_ACCES; } if (l && !b[0] && w) return E_ACCES; return sess_path(p, w);
 }
 extern i64 lx_dif;   /* los archivos llevan la hora local */
 static node_t *zlook(node_t *d, const char *nm, int *err) {   /* unidades de ZunzunOS */
     char p[256], real[256]; if (snprintf(p, sizeof p, "%s/%s", d->link, nm) >= (int)sizeof p) { *err = LE_NAMETOOLONG; return 0; }
     /* el nodo se queda con la ruta que ve el programa; donde esta de verdad (con los ninos, en su carpeta) se mira cada vez */
     strncpy0(real, p, 256); int r = zpath(real, 0); zdirent_t *e = kmalloc(sizeof *e); if (!r) r = vfs_stat(real, e); if (r) { kfree(e); *err = r; return 0; }
+    if (!e->is_dir && e->size >= 16 && crypt_path(real)) { file_t *z; if (!vfs_open(real, O_READ, &z)) { e->size = vfs_size(z); vfs_close(z); } }   /* los cifrados, sin su cabecera: si no, al programa le faltan 16 bytes al leer */
     node_t *n = node_new(e->is_dir ? N_ZD : N_ZF, e->is_dir ? S_IFDIR | 0755 : S_IFREG | 0644); if (n) { n->size = e->size; n->mt = e->mtime ? (u64)(e->mtime + lx_dif) * 1000000000UL : n->mt; u64 l = strlen(p); n->link = kmalloc(l + 1); memcpy(n->link, p, l + 1); u32 h = 5381; for (char *q = p; *q; q++) h = h * 33 ^ (u8)*q; n->ino = h | 0x80000000; }
     kfree(e); return n;
 }
@@ -382,7 +384,7 @@ i64 f_read(lxf_t *f, u64 ub, u64 n, i64 pos) {
 i64 f_write(lxf_t *f, u64 ub, u64 n, i64 pos) {
     if (f->type != F_NODE && f->type != F_MEM && f->type != F_ZFILE) return pos >= 0 ? LE_SPIPE : ipc_write(f, ub, n);
     if ((f->fl & LO_ACC) == 0 || f->fl & LO_PATH) return LE_BADF; n = MIN(n, 0x7FFFF000UL);
-    if (f->type == F_ZFILE) { file_t *z = f->o; u8 *b = kmalloc(65536); if (!b) return LE_NOMEM; u64 d = 0, p = pos >= 0 ? (u64)pos : f->fl & LO_APPEND ? z->size : f->pos; i64 r = 0; while (d < n) { u64 c = MIN(65536UL, n - d); if (cin(b, ub + d, c)) { r = LE_FAULT; break; } vfs_seek(z, p + d, 0); r = vfs_write(z, b, c); if (r <= 0) break; d += r; } kfree(b); if (pos < 0) f->pos = p + d; return d ? (i64)d : r; }
+    if (f->type == F_ZFILE) { file_t *z = f->o; u8 *b = kmalloc(65536); if (!b) return LE_NOMEM; u64 d = 0, p = pos >= 0 ? (u64)pos : f->fl & LO_APPEND ? vfs_size(z) : f->pos; i64 r = 0; while (d < n) { u64 c = MIN(65536UL, n - d); if (cin(b, ub + d, c)) { r = LE_FAULT; break; } vfs_seek(z, p + d, 0); r = vfs_write(z, b, c); if (r <= 0) break; d += r; } kfree(b); if (pos < 0) f->pos = p + d; return d ? (i64)d : r; }
     node_t *x = f->n;
     if (x->type == N_CHR) { if (x->dev == 4) return LE_NOSPC; if (x->dev == 6) console_write(ub, n); return n; }
     if (x->type != N_REG) return LE_INVAL; if (x->seals & (8 | 16)) return LE_PERM;
@@ -404,8 +406,8 @@ static void fill(node_t *n, stat_t *s) {
     if (LP->native) s->un[2] = n->wshare ? 0 : n->cambio;   /* 0: alguien lo tiene puesto en su memoria para escribir, no se sabe */
 }
 static void ffill(lxf_t *f, stat_t *s) {
-    if (f->n) { fill(f->n, s); if (f->type == F_ZFILE) s->size = ((file_t *)f->o)->size; return; }
-    memset(s, 0, sizeof *s); s->dev = 9; s->ino = ((u64)f->o >> 4 & 0xFFFFFFF) + 1; s->nlink = 1; s->uid = s->gid = 1000; s->blksize = 4096; s->mode = 0600 | (f->type == F_PIPE ? S_IFIFO : f->type == F_USOCK || f->type == F_ISOCK ? S_IFSOCK : 0); if (f->type == F_ZFILE) { s->mode = S_IFREG | 0644; s->size = ((file_t *)f->o)->size; }
+    if (f->n) { fill(f->n, s); if (f->type == F_ZFILE) s->size = vfs_size(f->o); return; }
+    memset(s, 0, sizeof *s); s->dev = 9; s->ino = ((u64)f->o >> 4 & 0xFFFFFFF) + 1; s->nlink = 1; s->uid = s->gid = 1000; s->blksize = 4096; s->mode = 0600 | (f->type == F_PIPE ? S_IFIFO : f->type == F_USOCK || f->type == F_ISOCK ? S_IFSOCK : 0); if (f->type == F_ZFILE) { s->mode = S_IFREG | 0644; s->size = vfs_size(f->o); }
 }
 static long do_statx(node_t *n, lxf_t *f, u64 ub) {
     stat_t s; if (f) ffill(f, &s); else fill(n, &s); u8 b[256]; memset(b, 0, sizeof b); *(u32 *)b = 0x7FF; *(u32 *)(b + 4) = 4096; *(u32 *)(b + 16) = s.nlink; *(u32 *)(b + 20) = s.uid; *(u32 *)(b + 24) = s.gid; *(u16 *)(b + 28) = s.mode; *(u64 *)(b + 32) = s.ino; *(u64 *)(b + 40) = s.size; *(u64 *)(b + 48) = s.blocks;
@@ -505,15 +507,15 @@ long fs_call(long nr, u64 a, u64 b, u64 c, u64 d, u64 e, u64 g, int *hit) {
     case 5: if (!(f = fget(a))) return LE_BADF; ffill(f, &st); return cout(b, &st, sizeof st);
     case 332: n = look_at(a, b, !(c & 0x100), 1, &err); if (!n) { if (err == LE_INVAL && (f = fget(a))) return do_statx(0, f, e); return err; } r = do_statx(n, 0, e); node_put(n); return r;
     case 8: if (!(f = fget(a))) return LE_BADF; if (!f->n && f->type != F_ZFILE) return LE_SPIPE;
-        { i64 sz = f->type == F_ZFILE ? (i64)((file_t *)f->o)->size : (i64)f->n->size, p = b; if (c == 1) p += f->pos; else if (c == 2) p += sz; else if (c == 3) { if (p >= sz) return -6; } else if (c == 4) { if (p >= sz) return -6; p = sz; } else if (c) return LE_INVAL; if (p < 0) return LE_INVAL; return f->pos = p; }
+        { i64 sz = f->type == F_ZFILE ? (i64)vfs_size(f->o) : (i64)f->n->size, p = b; if (c == 1) p += f->pos; else if (c == 2) p += sz; else if (c == 3) { if (p >= sz) return -6; } else if (c == 4) { if (p >= sz) return -6; p = sz; } else if (c) return LE_INVAL; if (p < 0) return LE_INVAL; return f->pos = p; }
     case 21: return do_access(-100, a, b, 0); case 269: return do_access(a, b, c, 0); case 439: return do_access(a, b, c, d);
     case 32: if (!(f = fget(a))) return LE_BADF; fref(f); return fd_put(f, 0, 0);
     case 33: case 292: { if (!(f = fget(a))) return LE_BADF; if (a == b) return nr == 33 ? (long)b : LE_INVAL; if (b >= 65536) return LE_BADF; fref(f); if (b < (u64)LP->fs->cap && LP->fs->v[b].f) fd_close(b); return fd_put(f, b, nr == 292 && c & LO_CLOEXEC); }
     case 72: return do_fcntl(a, b, c);
     case 73: { if (!(f = fget(a)) || !f->n) return LE_BADF; n = f->n; if (f->lk) { if (f->lk == 2) n->fl_ex--; else n->fl_sh--; f->lk = 0; wq_wake(&n->wq); } if (b & 8) return 0; while (n->fl_ex || ((b & 3) == 2 && n->fl_sh)) { if (b & 4) return LE_AGAIN; if (lx_wait(&n->wq, 0)) return LE_INTR; } if ((b & 3) == 2) { n->fl_ex++; f->lk = 2; } else { n->fl_sh++; f->lk = 1; } return 0; }
     case 74: case 75: case 277: case 306: case 221: case 187: if (!(f = fget(a))) return LE_BADF; if (f->type == F_ZFILE) vfs_sync(); return 0; case 162: return 0;
-    case 76: if ((i64)b < 0) return LE_INVAL; n = look_at(-100, a, 1, 0, &err); if (!n) return err; r = n->type == N_REG ? node_trunc(n, b) : LE_INVAL; node_put(n); return r;
-    case 77: if (!(f = fget(a))) return LE_BADF; if ((i64)b < 0) return LE_INVAL; if (f->type == F_ZFILE) return 0; if (!f->n || f->n->type != N_REG || (f->fl & LO_ACC) == 0) return LE_INVAL; if ((b < f->n->size && f->n->seals & 2) || (b > f->n->size && f->n->seals & 4)) return LE_PERM; return node_trunc(f->n, b);
+    case 76: if ((i64)b < 0) return LE_INVAL; n = look_at(-100, a, 1, 0, &err); if (!n) return err; if (n->type == N_ZF) { char p[256]; strncpy0(p, n->link, 256); node_put(n); file_t *z; if ((r = zpath(p, 1)) || (r = vfs_open(p, O_READ | O_WRITE, &z))) return r; r = vfs_trunc(z, b); vfs_close(z); return r == E_NOSPC ? LE_NOSPC : r ? LE_IO : 0; } r = n->type == N_REG ? node_trunc(n, b) : LE_INVAL; node_put(n); return r;
+    case 77: if (!(f = fget(a))) return LE_BADF; if ((i64)b < 0) return LE_INVAL; if (f->type == F_ZFILE) { if ((f->fl & LO_ACC) == 0) return LE_INVAL; r = vfs_trunc(f->o, b); return r == E_NOSPC ? LE_NOSPC : r ? LE_IO : 0; } if (!f->n || f->n->type != N_REG || (f->fl & LO_ACC) == 0) return LE_INVAL; if ((b < f->n->size && f->n->seals & 2) || (b > f->n->size && f->n->seals & 4)) return LE_PERM; return node_trunc(f->n, b);
     case 285: if (!(f = fget(a))) return LE_BADF; if (b & ~1UL) return LE_OPNOTSUPP; if (!f->n || f->n->type != N_REG) return LE_NODEV; if ((i64)c < 0 || (i64)d <= 0) return LE_INVAL; if (c > LX_FMAX || d > LX_FMAX - c) return LE_FBIG; if (f->n->seals & 4 && c + d > f->n->size) return LE_PERM; if (!(b & 1) && c + d > f->n->size) f->n->size = c + d; return 0;
     case 217: return getdents(a, b, c);
     case 79: { char p[1024]; fs_path(LP->cwd, p, 1024); u64 l = strlen(p) + 1; if (b < l) return LE_RANGE; r = cout(a, p, l); return r ? r : (long)l; }

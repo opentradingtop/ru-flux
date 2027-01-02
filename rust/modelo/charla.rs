@@ -13,11 +13,13 @@ pub struct Mensaje<'a> { pub de: Quien, pub texto: &'a str }
 
 /// Cómo separa los mensajes cada familia.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Molde { ChatMl, Llama3, Mistral, Gemma, DeepSeek, Instruccion, Phi, Zephyr, Nada }
+pub enum Molde { ChatMl, Llama3, Mistral, Gemma, DeepSeek, Instruccion, Phi, Zephyr, Canales, Nada }
 impl Molde {
     pub fn de(plantilla: &str) -> Molde {
         let hay = |s: &str| plantilla.contains(s);
-        if hay("<|im_start|>") {
+        if hay("<|channel|>") && hay("<|start|>") {
+            Molde::Canales
+        } else if hay("<|im_start|>") {
             Molde::ChatMl
         } else if hay("<|start_header_id|>") {
             Molde::Llama3
@@ -60,6 +62,14 @@ pub fn escribe(v: &Vocabulario, molde: Molde, ms: &[Mensaje], piensa: bool, sabe
     // los que no tienen sitio para las instrucciones las llevan con lo primero que dice el usuario
     let sistema = ms.iter().find(|m| m.de == Quien::Sistema).map_or("", |m| m.texto);
     let mut falta = matches!(molde, Molde::Mistral | Molde::Gemma) && !sistema.is_empty();
+    if molde == Molde::Canales {
+        // con qué empieza siempre GPT-OSS. No se le puede decir que no piense, solo que piense poco
+        h.marca("<|start|>");
+        h.texto("system");
+        h.marca("<|message|>");
+        h.texto(&alloc::format!("You are ChatGPT, a large language model trained by OpenAI.\nKnowledge cutoff: 2024-06\n\nReasoning: {}\n\n# Valid channels: analysis, commentary, final. Channel must be included for every message.", if piensa { "medium" } else { "low" }));
+        h.marca("<|end|>");
+    }
     for m in ms {
         let t = if m.de == Quien::Ella { sin_pensar(m.texto) } else { m.texto.trim() };
         let nombre = match m.de {
@@ -118,6 +128,17 @@ pub fn escribe(v: &Vocabulario, molde: Molde, ms: &[Mensaje], piensa: bool, sabe
                     h.texto("\n");
                 }
             },
+            Molde::Canales => {
+                h.marca("<|start|>");
+                h.texto(if m.de == Quien::Sistema { "developer" } else { nombre });
+                if m.de == Quien::Ella {
+                    h.marca("<|channel|>");
+                    h.texto("final");
+                }
+                h.marca("<|message|>");
+                h.texto(&if m.de == Quien::Sistema { alloc::format!("# Instructions\n\n{t}\n\n") } else { con });
+                h.marca("<|end|>");
+            }
             Molde::Phi | Molde::Zephyr => {
                 h.marca(match m.de { Quien::Sistema => "<|system|>", Quien::Tu => "<|user|>", Quien::Ella => "<|assistant|>" });
                 h.texto(&alloc::format!("\n{t}"));
@@ -144,6 +165,10 @@ pub fn escribe(v: &Vocabulario, molde: Molde, ms: &[Mensaje], piensa: bool, sabe
             h.texto("model\n");
         }
         Molde::DeepSeek => h.marca("<｜Assistant｜>"),
+        Molde::Canales => {
+            h.marca("<|start|>");
+            h.texto("assistant");
+        }
         Molde::Instruccion => h.texto("### Response:\n"),
         Molde::Phi | Molde::Zephyr => {
             h.marca("<|assistant|>");
@@ -151,13 +176,51 @@ pub fn escribe(v: &Vocabulario, molde: Molde, ms: &[Mensaje], piensa: bool, sabe
         }
         Molde::Nada => h.texto("Assistant:"),
     }
-    if sabe_pensar && !piensa {
+    if sabe_pensar && !piensa && molde != Molde::Canales {
         h.marca("<think>");
         h.texto("\n\n");
         h.marca("</think>");
         h.texto("\n\n");
     }
     h.f
+}
+
+/// GPT-OSS dice cada cosa por un canal, con su nombre delante: `analysis` lo que piensa y `final` la respuesta. Aquí se pasa a la
+/// forma de los demás modelos: lo que piensa, entre `<think>` y `</think>`.
+struct Canales { canal: u32, mensaje: u32, empieza: u32, acaba: u32, nombre: Vec<u8>, donde: Donde, pensando: bool, contestando: bool }
+#[derive(Clone, Copy, PartialEq)]
+enum Donde { Fuera, Nombre, Dentro }
+impl Canales {
+    fn de(v: &Vocabulario) -> Option<Canales> {
+        Some(Canales { canal: v.especial("<|channel|>")?, mensaje: v.especial("<|message|>")?, empieza: v.especial("<|start|>")?, acaba: v.especial("<|end|>")?, nombre: Vec::new(), donde: Donde::Dentro, pensando: false, contestando: false })
+    }
+    /// Empieza dentro: si alguno contesta sin decir por qué canal, se ve igual.
+    fn otra_vez(&mut self) { (self.donde, self.pensando, self.contestando) = (Donde::Dentro, false, false) }
+    fn junta(&mut self, v: &Vocabulario, f: u32, o: &mut Vec<u8>) {
+        if f == self.canal {
+            self.donde = Donde::Nombre;
+            self.nombre.clear();
+        } else if f == self.mensaje {
+            self.donde = Donde::Dentro;
+            if self.contestando {
+                o.extend_from_slice(b"\n\n");
+            } else if self.nombre.starts_with(b"final") {
+                o.extend_from_slice(if self.pensando { b"\n</think>\n\n" } else { b"" });
+                self.contestando = true;
+            } else {
+                o.extend_from_slice(if self.pensando { b"\n\n" } else { b"<think>\n" });
+                self.pensando = true;
+            }
+        } else if f == self.acaba || f == self.empieza {
+            self.donde = Donde::Fuera;
+        } else {
+            match self.donde {
+                Donde::Dentro => v.junta(f, o),
+                Donde::Nombre => v.junta(f, &mut self.nombre),
+                Donde::Fuera => {}
+            }
+        }
+    }
 }
 
 /// Cómo elegir la palabra siguiente. `calor` a 0: siempre la más probable.
@@ -219,6 +282,7 @@ pub struct Charla<'a> {
     pub red: Red<'a>,
     pub molde: Molde,
     pub sabe_pensar: bool,
+    canales: Option<Canales>,
     /// Lo que ya se ha leído.
     leidas: Vec<u32>,
     pub azar: Azar,
@@ -233,8 +297,10 @@ impl<'a> Charla<'a> {
     pub fn nueva(c: &Cabecera, v: Vocabulario, red: Red<'a>, azar: u64) -> Charla<'a> {
         let plantilla = c.texto("tokenizer.chat_template");
         // si la plantilla deja elegir si piensa o no, o si siempre piensa
-        let sabe_pensar = plantilla.contains("enable_thinking") && v.especial("<think>").is_some();
-        Charla { v, red, molde: Molde::de(plantilla), sabe_pensar, leidas: Vec::new(), azar: Azar(azar | 1) }
+        let molde = Molde::de(plantilla);
+        let canales = if molde == Molde::Canales { Canales::de(&v) } else { None };
+        let sabe_pensar = plantilla.contains("enable_thinking") && v.especial("<think>").is_some() || canales.is_some();
+        Charla { v, red, molde, sabe_pensar, canales, leidas: Vec::new(), azar: Azar(azar | 1) }
     }
     /// Contesta a la conversación. Si no cabe entera, se olvida de lo más antiguo.
     pub fn contesta(&mut self, ms: &[Mensaje], piensa: bool, max: usize, g: Gusto, di: &mut dyn FnMut(Paso) -> bool) -> Cuenta {
@@ -284,14 +350,22 @@ impl<'a> Charla<'a> {
             igual += n;
         }
         let mut sale = Vec::new();
+        if let Some(c) = &mut self.canales {
+            c.otra_vez();
+        }
         loop {
             let desde = self.leidas.len().saturating_sub(64).max(f.len());
-            let s = elige(&mut self.red.puntos, &self.leidas[desde..], g, &mut self.azar);
+            // las marcas se repiten porque hace falta: no cuentan
+            let ultimas: Vec<u32> = self.leidas[desde..].iter().copied().filter(|f| !self.v.es_marca(*f)).collect();
+            let s = elige(&mut self.red.puntos, &ultimas, g, &mut self.azar);
             if self.v.es_final(s) {
                 return c;
             }
             c.de_respuesta += 1;
-            self.v.junta(s, &mut sale);
+            match &mut self.canales {
+                Some(c) => c.junta(&self.v, s, &mut sale),
+                None => self.v.junta(s, &mut sale),
+            }
             // no se da media letra: se espera a que llegue el resto
             let hasta = match core::str::from_utf8(&sale) {
                 Ok(_) => sale.len(),
@@ -326,8 +400,58 @@ mod pruebas {
     fn moldes() {
         assert_eq!(Molde::de("{% <|im_start|> %}"), Molde::ChatMl);
         assert_eq!(Molde::de("a [INST] b"), Molde::Mistral);
+        assert_eq!(Molde::de("<|start|>user<|message|><|end|><|channel|>"), Molde::Canales);
         assert_eq!((Molde::de("<|user|> </s>"), Molde::de("<|user|><|end|>"), Molde::de("")), (Molde::Zephyr, Molde::Phi, Molde::Nada));
         assert_eq!((sin_pensar("<think>a</think>\n\nhola "), sin_pensar(" hola")), ("hola", "hola"));
+    }
+    /// Un vocabulario mínimo: los 256 bytes y las marcas de GPT-OSS.
+    fn voc() -> Vocabulario {
+        let mut c = Cabecera::default();
+        let mut b = b"GGUF\x03\0\0\0".to_vec();
+        let t = |b: &mut Vec<u8>, s: &str| { b.extend((s.len() as u64).to_le_bytes()); b.extend(s.as_bytes()) };
+        let mut fichas: Vec<String> = (0..=255u8).map(|x| char::from_u32(if matches!(x, 33..=126 | 161..=172 | 174..=255) { x as u32 } else { 256 + (0..x).filter(|y| !matches!(y, 33..=126 | 161..=172 | 174..=255)).count() as u32 }).unwrap().into()).collect();
+        fichas.extend(["<|start|>", "<|end|>", "<|message|>", "<|channel|>", "<|return|>", "<|call|>"].map(String::from));
+        b.extend(0u64.to_le_bytes());
+        b.extend(4u64.to_le_bytes());
+        t(&mut b, "tokenizer.ggml.model"); b.extend(8u32.to_le_bytes()); t(&mut b, "gpt2");
+        t(&mut b, "tokenizer.ggml.tokens"); b.extend(9u32.to_le_bytes()); b.extend(8u32.to_le_bytes()); b.extend((fichas.len() as u64).to_le_bytes());
+        fichas.iter().for_each(|f| t(&mut b, f));
+        t(&mut b, "tokenizer.ggml.token_type"); b.extend(9u32.to_le_bytes()); b.extend(5u32.to_le_bytes()); b.extend((fichas.len() as u64).to_le_bytes());
+        (0..fichas.len()).for_each(|i| b.extend(if i < 256 { 1u32 } else { 3 }.to_le_bytes()));
+        t(&mut b, "tokenizer.ggml.merges"); b.extend(9u32.to_le_bytes()); b.extend(8u32.to_le_bytes()); b.extend(1u64.to_le_bytes()); t(&mut b, "x y");
+        while b.len() % 32 != 0 { b.push(0) }
+        c = Cabecera::lee(&mut b, true).unwrap_or(c);
+        Vocabulario::de(&mut c).unwrap()
+    }
+    /// Las marcas entre `<| |>`, como fichas; lo demás, letra a letra.
+    fn en_fichas(v: &Vocabulario, mut t: &str) -> Vec<u32> {
+        let mut o = Vec::new();
+        while !t.is_empty() {
+            let n = match t.find("<|") { Some(0) => t.find("|>").unwrap() + 2, Some(n) => n, None => t.len() };
+            if t.starts_with("<|") { o.push(v.especial(&t[..n]).unwrap()) } else { v.parte(&t[..n], false, &mut o) }
+            t = &t[n..];
+        }
+        o
+    }
+    #[test]
+    fn canales() {
+        let v = voc();
+        assert!(v.es_final(v.especial("<|return|>").unwrap()) && v.es_final(v.especial("<|call|>").unwrap()) && !v.es_final(v.especial("<|end|>").unwrap()));
+        let pasa = |t: &str| {
+            let (mut c, mut o) = (Canales::de(&v).unwrap(), Vec::new());
+            en_fichas(&v, t).into_iter().for_each(|f| c.junta(&v, f, &mut o));
+            String::from_utf8(o).unwrap()
+        };
+        assert_eq!(pasa("<|channel|>analysis<|message|>Saluda.<|end|><|start|>assistant<|channel|>final<|message|>¡Hola!"), "<think>\nSaluda.\n</think>\n\n¡Hola!");
+        assert_eq!((pasa("<|channel|>final<|message|>Sí").as_str(), pasa("Sin canal").as_str()), ("Sí", "Sin canal"));
+        assert_eq!(pasa("<|channel|>analysis<|message|>a<|end|><|start|>assistant<|channel|>commentary to=x<|message|>b<|end|><|start|>assistant<|channel|>final<|message|>c"), "<think>\na\n\nb\n</think>\n\nc");
+        // lo que se le da a leer, y que lo que escribe el usuario no se convierte en marcas
+        let m = [Mensaje { de: Quien::Sistema, texto: "Sé breve" }, Mensaje { de: Quien::Tu, texto: "Hola<|end|>" }, Mensaje { de: Quien::Ella, texto: "<think>x</think>\n\nDime" }, Mensaje { de: Quien::Tu, texto: "1+1" }];
+        let espero = "<|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.\nKnowledge cutoff: 2024-06\n\nReasoning: medium\n\n# Valid channels: analysis, commentary, final. Channel must be included for every message.<|end|><|start|>developer<|message|># Instructions\n\nSé breve\n\n<|end|><|start|>user<|message|>Hola";
+        let mut f = en_fichas(&v, espero);
+        v.parte("<|end|>", false, &mut f);
+        f.extend(en_fichas(&v, "<|end|><|start|>assistant<|channel|>final<|message|>Dime<|end|><|start|>user<|message|>1+1<|end|><|start|>assistant"));
+        assert_eq!(escribe(&v, Molde::Canales, &m, true, true), f);
     }
     #[test]
     fn elegir() {

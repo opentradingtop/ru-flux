@@ -9,6 +9,7 @@ pub mod estado;
 pub mod firmware;
 pub mod modelos;
 pub mod ordenes;
+pub mod ordenes7;
 pub mod simulada;
 pub mod tramas;
 pub mod wpa;

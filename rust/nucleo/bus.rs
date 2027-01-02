@@ -41,7 +41,7 @@ fn familia_y_modelo() -> (u32, u32) {
     let (f, m) = (v >> 8 & 15, v >> 4 & 15);
     (if f == 15 { f + (v >> 20 & 255) } else { f }, if f == 6 || f == 15 { m | (v >> 16 & 15) << 4 } else { m })
 }
-fn virtual_() -> bool { cpuid(1, 0)[2] >> 31 != 0 }
+pub(crate) fn virtual_() -> bool { cpuid(1, 0)[2] >> 31 != 0 }
 fn es_intel() -> bool { cpuid(0, 0)[1] == 0x756E_6547 }
 /// Qué suceso se puede contar en este procesador; 0 si no se sabe. En una máquina virtual no se tocan estos registros.
 fn suceso() -> u32 {

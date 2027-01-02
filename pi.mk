@@ -66,7 +66,7 @@ $(P)/a/term.o: $(wildcard user/apps/term/*.c user/apps/term/*.h)
 $(P)/rd/%: $(P)/a/%.o $(PLOBJ) user/lib/app.ld | $(P)/rd
 	$(LD) -T user/lib/app.ld --gc-sections --oformat binary -z noexecstack -o $@ $(PLOBJ) $< $(PEXTRA)
 # navjs y jsconsola usan Colibri, que aun necesita su parte ARM (matematicas x87 y la recogida de basura): fuera por ahora
-PI_SIN := navjs jsconsola nectar polen renueva corola brcm
+PI_SIN := navjs jsconsola nectar polen renueva libre librea corola brcm
 PAPPS := $(filter-out $(patsubst %,$(P)/rd/%,$(PI_SIN)),$(patsubst user/apps/%.c,$(P)/rd/%,$(wildcard user/apps/*.c)))
 
 $(P)/INITRD.BIN: $(PAPPS) $(RES) $(TEXTOS) tools/mkinitrd.py

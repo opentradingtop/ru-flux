@@ -50,21 +50,35 @@ En **Ajustes → Proveedor** se elige con quién habla LUMEN. Cada proveedor gua
 ## Modelo local
 
 **Modelo ▼ → Guardados** enseña los modelos que hay en los discos; **Buscar en Hugging Face** los busca y los descarga a
-`/sys/MODELOS`. También vale copiar ahí un archivo `.gguf` desde otro equipo, o abrirlo con **Elegir archivo...**
+`/sys/MODELOS`. También vale copiar ahí un archivo `.gguf` desde otro equipo, o abrirlo con **Elegir archivo...** Si está en otro disco, **Copiar** lo trae a
+ese, y así no hace falta tenerlo conectado.
 
 Antes de descargar, cada archivo dice si es para este equipo, según su memoria, su procesador y el sitio en el disco: cabe bien, irá
 lento, no cabe en la memoria o no cabe en el disco. Es una estimación. Si es demasiado grande para la
 memoria se puede descargar, confirmándolo, pero no se intenta ejecutar aquí.
 
 - **Se usa el procesador, no la tarjeta gráfica.** Ru Flux no sabe calcular con ella, y la de un X220 o un Edge tampoco ayudaría.
-- **Qué modelos:** GGUF de las familias Llama, Qwen 2 / 2.5 y Qwen 3 (también DeepSeek R1 y otros hechos sobre ellas), en Q4_0,
-  Q4_K, Q5_K, Q6_K, Q8_0, F16 y F32. Si es de otra familia, la descarga se para al principio y se dice.
+- **Qué modelos:** GGUF de las familias Llama, Qwen 2 / 2.5 y Qwen 3 (también DeepSeek R1 y otros hechos sobre ellas), y los **de
+  expertos** GPT-OSS, Qwen 3 MoE y Mixtral; en Q4_0, Q4_K, Q5_K, Q6_K, Q8_0, MXFP4, F16 y F32. Si es de otra familia, la descarga se para
+  al principio y se dice. Los que Hugging Face da ya partidos (`-00001-of-00003`) no valen.
+- **De expertos** quiere decir que en cada capa hay muchos bloques de pesos y para cada palabra contestan solo unos pocos. Hay que tenerlo
+  entero en la memoria, pero se lee una parte pequeña: GPT-OSS 20B ocupa 12,1 GB y lee unos 2,6 por palabra, así que va como uno de ese
+  tamaño. Pide un equipo con 16 GB.
 - **Tamaño:** en un portátil de 2011 lo razonable son modelos de 0,5 a 1,5 mil millones de parámetros (de 0,3 a 1 GB). Contestan
   peor que los de Internet y se equivocan más.
-- En un disco FAT32 un archivo no puede pasar de 4 GB.
+- **En partes:** en un disco FAT32, como el de Ru Flux, un archivo no puede pasar de 4 GB. Los modelos más grandes se guardan allí en partes de 4.000 MB,
+  `X.gguf.001`, `X.gguf.002`… Son el archivo cortado, sin nada más: en un Mac se hacen con `split` y se juntan con `cat`. LUMEN los enseña y los usa como uno solo.
 - Si la descarga se corta, sigue por donde iba.
 
-El motor (`rust/modelo`) es propio. Lo que un modelo dice queda en el chat como con cualquier otro proveedor.
+El motor (`rust/modelo`) es propio. Lo que un modelo dice queda en el chat como con cualquier otro proveedor. GPT-OSS separa lo que piensa
+de lo que contesta, y aquí se ve igual: lo primero, en el bloque plegable. Con **Pensar antes de contestar** en No, piensa menos, pero no
+deja de hacerlo. No se le dan herramientas ni la fecha de hoy.
+
+**Cómo se comprueba.** `tools/pruebas/modelo/mini.py` hace modelos diminutos de cada familia; `tools/pruebas/modelo/referencia.py` compara las
+cuentas y el corte del texto con las de un `llama-server` en el mismo equipo; `tools/pruebas/modelo/intel.sh` comprueba que la versión para
+Intel da lo mismo que la hecha a mano, y `tools/local_test.py`, que Ru Flux dice lo mismo que el Mac
+(`tools/pruebas/modelo/grande.py`, con un archivo de más de 4 GB). En GPT-OSS hay una diferencia
+a propósito: los límites de YaRN (las posiciones largas) no se redondean, como en el código de OpenAI; llama.cpp sí los redondea.
 
 ## Imágenes
 

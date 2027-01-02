@@ -12,6 +12,7 @@
 pub mod camara;
 mod disco;
 mod ehci;
+pub mod huella;
 mod impresora;
 mod mux;
 mod ohci;
@@ -123,7 +124,7 @@ impl Mando {
     /// `sigue`: ya se sabe que hay algo; solo interesa si se ha ido.
     fn mira_toma(&self, i: usize, sigue: bool) -> Toma { segun!(Mando, self, m => m.mira_toma(i, sigue)) }
     /// Vuelve a reiniciar lo que hay en una toma, que ya ha contestado algo. `false`: aquí no se puede.
-    fn reinicia(&self, i: usize) -> bool { match self { Mando::E(m) => m.reinicia(i), Mando::O(m) => m.reinicia(i), _ => return false }; true }
+    fn reinicia(&self, i: usize) -> bool { match self { Mando::E(m) => m.reinicia(i), Mando::O(m) => m.reinicia(i), Mando::X(m) => m.reinicia(i), _ => return false }; true }
     /// Apaga una toma con algo que no ha contestado. Encendida, eso seguiría atendiendo a la dirección 0, que es por la que se saluda a todo
     /// lo que llega: al despertarse contestaría a la vez que lo siguiente que se enchufara.
     fn apaga(&self, i: usize) { segun!(Mando, self, m => m.apaga(i)) }
@@ -134,13 +135,13 @@ impl Mando {
             Mando::E(m) => return m.corta(i),
             Mando::O(m) => m.sitio,
             Mando::U(m) => m.sitio,
-            Mando::X(_) => return,
+            Mando::X(m) => return m.corta(i),
         };
         if let Some((e, t)) = jefe(sitio, i) { e.reclama(t) }
     }
     fn estado(&self, i: usize) -> u32 { segun!(Mando, self, m => m.estado(i)) }
     /// Lo que apuntó el controlador en la última transferencia que salió mal: para el registro.
-    fn ultimo(&self) -> u32 { match self { Mando::E(m) => m.ultimo.load(Relaxed), Mando::O(m) => m.ultimo.load(Relaxed), _ => 0 } }
+    fn ultimo(&self) -> u32 { match self { Mando::E(m) => m.ultimo.load(Relaxed), Mando::O(m) => m.ultimo.load(Relaxed), Mando::X(m) => m.ultimo.load(Relaxed), _ => 0 } }
     fn estados(&self, cuando: &str) {
         let (mut v, n) = ([0u32; 16], self.tomas().min(16));
         v[..n].iter_mut().enumerate().for_each(|(i, e)| *e = self.estado(i));
@@ -804,8 +805,9 @@ impl Hilo {
         let ap = match self.estrena(hub, toma, vel, intento, &mut d, &mut paso) {
             Ok(ap) => ap,
             Err(e) => {
-                if intento < 9 {
-                    registro!("{}: no contesta lo enchufado en la toma {}{} ({:?} {}, velocidad {}, intento {}, {} ms, {:x})", self.m.nombre(), toma, de, e, paso, vel.nombre(), intento + 1, ahora() - t, self.m.ultimo());
+                if intento < 12 {
+                    let como = if padre.is_none() { self.m.estado(toma as usize - 1) } else { 0 };
+                    registro!("{}: no contesta lo enchufado en la toma {}{} ({:?} {}, velocidad {}, intento {}, {} ms, {:x}, toma {:x})", self.m.nombre(), toma, de, e, paso, vel.nombre(), intento + 1, ahora() - t, self.m.ultimo(), como);
                 }
                 return false;
             }
@@ -849,15 +851,34 @@ impl Hilo {
             Mando::O(m) => m.abre(dir, vel, Punto::cero(paquete)).map(Canal::O),
             Mando::X(_) => Err(Fallo::Malo),
         };
+        let monta = |canal, ranura, dir| Aparato { cero: Turno::nuevo(Cero { canal, dma: Dma::nueva(4096) }), ranura, mando: self.m, dir: AtomicU8::new(dir), vel, tt: tt.clone(), toma: raiz, ruta, hondo, ido: AtomicBool::new(false), perdido: AtomicBool::new(false), mudo: AtomicU8::new(0), num: CUENTA.fetch_add(1, Relaxed), id: (0, 0) };
+        // Una vez de cada dos, como Linux y Windows: se le pregunta antes de darle dirección, se reinicia y se empieza. Hay aparatos que sin
+        // eso no la cogen
+        if let Mando::X(m) = self.m && intento % 2 == 1 && hub.is_none() && vel < Velocidad::Super {
+            *paso = "al saludar sin direccion";
+            let (r, c) = xhci::Ranura::nueva(m, vel, quien, raiz, ruta, true)?;
+            let dir = r.num;
+            let ap = monta(Canal::X(c), Some(r), dir);
+            msleep(100);
+            let mut b = [0; 8];
+            let n = ap.descriptor(1, 0, 0, &mut b)?;
+            drop(ap);
+            if n < 8 {
+                return Err(Fallo::Malo);
+            }
+            m.reinicia(toma as usize - 1);
+            msleep(50);
+        }
+        *paso = "al empezar";
         let (canal, ranura, dir) = match self.m {
             Mando::X(m) => {
-                let (r, c) = xhci::Ranura::nueva(m, vel, quien, raiz, ruta)?;
+                let (r, c) = xhci::Ranura::nueva(m, vel, quien, raiz, ruta, false)?;
                 let dir = r.num;
                 (Canal::X(c), Some(r), dir)
             }
             _ => (abre(0, paquete)?, None, 0),
         };
-        let mut ap = Aparato { cero: Turno::nuevo(Cero { canal, dma: Dma::nueva(4096) }), ranura, mando: self.m, dir: AtomicU8::new(dir), vel, tt, toma: raiz, ruta, hondo, ido: AtomicBool::new(false), perdido: AtomicBool::new(false), mudo: AtomicU8::new(0), num: CUENTA.fetch_add(1, Relaxed), id: (0, 0) };
+        let mut ap = monta(canal, ranura, dir);
         // lo que no contestó a la primera, con más calma
         msleep([10, 50, 100, 200][(intento as usize).min(3)]);
         *paso = "al saludar";
@@ -917,6 +938,7 @@ impl Hilo {
         impresora::retira(num);
         serie::retira(num);
         camara::retira(num);
+        huella::retira(num);
     }
     /// Si lo que hay en ese puesto ha dejado de contestar, se quita, para empezar otra vez con él.
     fn quita_perdido(&mut self, k: Option<usize>) -> bool {
@@ -1094,6 +1116,8 @@ fn configura(p: &mut Puesto, a: &mut Atendido, d: &[u8; 18]) -> Resultado<()> {
     let mux = f.mux.as_ref().and_then(par);
     let series = { let mut s = [const { None }; 4]; f.series.iter().zip(&mut s).for_each(|(d, s)| *s = par(&d.par).map(|c| (*d, c))); s };
 
+    let lector = f.huella.and_then(|h| Some((par(&h.par)?, abre(h.datos)?)));
+
     ap.insiste(|| ap.manda(Orden::nueva(0, 9, f.valor as u16, 0), &[]))?;
     let solo = red.is_none() && mux.is_none() && impresora.is_none() && ratones.iter().all(Option::is_none) && series.iter().all(Option::is_none);
 
@@ -1103,6 +1127,12 @@ fn configura(p: &mut Puesto, a: &mut Atendido, d: &[u8; 18]) -> Resultado<()> {
     }
     if let Some((r, c)) = red { red::llega(&ap, r, c) }
     if let Some(c) = mux { mux::llega(&ap, c) }
+    if let Some((par, datos)) = lector {
+        huella::llega(&ap, par, datos);
+    } else if ap.id == ru_usb::descriptores::VFS5011 {
+        registro!("huella: el lector no tiene los canales que se esperan; sus datos, {n} bytes:");
+        vuelca(&c[..n]);
+    }
     if let Some((i, c)) = impresora { impresora::llega(&ap, i, c) }
     if let Some((d, c)) = disco { disco::llega(&ap, d, c, solo) }
     for (s, sitio) in series.into_iter().flatten().zip(&mut a.series) {

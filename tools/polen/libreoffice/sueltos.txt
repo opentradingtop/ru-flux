@@ -1,0 +1,14 @@
+# Lo que no sale de Alpine: direccion, suma SHA-256, destino, idioma del sistema (* todos) y de quien es. Lo lee semilla.sh, y de aqui sale user/res/libreoffice.txt
+dic es/es_ES.aff usr/share/hunspell/es_ES.aff *
+dic es/es_ES.dic usr/share/hunspell/es_ES.dic *
+dic es/hyph_es.dic usr/share/hyphen/hyph_es_ES.dic *
+dic es/th_es_v2.dat usr/share/mythes/th_es_ES_v2.dat *
+dic en/hyph_en_US.dic usr/share/hyphen/hyph_en_US.dic *
+dic en/hyph_en_GB.dic usr/share/hyphen/hyph_en_GB.dic *
+dic en/th_en_US_v2.dat usr/share/mythes/th_en_US_v2.dat en
+dic de/hyph_de_DE.dic usr/share/hyphen/hyph_de_DE.dic *
+dic de/th_de_DE_v2.dat usr/share/mythes/th_de_DE_v2.dat de
+let Caladea-Regular.ttf usr/share/fonts/caladea/Caladea-Regular.ttf *
+let Caladea-Bold.ttf usr/share/fonts/caladea/Caladea-Bold.ttf *
+let Caladea-Italic.ttf usr/share/fonts/caladea/Caladea-Italic.ttf *
+let Caladea-BoldItalic.ttf usr/share/fonts/caladea/Caladea-BoldItalic.ttf *

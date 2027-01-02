@@ -91,6 +91,14 @@ i64 vfs_write(file_t *f, const void *b, u64 n) {
     if (r > 0) { f->pos += r; if (f->pos > f->size) f->size = f->pos; }
     mutex_unlock(&f->m->lock); return r;
 }
+/* cambia el tamano de un archivo abierto para escribir (0.9.26: LibreOffice guarda encima del archivo y luego lo acorta; antes quedaba la cola del anterior) */
+int vfs_trunc(file_t *f, u64 n) {
+    if (f->is_sock || !(f->flags & O_WRITE)) return E_INVAL;
+    u64 pos = f->pos; int r = 0; if (f->enc) n += 16;
+    if (n < f->size) { if (!f->m->ops->trunc) return E_ROFS; mutex_lock(&f->m->lock); f->m->escrito = 1; r = f->m->dead ? E_IO : f->m->ops->trunc(f, n); if (!r) f->size = n; mutex_unlock(&f->m->lock); }
+    else if (n > f->size) { u8 *z = kzalloc(65536); if (!z) return E_NOMEM; f->pos = f->size; while (!r && f->size < n) { i64 w = vfs_write(f, z, MIN(n - f->size, 65536UL)); if (w <= 0) r = w ? (int)w : E_NOSPC; } kfree(z); }
+    f->pos = pos; return r;
+}
 i64 vfs_seek(file_t *f, i64 o, int wh) {
     if (f->is_sock) return E_INVAL;
     int h = f->enc ? 16 : 0;   /* los cifrados tienen 16 bytes de cabecera que el programa no ve */
@@ -169,6 +177,7 @@ static i64 r_write(file_t *f, const void *b, u64 c) {
     memcpy(n->data + f->pos, b, c); if (e > n->size) n->size = e;
     return c;
 }
+static int r_trunc(file_t *f, u64 n) { rnode_t *x = f->priv; if (n < x->size) { if (!x->is_static) memset(x->data + n, 0, x->size - n); x->size = n; } return 0; }
 static void fill(zdirent_t *d, rnode_t *n, const char *nm) { memset(d, 0, sizeof *d); strncpy0(d->name, nm, 256); d->size = n->size; d->is_dir = n->is_dir; }
 static int r_stat(mount_t *m, const char *p, zdirent_t *d) {
     if (!*p) { memset(d, 0, sizeof *d); d->is_dir = 1; return 0; }
@@ -193,7 +202,7 @@ static int r_unlink(mount_t *m, const char *p) {
     return E_NOENT;
 }
 static int r_rename(mount_t *m, const char *a, const char *b) { rnode_t *n = rfind(a); if (!n) return E_NOENT; if (rfind(b)) return E_EXIST; rparents(b); strncpy0(n->path, b, sizeof n->path); return 0; }
-static const fsops_t rdops = { r_open, r_read, r_write, 0, r_stat, r_readdir, r_mkdir, r_unlink, r_rename, 0 };
+static const fsops_t rdops = { r_open, r_read, r_write, 0, r_stat, r_readdir, r_mkdir, r_unlink, r_rename, 0, 0, r_trunc };
 
 typedef struct PACKED { char name[52]; u32 off, size, pad; } rde_t;
 int vfs_pon_rd(u8 *ird, u64 mide) {   /* llena /rd con INITRD.BIN; mide: 0 si no se sabe */

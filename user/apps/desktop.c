@@ -20,13 +20,13 @@ static u32 *wall; static int wall_w, wall_h; static char wall_p[160]; static int
 static int sess(void) { return z_sess(0, 0, 0); }
 static int guest(void) { int m = z_sess(16, 0, 0); if (m < 0) m = sess() & 7; return m >= 2; }   /* invitado o ninos */
 /* programas que el invitado no puede abrir (el nucleo tambien lo impide) */
-static int admin_only(const char *b) { static const char *L[] = {"config", "instalar", "discos", "rescate", "restaurar", "forense", "nube", "clonar", "polen", "renueva", "llavero"}; for (int i = 0; i < 11; i++) if (!strcmp(b, L[i])) return 1; return 0; }
+static int admin_only(const char *b) { static const char *L[] = {"config", "instalar", "discos", "rescate", "restaurar", "forense", "nube", "clonar", "polen", "renueva", "libre", "librea", "llavero"}; for (int i = 0; i < 13; i++) if (!strcmp(b, L[i])) return 1; return 0; }
 static int bar_y(void) { return TH.panel_top ? 0 : si.scr_h - PH; }
 static void T_(zwin *w, int x, int y, const char *s, u32 c) { if (S_ > 1) g_text2(w, x, y, s, c, S_); else g_text(w, x, y, s, c); }
 static int has_bin(const char *b) { char p[64]; zdirent d; snprintf(p, 64, "/rd/bin/%s", b); return !z_stat(p, &d); }   /* en la Pi faltan algunos */
 /* las apps web instaladas (user/lib/zwapp.c) van detras de los programas de la casa: en vis, del NAPP en adelante */
 static zwapp WAP[Z_WAPPS]; static zapp WZ[Z_WAPPS]; static int nwap; static const zapp *AP(int i) { return i < NAPP ? &z_apps[i] : &WZ[i - NAPP]; }
-static void visible(void) { nvis = 0; int g = guest(), nn = z_ninos(), ff = z_firefox(); for (int i = 0; i < NAPP && nvis < 100; i++) if (!z_hidden(z_apps[i].bin) && !(g && admin_only(z_apps[i].bin) && !nn) && (!nn || z_sess(13, z_apps[i].bin, 0) == 1) && has_bin(z_apps[i].bin) && (ff || (strcmp(z_apps[i].bin, "polen") && strcmp(z_apps[i].bin, "renueva")))) vis[nvis++] = i;
+static void visible(void) { nvis = 0; int g = guest(), nn = z_ninos(), ff = z_firefox(), lo = z_libre(); for (int i = 0; i < NAPP && nvis < 100; i++) if (!z_hidden(z_apps[i].bin) && !(g && admin_only(z_apps[i].bin) && !nn) && (!nn || z_sess(13, z_apps[i].bin, 0) == 1) && has_bin(z_apps[i].bin) && (ff || (strcmp(z_apps[i].bin, "polen") && strcmp(z_apps[i].bin, "renueva"))) && (lo || strcmp(z_apps[i].bin, "librea")) && (!nn || strncmp(z_apps[i].bin, "libre", 5))) vis[nvis++] = i;
     z_wapp_olvida(); nwap = has_bin("corola") ? z_wapps(WAP, Z_WAPPS) : 0; for (int i = 0; i < nwap && nvis < 100 + Z_WAPPS; i++) { WZ[i] = (zapp){WAP[i].nombre, WAP[i].bin, WAP[i].col, WAP[i].sim, WAP[i].fam}; if (!nn || z_sess(13, WAP[i].bin, 0) == 1) vis[nvis++] = NAPP + i; } }
 static void load_wall(void) { char p[160]; z_cfg_gets("fondo", p, 160); if (!strcmp(p, wall_p) && (wall || !p[0])) return; strcpy(wall_p, p); free(wall); wall = 0; if (p[0] && z_img_load(p, &wall, &wall_w, &wall_h)) wall = 0; }
 static int hora_red; static void load_clock(void) { z_reloj(); hora_red = z_cfg_get("horared", 0); h24 = z_cfg_get("reloj24", 1); secs = z_cfg_get("segundos", 0); dfmt = z_cfg_get("fecha", 1); }
@@ -215,6 +215,23 @@ static zwin *lk;   /* la pantalla del PIN, si esta puesta */
 static void musica_tecla(u32 k) {
     static const char *O[] = {"toca", "para", "anterior", "siguiente"}; zproc p[64]; int n = z_procs(p, 64), hay = 0; for (int i = 0; i < n; i++) if (!strcmp(p[i].name, "player")) hay = 1;
     char b[40]; snprintf(b, 40, "orden %s\n", O[k - 0xB0]); if (hay) z_writefile("/rd/tmp/MUSICA.PIDE", b, strlen(b)); else if (k == 0xB0 && !lk) launch("player", "--sigue"); z_log(b); }
+/* las demas de los ThinkPad (rust/entrada/thinkpad.rs) y las de programas de otros teclados. Con la pantalla bloqueada solo llega la del microfono */
+static void open_menu(void); static void close_menu(void);
+static void menu_act(int i); static void lock_poweroff(const char *why);
+static void equipo_tecla(u32 k) {
+    const char *que = 0; char lg[48]; snprintf(lg, 48, "[prueba] tecla del equipo %x", k); z_log(lg);
+    if (k == 0xBA) { int m = z_rec_mudo(); que = m < 0 ? _("Este equipo no tiene entrada de audio") : m ? _("Micrófono apagado") : _("Micrófono encendido"); }
+    else if (k == 0xC4) { static int va; if (lk) lock_poweroff("[zz] apagado: boton de encender"); else if (!va) { va = 1; menu_act(102); va = 0; } }   /* como en el menu: pregunta antes */
+    else if (lk) return;
+    else if (k == 0xBB) launch("config", 0);
+    else if (k == 0xBC || k == 0xBD) { if (menu) close_menu(); else open_menu(); }
+    else if (k == 0xBE) launch("files", "");
+    else if (k == 0xBF) launch("calc", 0);
+    else if (k == 0xC0) launch("browser", 0);
+    else if (k == 0xC1) launch("correo", 0);
+    else if (k == 0xC2) launch("config", "conexiones");
+    else if (k == 0xC3) que = _("Solo se usa la pantalla del equipo");
+    if (que) { strncpy0(toast, que, 160); toast_until = z_ms() + 2000; draw_bar(); } }
 static void qs_set(int x, int y) { int v = MAX(0, MIN((x - 14) * 100 / (QW - 28), 100)); if (y < 54) { bright = MAX(5, v); z_bright_set(bright); } else { vol = v; mudo = 0; z_audio_vol(vol); } draw_qs(); }
 static void close_qs(void) { if (qs) { zw_close(qs); qs = 0; qs_closed = z_ms(); z_cfg_set("brillo", bright); z_cfg_set("volumen", vol); draw_bar(); } }
 /* aviso breve en la barra (capturas): toast y toast_until */
@@ -370,7 +387,7 @@ static void draw_menu(void) { zwin *w = menu; g_clear(w, TH.panel1); g_frame(w, 
 static void close_menu(void) { if (menu) { zw_close(menu); menu = 0; menu_closed = z_ms(); menu_hover = -1; fsel = -1; draw_bar(); } }
 static void open_menu(void) { mh_ = menu_h(); fsel = -1; fpend = -1; menu = zw_new("Inicio", 4, TH.panel_top ? PH + 2 : (int)si.scr_h - PH - mh_ - 2, MW1, mh_, WF_POPUP); draw_menu(); draw_bar(); }
 static void set_fam(int f) { if (f == fsel) return; fsel = f; mpag = 0; int o[100 + Z_WAPPS], ww = f >= 0 ? MW1 + MW2 * sub_cols(fam_apps(f, o)) : MW1; if (menu->w != ww) zw_resized(menu, ww, mh_); draw_menu(); }
-static void menu_act(int i) { if (i < 0) return; if (i < z_nfams) { set_fam(i); return; } if (i == 200 + MAS) { mpag++; draw_menu(); return; } close_menu(); if (i >= 200) launch(AP(vis[i - 200])->bin, 0); else if (i == 100) z_spawn("/rd/bin/editor", "--dmesg"); else if (i == 101) { if (ui_confirm("Reiniciar", "¿Reiniciar el equipo?")) { z_firefox_fin(); z_diag(); z_reboot(); } } else if (ui_confirm("Apagar", "¿Apagar el equipo?")) { z_firefox_fin(); z_diag(); z_poweroff(); } }
+static void menu_act(int i) { if (i < 0) return; if (i < z_nfams) { set_fam(i); return; } if (i == 200 + MAS) { mpag++; draw_menu(); return; } close_menu(); if (i >= 200) launch(AP(vis[i - 200])->bin, 0); else if (i == 100) z_spawn("/rd/bin/editor", "--dmesg"); else if (i == 101) { if (ui_confirm("Reiniciar", "¿Reiniciar el equipo?")) { if (!z_firefox_fin(0)) { z_diag(); z_reboot(); } } } else if (ui_confirm("Apagar", "¿Apagar el equipo?")) { if (!z_firefox_fin(0)) { z_diag(); z_poweroff(); } } }
 static void app_ctx(int k, int sx, int sy) { static const char *it[] = {"Abrir", "Abrir en ventana nueva", "Ocultar (desinstalar del menú)", "Desinstalar programas..."}, *is[] = {"Abrir", "Ocultar (desinstalar del menú)", "Desinstalar programas..."}; const char *b = AP(vis[k])->bin;
     if (!strncmp(b, "app:", 4)) { static const char *iw[] = {"Abrir", "Ajustar...", "Desinstalar..."}; char q[40]; int r = ui_menu(sx, sy, iw, guest() ? 1 : 3); if (r == 0) launch(b, 0); else if (r > 0) { snprintf(q, 40, "%s:%s", r == 1 ? "ajusta" : "quita", b + 4); launch("apps", q); } return; }
     int nv = z_admite_nueva(b), r = ui_menu(sx, sy, nv ? it : is, (guest() ? 2 : 3) + nv); if (nv && r == 1) { z_ventana_nueva(b, 0); return; } if (nv && r > 1) r--; if (r == 2) { launch("config", "programas"); return; } if (r == 0) launch(AP(vis[k])->bin, 0); else if (r == 1) { z_set_hidden(AP(vis[k])->bin, 1); visible(); draw_bg(); z_log("[prueba] icono oculto"); } }
@@ -492,7 +509,7 @@ static void draw_wait(zwin *w) {
     for (int i = 0; i < k; i++) { char t[160]; int m = MIN((an - 24) / 8, 159); snprintf(t, m + 1, "%s", l[i]); char *cr = strchr(t, '\r'); if (cr) *cr = 0; g_text(w, cx - an / 2 + 12, y0 + 30 + i * 16, t, 0xE5E7EB); }
     free(b); }
 static void lock_poweroff(const char *why) { char fd[16]; z_log(why); if (z_falta(fd)) z_no_esperar();   /* ya se ha pedido apagar: no hay a que esperar */
-    z_firefox_fin(); z_diag(); z_sync(); z_poweroff(); }
+    z_firefox_fin(1); z_diag(); z_sync(); z_poweroff(); }
 /* recien arrancado, la memoria tarda un par de segundos en aparecer: hasta entonces no se sabe el idioma, y se espera (4 s como mucho) con el reloj solo */
 static u64 lk_t0; static int lk_espera(void) { return lk && lst == L_PICK && !cfg_ya && z_ms() - lk_t0 < 4000; }
 static void draw_lock(void) {
@@ -796,6 +813,7 @@ int main(const char *a) {
         else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key >= 0x7F && e.key <= 0x81) vol_tecla(e.key);
         else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key >= 0xB0 && e.key <= 0xB3) musica_tecla(e.key);
         else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key >= 0xB4 && e.key <= 0xB9) brillo_tecla(e.key);
+        else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key >= 0xBA && e.key <= 0xC4) equipo_tecla(e.key);
         /* atajos del sistema (el gestor de ventanas los manda a la barra): Win, Win+E, Win+L, Ctrl+Mayus+Esc */
         else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key >= 0x100 && e.key <= 0x103) { if (e.key == 0x100) { if (menu) close_menu(); else open_menu(); } else if (e.key == 0x101) launch("files", ""); else if (e.key == 0x102) open_lock(1); else launch("sysmon", ""); char lg[48]; snprintf(lg, 48, "[prueba] atajo %x", e.key); z_log(lg); }
         else if (e.win == (u32)bar->id && e.type == EV_KEY && e.key == 0x104) win_ctx(e.ch, e.x, e.y);

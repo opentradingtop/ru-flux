@@ -11,7 +11,7 @@ R := $(B)/rs
 RFL := --edition 2024 -C opt-level=2 -C panic=abort -C overflow-checks=on -C relocation-model=static -C force-unwind-tables=no -C codegen-units=1 -D warnings -A dead_code --sysroot $(R)/base
 KRFL := $(RFL) --target x86_64-unknown-none -C code-model=kernel -L $(R)/k
 URFL := $(RFL) --target x86_64-unknown-linux-gnu -C code-model=small -L $(R)/u
-KRPIEZAS := comun mac ventanas entrada memoria nucleos usb sonido red cara wifi broadcom filtro
+KRPIEZAS := comun mac ventanas entrada memoria nucleos usb sonido red cara wifi broadcom filtro huella
 RUAPPS := $(patsubst rust/programas/%.rs,%,$(wildcard rust/programas/*.rs))
 
 $(R)/base/listo: tools/rust_base.sh
@@ -48,6 +48,11 @@ $(R)/k/libru_cara.rlib: $(wildcard rust/cara/*.rs rust/cara/*.bin) $(R)/base/lis
 	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_cara --crate-type rlib --out-dir $(R)/k rust/cara/lib.rs
 $(R)/u/libru_cara.rlib: $(wildcard rust/cara/*.rs rust/cara/*.bin) $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_cara --crate-type rlib --out-dir $(R)/u rust/cara/lib.rs
+# el lector de huella de los ThinkPad
+$(R)/k/libru_huella.rlib: $(wildcard rust/huella/*.rs) $(R)/base/listo
+	mkdir -p $(R)/k && $(RC) $(KRFL) --crate-name ru_huella --crate-type rlib --out-dir $(R)/k rust/huella/lib.rs
+$(R)/u/libru_huella.rlib: $(wildcard rust/huella/*.rs) $(R)/base/listo
+	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_huella --crate-type rlib --out-dir $(R)/u rust/huella/lib.rs
 $(R)/u/libru_comun.rlib: rust/comun/lib.rs $(wildcard rust/comun/*.rs) $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_comun --crate-type rlib --out-dir $(R)/u $<
 $(R)/u/libru_gps.rlib: $(wildcard rust/gps/*.rs) $(R)/base/listo
@@ -58,7 +63,7 @@ $(R)/u/libru_pdf.rlib: $(wildcard rust/pdf/*.rs) $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_pdf --crate-type rlib --out-dir $(R)/u rust/pdf/lib.rs
 $(R)/u/libru_sonido.rlib: rust/sonido/lib.rs rust/sonido/cambio.rs $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(URFL) --crate-name ru_sonido --crate-type rlib --out-dir $(R)/u $<
-UPIEZAS := comun gps vision sonido cara
+UPIEZAS := comun gps vision sonido cara huella
 $(R)/u/libru_programa.rlib: $(filter-out rust/programa/lugar_c.rs,$(wildcard rust/programa/*.rs)) $(foreach p,$(UPIEZAS),$(R)/u/libru_$(p).rlib)
 	$(RC) $(URFL) --crate-name ru_programa --crate-type rlib $(foreach p,$(UPIEZAS),--extern ru_$(p)=$(R)/u/libru_$(p).rlib) --out-dir $(R)/u rust/programa/lib.rs
 # nucleo
@@ -115,8 +120,10 @@ $(R)/u/libru_paquete.rlib: $(filter-out rust/paquete/c.rs,$(wildcard rust/paquet
 	mkdir -p $(R)/u && $(RC) $(subst opt-level=2,opt-level=3,$(URFL)) --crate-name ru_paquete --crate-type rlib --out-dir $(R)/u rust/paquete/lib.rs
 $(R)/u/libpaquete_c.a: rust/paquete/c.rs $(R)/u/libru_paquete.rlib $(R)/u/libru_programa.rlib
 	$(RC) $(subst opt-level=2,opt-level=3,$(URFL)) -C lto=fat --crate-name paquete_c --crate-type staticlib --extern ru_paquete=$(R)/u/libru_paquete.rlib --extern ru_programa=$(R)/u/libru_programa.rlib -o $@ $<
-$(B)/rd/renueva: EXTRA := $(R)/u/libpaquete_c.a
-$(B)/rd/renueva: $(R)/u/libpaquete_c.a
+# librea es lo mismo para LibreOffice: instalarla y ponerla al dia
+$(B)/a/renueva.o $(B)/a/librea.o: user/apps/renueva.c $(wildcard user/apps/renueva/*)
+$(B)/rd/renueva $(B)/rd/librea: EXTRA := $(R)/u/libpaquete_c.a
+$(B)/rd/renueva $(B)/rd/librea: $(R)/u/libpaquete_c.a
 # El programa de la tarjeta Broadcom de los Mac (rust/sacafw: sacarlo del controlador para Linux; user/apps/brcm.c: la ventana y la descarga)
 $(R)/u/libru_sacafw.rlib: $(filter-out rust/sacafw/c.rs,$(wildcard rust/sacafw/*.rs)) rust/broadcom/programa.rs rust/paquete/sumas.rs $(R)/base/listo
 	mkdir -p $(R)/u && $(RC) $(subst opt-level=2,opt-level=3,$(URFL)) --crate-name ru_sacafw --crate-type rlib --out-dir $(R)/u rust/sacafw/lib.rs
@@ -139,7 +146,8 @@ $(R)/u/alsa.so: rust/polen/alsa.rs rust/polen/base.rs rust/sonido/cambio.rs rust
 	$(CC) --target=x86_64-unknown-linux-gnu -x c -c /dev/null -o $(R)/u/nombre.o
 	$(LD) -shared -soname libasound.so.2 -o $(R)/u/nombre.so $(R)/u/nombre.o
 	$(LD) $(SOLIB) --version-script=rust/polen/alsa.map -o $@ --whole-archive $(R)/u/libalsa.a --no-whole-archive --no-as-needed $(R)/u/nombre.so
-$(B)/a/polen.o: $(R)/u/libudev.so.1 $(R)/u/alsa.so tools/polen/asound.conf
+$(B)/a/polen.o: $(R)/u/libudev.so.1
+$(B)/a/polen.o $(B)/a/libre.o: $(R)/u/alsa.so tools/polen/asound.conf
 $(B)/rd/polen: EXTRA := $(R)/u/liblugar_c.a
 $(B)/rd/polen: $(R)/u/liblugar_c.a
 # ESCAQUE, el ajedrez con entrenador (rust/ajedrez: reglas, motor, lecciones y dibujo de las piezas)
@@ -170,7 +178,7 @@ $(patsubst %,$(B)/rd/%,$(RUAPPS)): $(B)/rd/%: $(R)/u/%.a $(LOBJ) $(LIBRILLO) use
 
 # pruebas de las piezas puras, en el Mac. Las ventanas, ademas, contra las de C: misma imagen y mismos eventos
 # cada pieza es independiente de las demas: se prueban varias a la vez, y lo que dice cada una sale entero al acabar
-RP_PIEZAS := sacafw mac ventanas marca memoria nucleos usb gps vision sonido red cara wifi broadcom modelo paquete ajedrez musica llavero contactos filtro escuela navega librillo
+RP_PIEZAS := huella sacafw mac ventanas marca memoria nucleos usb gps vision sonido red cara wifi broadcom modelo paquete ajedrez musica llavero contactos filtro escuela navega librillo
 RP_CONTRA_C := usb memoria ventanas entrada ajedrez
 RP := rp-c-ventanas $(patsubst %,rp-%,comun entrada $(RP_PIEZAS) pdf oficina) $(patsubst %,rp-c-%,$(filter-out ventanas,$(RP_CONTRA_C)))
 RP_DICE = >$(R)/h/$@.txt 2>&1; s=$$?; cat $(R)/h/$@.txt; exit $$s

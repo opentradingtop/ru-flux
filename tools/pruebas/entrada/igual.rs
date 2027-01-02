@@ -1,6 +1,7 @@
 //! El teclado en Rust da lo mismo que el de C: todas las teclas, con todos los modificadores y en las dos distribuciones,
 //! también después de cada acento; y los bytes PS/2, a millones y al azar.
 use ru_entrada::*;
+use ru_entrada::thinkpad::{MICRO, PANTALLA};
 #[link(name = "entrada_c", kind = "static")]
 unsafe extern "C" {
     safe fn c_letra(u: i32, m: i32, es: i32) -> u32;
@@ -38,7 +39,7 @@ fn igual_que_en_c() {
                 Suceso::Raton { dx, dy, botones, rueda } => [2, dx, dy, botones, rueda],
                 // el modo dedo (panel Synaptics) no está en C ni se pone aquí: si saliera, la prueba fallaría
                 Suceso::Dedo { .. } | Suceso::Paquete(_) | Suceso::Desliza { .. } | Suceso::Zoom(_) => [9, 0, 0, 0, 0],   // lo del panel, que en C no estaba
-            }).filter(|r| !(r[0] == 1 && (TOCA as i32..=SIGUIENTE as i32).contains(&r[1])));   // ni las teclas de la música
+            }).filter(|r| !(r[0] == 1 && ((TOCA as i32..=SIGUIENTE as i32).contains(&r[1]) || (MICRO as i32..=PANTALLA as i32).contains(&r[1]))));   // ni las teclas de la música ni las de los programas
             assert_eq!(c.map(|mut c| { if c[0] == 1 { c[2] = (c[2] != 0) as i32 } c }), r, "raton {raton} byte {b:x}");
         }
     }

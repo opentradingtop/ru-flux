@@ -1,6 +1,7 @@
 //! Antes de descargar o abrir un modelo: ¿cabe en este equipo?, ¿a qué velocidad irá? Para contestar cada palabra hay que leer
 //! todos los pesos de la memoria, así que la velocidad sale de lo que ocupa el modelo y de lo que el equipo es capaz de leer y
-//! multiplicar por segundo, que se mide de verdad (`mide`, con la misma cuenta que usa el modelo).
+//! multiplicar por segundo, que se mide de verdad (`mide`, con la misma cuenta que usa el modelo). Los de expertos hay que tenerlos
+//! enteros en la memoria, pero para cada palabra se lee solo una parte.
 use crate::cuadrilla::Cuadrilla;
 use crate::pesos::{por, Entrada, Tipo};
 use alloc::vec::Vec;
@@ -31,6 +32,8 @@ pub struct Pide {
     pub contexto: u32,
     /// Ya está en el disco.
     pub esta: u32,
+    /// Los bytes que se leen para cada palabra, si es de expertos. 0: el archivo entero.
+    pub por_palabra: u64,
 }
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,7 +86,8 @@ pub fn juzga(e: &Equipo, p: &Pide) -> Juicio {
     }
     fichas = fichas.min(techo);
     let necesita = con(fichas);
-    let decimas = if e.ritmo > 0 && p.archivo > 0 { (e.ritmo as u64 * 10 * 9 / 10 / mb(p.archivo).max(1)).min(9999) as u32 } else { 0 };
+    let lee = if p.por_palabra > 0 { p.por_palabra } else { p.archivo };
+    let decimas = if e.ritmo > 0 && lee > 0 { (e.ritmo as u64 * 10 * 9 / 10 / mb(lee).max(1)).min(9999) as u32 } else { 0 };
     let cabe = if necesita + SISTEMA > memoria {
         Cabe::No
     } else if p.esta == 0 && e.tope_archivo > 0 && mb(p.archivo) > e.tope_archivo as u64 {
@@ -100,6 +104,16 @@ pub fn juzga(e: &Equipo, p: &Pide) -> Juicio {
         Cabe::Bien
     };
     Juicio { cabe, necesita: necesita.min(u32::MAX as u64) as u32, decimas, fichas: fichas as u32 }
+}
+
+/// Lo mismo que `Pide::por_palabra` cuando aún no se tiene el archivo y solo se sabe su clase y su tamaño.
+pub fn se_lee(clase: &str, parametros: u64, archivo: u64) -> u64 {
+    archivo / 100 * match clase {
+        "gpt-oss" if parametros < 50_000_000_000 => 21, // el de 20B: contestan 4 expertos de 32
+        "gpt-oss" => 6, // el de 120B: 4 de 128
+        "qwen3moe" => 10, // 8 de 128
+        _ => 0,
+    }
 }
 
 /// Un trozo de pesos de mentira para medir. Tiene que ser mayor que la memoria rápida del procesador (3 a 8 MB).
@@ -145,8 +159,13 @@ mod pruebas {
         // con poca memoria libre recuerda menos en vez de no caber
         let j = juzga(&Equipo { libre: 1650, ..x220 }, &q(1.1, 1.8));
         assert!(j.fichas < 8192 && matches!(j.cabe, Cabe::Bien | Cabe::Justo), "{j:?}");
+        // GPT-OSS 20B: ocupa 12 GB pero lee 2,6 para cada palabra
+        let oss = Pide { esta: 1, por_palabra: se_lee("gpt-oss", 20_900_000_000, 12_109_566_624), ..q(12.11, 20.9) };
+        let j = juzga(&x220, &oss);
+        assert!(j.cabe == Cabe::Bien && (30..45).contains(&j.decimas) && j.necesita > 11_500, "{j:?}");
+        assert_eq!((juzga(&x220, &Pide { por_palabra: 0, ..oss }).cabe, juzga(&edge, &oss).cabe), (Cabe::Lento, Cabe::No));
         // cosas raras no rompen nada
         juzga(&Equipo::default(), &Pide::default());
-        juzga(&x220, &Pide { archivo: 1 << 50, parametros: 1 << 50, por_ficha: u32::MAX, de_paso: u32::MAX, contexto: 1, esta: 1 });
+        juzga(&x220, &Pide { archivo: 1 << 50, parametros: 1 << 50, por_ficha: u32::MAX, de_paso: u32::MAX, contexto: 1, esta: 1, por_palabra: u64::MAX });
     }
 }

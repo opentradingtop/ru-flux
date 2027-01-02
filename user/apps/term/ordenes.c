@@ -172,7 +172,7 @@ O(serie) {   /* puertos serie por USB: la lista, o lo que va llegando por uno ha
     z_serie(4, h, 0, 0); if (cx) say("\n"); char m[60]; snprintf(m, 60, "[prueba] serie: %ld bytes", tot); z_log(m); return 0; }
 O(sonido) { VACIO; char m[64]; z_audio_info(m, 64); say("%s\n", m); return 0; }
 O(tono) { char m[64]; z_audio_info(m, 64); say(_("sonido: %s\n"), m); tone(n > 1 ? atoi(v[1]) : 440, n > 2 ? MIN(5000, atoi(v[2])) : 1500); z_log("[prueba] tono enviado"); return 0; }
-O(salir) { VACIO; z_exit(0); return 0; } O(apagar) { VACIO; z_firefox_fin(); z_diag(); z_poweroff(); return 0; } O(reiniciar) { VACIO; z_firefox_fin(); z_diag(); z_reboot(); return 0; }
+O(salir) { VACIO; z_exit(0); return 0; } O(apagar) { VACIO; if (z_firefox_fin(0)) return 0; z_diag(); z_poweroff(); return 0; } O(reiniciar) { VACIO; if (z_firefox_fin(0)) return 0; z_diag(); z_reboot(); return 0; }
 O(espera) { if (n < 2) return falta("los segundos"); return espera_ms((int)(atof(v[1]) * 1000)); }
 
 /* ---------- red ---------- */

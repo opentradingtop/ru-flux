@@ -124,9 +124,9 @@ try:
         k, _, v = st.partition(':')
         if k in ('key', 'hold', 'type', 'move', 'click', 'rclick', 'dclick', 'tclick', 'drag', 'wheel'): ensure_login()
         if k == 'wait':
-            t0 = time.time()
+            t0 = time.time(); v, *malo = v.split('||!')   # wait:TEXTO||!OTRO: si sale OTRO, no hay que esperar mas
             while v not in serial():
-                if time.time() - t0 > a.timeout or p.poll() is not None:
+                if time.time() - t0 > a.timeout or p.poll() is not None or any(x in serial() for x in malo):
                     print(f'FALLO: no aparecio {v!r}'); ok = False; break
                 time.sleep(0.2)
             if not ok: break

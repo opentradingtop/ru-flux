@@ -181,6 +181,7 @@ void acpi_usb_interno(void) {
     ec_campos();
     /* y las patillas del chipset Intel (GPIO): uso, sentido y nivel de cada una, por si la corriente de algo depende de ellas */
     for (int i = 0; i < pci_count; i++) { pci_t *p = &pci_devs[i]; if (p->bus || p->dev != 0x1f || p->fn || p->vendor != 0x8086) continue;
+        if ((p->device & 0xFF00) == 0x9D00) break;   /* Skylake: ni las patillas ni la zona RCBA estan ahi */
         u16 g = pci_read(p, 0x48) & 0xFF80; if (g)
         kprintf("gpio %x: uso %08x %08x %08x  entrada %08x %08x %08x  nivel %08x %08x %08x\n", g, inl(g), inl(g + 0x30), inl(g + 0x40), inl(g + 4), inl(g + 0x34), inl(g + 0x44), inl(g + 0xC), inl(g + 0x38), inl(g + 0x48));
         usb_chipset(p); break; }
@@ -189,7 +190,7 @@ void acpi_usb_interno(void) {
         kprintf("ehci %02x.%d: %08x %08x %08x %08x %08x %08x %08x %08x  %08x %08x %08x %08x %08x %08x %08x %08x\n", p->dev, p->fn, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15]); } }
 /* ===== La camara del X220 que no aparece =====
    En el X220 principal, la toma USB de la camara tiene corriente y nadie contesta; en otro X220 aparece sola. Dos cosas:
-   1. Preguntar a la BIOS si la tiene permitida (Security > I/O Port Access > Integrated Camera). Su DSDT dice como: la zona de
+   1. (Tambien en el E560.) Preguntar a la BIOS si la tiene permitida (Security > I/O Port Access > Integrated Camera). Su DSDT dice como: la zona de
       memoria MNVS lleva la peticion (CMD, PAR0-3), se escribe 0xF5 en el puerto 0xB2 y contesta el firmware; es lo que hacen
       Windows y Linux (think-lmi) para leer los ajustes. Es solo leer: la orden 0x10 con PAR0 = 0 no cambia nada.
       Los sitios se buscan por su nombre en el DSDT, que cambia con cada version de la BIOS.
@@ -256,15 +257,19 @@ static void cam_prueba(void *x) { (void)x;
     cam_busca = 2; kprintf("camara: busqueda terminada: %s\n", camara_cuantas() ? "aparece" : "no aparece"); }
 /* Llamada 126, operacion 5. a = 1: buscarla. Bits: 0 es un X220 sin camara a la vista, 1 la BIOS la tiene desactivada, 2 la tiene
    activada, 3 se esta buscando, 4 ya se ha buscado y no aparece */
+static int es_e560(void) { return es_thinkpad() && !memcmp(dsdt_p + 16, "TP-R00", 6); }
 int acpi_camara(int a) {
-    if (!es_x220() || camara_cuantas()) return 0;
+    if ((!es_x220() && !es_e560()) || camara_cuantas()) return 0;
     static volatile int turno; if (cam_bios == -2 && !__sync_lock_test_and_set(&turno, 1)) cam_bios = bios_ajuste("IntegratedCameraAccess");
+    if (!es_x220()) return cam_bios == 0 ? 3 : 0;   /* lo de buscarla es de aquel equipo; aqui solo se dice si la BIOS la tiene desactivada */
     if (a == 1 && cam_bios != -2 && __sync_bool_compare_and_swap(&cam_busca, cam_busca == 2 ? 2 : 0, 1) && !kthread("camara", cam_prueba, 0)) cam_busca = 0;
     return 1 | (cam_bios == 0 ? 2 : 0) | (cam_bios == 1 ? 4 : 0) | (cam_busca == 1 ? 8 : 0) | (cam_busca == 2 ? 16 : 0); }
 #endif
 /* El DSDT, las SSDT y la ECDT seguidas, cada una con su cabecera (firma y largo): para leerlas en otro equipo */
 long acpi_guarda(const char *ruta) {
-    if (!dsdt_p) return E_NOENT; file_t *fl; int e = vfs_open(ruta, O_WRITE | O_CREATE | O_TRUNC, &fl); if (e) return e;
+    if (!dsdt_p) return E_NOENT; file_t *fl; u8 ya[36];
+    if (!vfs_open(ruta, O_READ, &fl)) { i64 n = vfs_read(fl, ya, 36); vfs_close(fl); if (n == 36 && !memcmp(ya, dsdt_p, 36)) return 0; }   /* ya estan las de este equipo; la memoria puede venir de otro */
+    int e = vfs_open(ruta, O_WRITE | O_CREATE | O_TRUNC, &fl); if (e) return e;
     i64 w = vfs_write(fl, dsdt_p, dsdt_len), t = w; for (int i = 0; i < n_otras && w > 0; i++) { w = vfs_write(fl, otras[i], otras[i]->len); t += w; }
     vfs_close(fl); vfs_sync(); return w < 0 ? w : t; }
 
@@ -310,6 +315,38 @@ static int thr_get(int which) {   /* 0 inicio, 1 parada; -1 si el EC no contesta
     int r = ec_rd(EC_THR_SEL); if (r < 0 || ec_wr(EC_THR_SEL, which ? r | 4 : r & ~4)) return -1; udelay(1000); int v = ec_rd(EC_THR_VAL); return v < 0 ? -1 : which && !(v & 0x7F) ? 100 : v & 0x7F; }   /* parada 0 = la de fabrica: hasta el 100 % */
 static int thr_set(int which, int pct) {
     int r = ec_rd(EC_THR_SEL); if (r < 0 || ec_wr(EC_THR_SEL, which ? r | 4 : r & ~4)) return -1; udelay(1000); if (which && pct >= 100) pct = 0; return ec_wr(EC_THR_VAL, (pct & 0x7F) | 0x80); }   /* 100 % = volver a la de fabrica */
+#ifdef __x86_64__
+/* ===== Teclas especiales de los ThinkPad =====
+   En el E560 el brillo y las demas de F4 a F12 no las atiende la BIOS: el controlador levanta un aviso (bit 5 de su estado) y espera
+   a que se le pregunte cual (orden 0x84). Que tecla es cada numero lo dice el DSDT (rust/entrada/thinkpad.rs). Solo en los modelos de
+   la lista: en los X220 las atiende el firmware y no hay que quitarselas. */
+int thinkpad_avisos(const u8 *tabla, u32 n, u16 *en); int thinkpad_tecla(u16 codigo); void input_key(u8, int);
+static u16 avisos[256];
+static int ec_aviso(void) { if (ec_wait(2, 0)) return -1; outb(ec_cmd, 0x84); return ec_wait(1, 1) ? -1 : inb(ec_dat); }
+/* En el modo de antes, los avisos del controlador se los queda la BIOS, y no llega ninguno (visto en el E560). En modo ACPI los deja para el
+   sistema. Se entra sin pedir interrupciones, porque aqui se pregunta; y el boton de encender, que en este modo tampoco atiende la BIOS, se
+   mira tambien aqui (bit 8 del estado) y se avisa como una tecla mas. */
+static int modo_acpi(int si);
+static int teclas_modo(void) {
+    if (!smi_cmd || !acpi_en || !pm1a || !pm1a_ev || pm1_n < 4) return 0; if (inw(pm1a) & 1) return 1;
+    outw(pm1a_ev + pm1_n / 2, 0); if (pm1b_ev) outw(pm1b_ev + pm1_n / 2, 0); for (int i = 0; gpe0 && i < gpe0_n / 2; i++) outb(gpe0 + gpe0_n / 2 + i, 0);
+    int r = modo_acpi(1); if (!r) return 0;
+    outw(pm1a_ev + pm1_n / 2, 0); if (pm1b_ev) outw(pm1b_ev + pm1_n / 2, 0); for (int i = 0; gpe0 && i < gpe0_n / 2; i++) outb(gpe0 + gpe0_n / 2 + i, 0);
+    outw(pm1a_ev, 1 << 8); return 1; }
+static void teclas_hilo(void *x) { (void)x; static u8 visto[256]; int fallos = 0, modo = teclas_modo(); kprintf("teclas: modo ACPI %d\n", modo);
+    for (;;) { msleep(30); if (modo && inw(pm1a_ev) & 1 << 8) { outw(pm1a_ev, 1 << 8); kprintf("teclas: boton de encender\n"); input_key(0xC4, 1); input_key(0xC4, 0); }
+        if (fallos >= 20 || !(inb(ec_cmd) & 0x20)) continue;
+        u64 f = irq_save(); int q = ec_aviso(); irq_restore(f);
+        if (q < 0) { if (++fallos == 20) kprintf("teclas: el controlador no dice que avisa\n"); continue; }
+        fallos = 0; if (!q) continue; int t = thinkpad_tecla(avisos[q]);
+        if (visto[q] < 2) { visto[q]++; kprintf("teclas: aviso %02x del controlador, codigo %x, tecla %x\n", q, avisos[q], t); }
+        if (t) { input_key(t, 1); input_key(t, 0); } } }
+void acpi_teclas(void) {
+    if (!es_thinkpad()) return; if (thr_state < 0) thr_scan(); if (!has_sub(bat_model, "E560")) return;
+    int n = thinkpad_avisos(dsdt_p, dsdt_len, avisos); for (int i = 0; i < n_otras; i++) n += thinkpad_avisos((u8 *)otras[i], otras[i]->len, avisos);
+    kprintf("teclas: %d del controlador segun el DSDT, modo ACPI %d:", n, pm1a ? inw(pm1a) & 1 : -1); for (int i = 0; i < 256; i++) if (avisos[i]) kprintf(" %02x=%x", i, avisos[i]); kprintf("\n");
+    kthread("teclas", teclas_hilo, 0); }
+#endif
 /* llamada 121. op 0: estado = 1 hay bateria, 2 se puede limitar la carga, 4 simulada; bits 8-15 umbral de inicio y
    16-23 de parada (255 si no se sabe). op 1: umbrales a (inicio) y b (parada), 0-100. op 2: simular la bateria
    (a = porcentaje o -1 para dejarlo, b = cargador). op 3: nombre del modelo en a (48 bytes) */

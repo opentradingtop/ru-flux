@@ -156,6 +156,8 @@ int sess_guest(void) { return mode >= 2; }   /* invitado o ninos: ni discos, ni 
 /* con los ninos: lo que hace el escritorio (poner en hora) no se filtra, lo que hacen los programas si */
 int sess_ninos(void) { return mode == 3 && cur && cur->proc && cur->proc->pid != 1 && !(cur->proc->fabrica && !strcmp(cur->proc->name, "hora")); }
 int sess_modo(void) { return mode; }
+/* el programa que prueba el lector de huella: el que trae el sistema, con el administrador */
+int sess_huella(void) { proc_t *p = cur->proc; return mode == 1 && p && p->fabrica == 1 && !strcmp(p->name, "huella"); }
 #ifdef __x86_64__
 static int ninos_on(void) { u64 n; void *b = vfs_slurp(NINOSF, &n); if (!b) return 0; int r = ninos_activo(b, n); kfree(b); return r && sess_has_pin(); }
 /* la carpeta de los ninos: la primera vez, con los mismos colores y ajustes que el administrador. Las impresoras, siempre las que haya */

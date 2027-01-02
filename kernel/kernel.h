@@ -183,7 +183,7 @@ void pci_enable(const pci_t *, int mem, int io, int master); u64 pci_bar(const p
 u16 pci_read16(const pci_t *, int); void pci_write16(const pci_t *, int, u16);
 
 /* --- acpi --- */
-void acpi_init(void); void acpi_poweroff(void); void acpi_reboot(void); int acpi_battery(int *o); void ec_con_sonido(void); void acpi_usb_interno(void); int acpi_camara(int a); long acpi_guarda(const char *); long acpi_bat_ctl(int op, long a, long b);
+void acpi_init(void); void acpi_poweroff(void); void acpi_reboot(void); int acpi_battery(int *o); void ec_con_sonido(void); void acpi_usb_interno(void); void acpi_teclas(void); int acpi_camara(int a); long acpi_guarda(const char *); long acpi_bat_ctl(int op, long a, long b);
 int ps2_dedo(int si, int pid);   /* panel Synaptics en "modo dedo" para firmar (rust/nucleo/entrada.rs) */
 long ps2_panel(int op, u64 v);   /* panel tactil: 0 que hay, 1 gustos, 2 paquete de mentira, 3 gustos del teclado de Apple, 4 su luz (rust/nucleo/entrada.rs) */
 void mac_init(void); int mac_bateria(int *o); int mac_brillo_busca(void); int mac_brillo(int p); void mac_pantalla(int si);   /* los MacBook: SMC y brillo (rust/nucleo/mac.rs, solo 64 bits) */
@@ -226,19 +226,20 @@ typedef struct fsops {
     int (*readdir)(struct mount *, const char *, int, zdirent_t *);
     int (*mkdir)(struct mount *, const char *); int (*unlink)(struct mount *, const char *);
     int (*rename)(struct mount *, const char *, const char *); void (*sync)(struct mount *); int (*contig)(struct mount *, const char *, u64, u64 *);
+    int (*trunc)(file_t *, u64);   /* dejar el archivo mas corto; alargarlo es escribir ceros (vfs_trunc) */
 } fsops_t;
 typedef struct mount { char name[16]; const fsops_t *ops; void *priv; blkdev_t *dev; char fstype[8]; char label[16]; u64 total, free_b; volatile i64 *free_src; u32 free_mul; int dead, ro, frozen, escrito; mutex_t lock; int abiertos, ejecuta; } mount_t;   /* ejecuta: de aqui se ha abierto un paquete de programas de Linux */
 void vfs_init(void); int vfs_mount(const char *, const fsops_t *, void *, blkdev_t *, const char *, const char *);
 void vfs_umount_dev(blkdev_t *); int vfs_uso(blkdev_t *); int vfs_hay(const char *); int vfs_freeze(blkdev_t *, int on); void fs_probe(blkdev_t *);
 int vfs_open(const char *, int, file_t **); i64 vfs_read(file_t *, void *, u64); i64 vfs_write(file_t *, const void *, u64);
-i64 vfs_seek(file_t *, i64, int); void vfs_close(file_t *); int vfs_stat(const char *, zdirent_t *);
+int vfs_trunc(file_t *, u64); static inline u64 vfs_size(const file_t *f) { return f->size - (f->enc ? 16 : 0); }   /* sin la cabecera de los cifrados */ i64 vfs_seek(file_t *, i64, int); void vfs_close(file_t *); int vfs_stat(const char *, zdirent_t *);
 int vfs_readdir(const char *, int, zdirent_t *); int vfs_mkdir(const char *); int vfs_unlink(const char *); int vfs_rename(const char *, const char *);
 void *vfs_slurp(const char *, u64 *); mount_t *vfs_resolve(const char *, const char **);
 /* sesion.c */
 #ifdef __x86_64__   /* el modo ninos: rust/nucleo/ninos.rs */
 void ninos_pon(const void *a, u64 na, const void *l, u64 nl); int ninos_activo(const void *a, u64 na); int ninos_programa(const char *n); u32 ninos_nombre(const char *h); int ninos_consulta(const void *q, u64 n, void *o, u64 cabe); void ninos_ve(u32 ip); int ninos_ip(u32 ip); u32 ninos_dns(void);
 #endif
-int sess_path(char *p, int write); int sess_spawn_ok(const char *path); int sess_guest(void); int sess_ninos(void); int sess_modo(void); int sess_has_pin(void); long sess_syscall(u64 op, const char *b, const char *c); long sess_cara(u64 op, u64 b, u64 c, u64 d);
+int sess_path(char *p, int write); int sess_spawn_ok(const char *path); int sess_guest(void); int sess_ninos(void); int sess_huella(void); int sess_modo(void); int sess_has_pin(void); long sess_syscall(u64 op, const char *b, const char *c); long sess_cara(u64 op, u64 b, u64 c, u64 d);
  int vfs_contig(const char *, u64, u64 *); void vfs_sync(void);
 typedef struct { char name[16]; char fstype[8]; char label[16]; u64 total, free_b; char dev[16]; u32 ro, pad; } zmount_t;
 int vfs_set_ro(const char *, int);

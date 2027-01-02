@@ -42,7 +42,7 @@ static void e1k_init(pci_t *p) {
     n->tx = e_tx; n->rx = e_rx; n->link = e_link; net_register(n);
 }
 /* ----- PCH: 82577/82578/82579 (X220) e I217/I218. Conserva la configuracion del PHY ----- */
-static int is_pch(u16 d) { static const u16 l[] = {0x10EA,0x10EB,0x10EF,0x10F0,0x1502,0x1503,0x153A,0x153B,0x1559,0x155A,0x15A0,0x15A1,0x15A2,0x15A3}; for (unsigned i = 0; i < sizeof l / 2; i++) if (l[i] == d) return 1; return 0; }
+static int is_pch(u16 d) { static const u16 l[] = {0x10EA,0x10EB,0x10EF,0x10F0,0x1502,0x1503,0x153A,0x153B,0x1559,0x155A,0x15A0,0x15A1,0x15A2,0x15A3,0x156F,0x1570}; for (unsigned i = 0; i < sizeof l / 2; i++) if (l[i] == d) return 1; return 0; }
 static int sw_lock(e1k_t *e) { for (int i = 0; i < 1000; i++) { ER(0xF00) |= 1 << 5; udelay(50); if (ER(0xF00) & (1 << 5)) return 1; msleep(1); } kprintf("red: PHY ocupado por el firmware\n"); return 0; }
 static void sw_unlock(e1k_t *e) { ER(0xF00) &= ~(1u << 5); }
 static int mdic(e1k_t *e, int op, int reg, u16 v) { ER(0x20) = v | (u32)reg << 16 | 2u << 21 | (u32)op << 26; for (int i = 0; i < 2000; i++) { udelay(5); u32 r = ER(0x20); if (r & (1u << 28)) { udelay(100); return r & (1u << 30) ? -1 : (int)(r & 0xFFFF); } } return -1; }
@@ -62,16 +62,28 @@ static void pch_dbg(netdev_t *n) { e1k_t *e = n->priv; static int k, kicked; u32
     if (gtx && !var) {} if (gtx) kprintf("red: el transmisor funciona (paquetes enviados %u, variante %d)\n", gtx, var);
     if (tdh != tdt && !kicked && k > 2) { kicked = 1; kprintf("red: el transmisor no avanza; se reinicia la cola\n"); ER(0x400) &= ~2u; udelay(100); ER(0x3828) = PCH_TXDCTL; ER(0x3928) = ER(0x3828); ER(0x3810) = 0; ER(0x3818) = 0; for (int i = 0; i < NTX; i++) { e->tx[i].st = 1; e->tx[i].cmd = 0; } e->ti = 0; mb(); ER(0x400) |= 2; } kprintf("red: RCTL=%x TCTL=%x STATUS=%x RDH=%u RDT=%u TDH=%u TDT=%u CRC=%u MPC=%u GPRC=%u GPTC=%u TPR=%u RXERR=%u\n", ER(0x100), ER(0x400), ER(8), ER(0x2810), ER(0x2818), ER(0x3810), ER(0x3818), ER(0x4000), ER(0x4010), ER(0x4074), ER(0x4080), ER(0x40D0), ER(0x400C)); }
 static void pch_dbg2(netdev_t *n) { e1k_t *e = n->priv; kprintf("red: TXDCTL0=%x TXDCTL1=%x TARC0=%x TARC1=%x PBA=%x TDLEN=%u TDBAL=%x CTRL=%x CTRL_EXT=%x FEXTNVM=%x FEXTNVM4=%x KUMCTRL=%x\n", ER(0x3828), ER(0x3928), ER(0x3840), ER(0x3940), ER(0x1000), ER(0x3808), ER(0x3800), ER(0), ER(0x18), ER(0x28), ER(0x24), ER(0x34)); }
+/* I219 de Skylake (ThinkPad E560). Lo que pide de mas esta en las erratas de Intel y en el controlador de FreeBSD (licencia BSD): sacar
+   al PHY del modo de bajo consumo en que lo deja el firmware, vaciar lo que dejo a medias antes de reiniciar (si no, se cuelga) y dos
+   peticiones de memoria a la vez en lugar de tres */
+static int is_spt(u16 d) { return d == 0x156F || d == 0x1570; }
+static void spt_antes(pci_t *p, e1k_t *e) {
+    if (ER(0x5B54) & 0x8000) { int i = 0; ER(0x5B50) = (ER(0x5B50) & ~0x800u) | 0x1000; while ((ER(0x5B54) & 0x400) && i < 100) { msleep(10); i++; }
+        ER(0x5B50) &= ~0x1000u; kprintf("red: I219 fuera del bajo consumo en %d ms (FWSM=%x)\n", i * 10, ER(0x5B54)); }
+    ER(0x5BBC) |= 0x2000; u32 st = pci_read(p, 0xE4), largo = ER(0x3808); if (!(st & 0x100) || !largo) return;
+    txd_t *t = dma_alloc(4096); u8 *b = dma_alloc(4096); u64 a = V2P(t); t[0].addr = V2P(b); t[0].len = 512; t[0].cmd = 2;
+    ER(0x400) |= 2; ER(0x3800) = a; ER(0x3804) = a >> 32; ER(0x3808) = 4096; ER(0x3810) = 0; ER(0x3818) = 0; mb(); ER(0x3818) = 1; msleep(1);
+    kprintf("red: I219 vaciado antes de reiniciar (%x, ahora %x)\n", st, pci_read(p, 0xE4)); }
 static void pch_init(pci_t *p) {
-    pci_enable(p, 1, 1, 1); e1k_t *e = kzalloc(sizeof *e); e->r = ioremap(pci_bar(p, 0), 0x20000); netdev_t *n = mk("82579", e);
+    pci_enable(p, 1, 1, 1); e1k_t *e = kzalloc(sizeof *e); e->r = ioremap(pci_bar(p, 0), 0x20000); int spt = is_spt(p->device); const char *cual = spt ? "I219" : "82579"; netdev_t *n = mk(cual, e);
     u32 lo = ER(0x5400), hi = ER(0x5404); memcpy(n->mac, &lo, 4); memcpy(n->mac + 4, &hi, 2);
     kprintf("red: PCH %04x CTRL=%x STATUS=%x FWSM=%x RAH=%x\n", p->device, ER(0), ER(8), ER(0x5B54), hi);
     if (!(hi & (1u << 31)) || !(lo | (hi & 0xFFFF))) { u32 t = rdtsc(); n->mac[0] = 2; n->mac[1] = 0x5A; memcpy(n->mac + 2, &t, 4); kprintf("red: MAC no valida, se usa una local\n"); }
+    if (spt) spt_antes(p, e);
     ER(0xD8) = ~0u; ER(0x100) = 0; ER(0x400) = 8; msleep(10); (void)ER(0xC0);
     /* reinicio completo del MAC como hace Linux (e1000_reset_hw_ich8lan): la BIOS o el ME pueden dejar el transmisor parado */
     if (sw_lock(e)) { ER(0) = ER(0) | 1u << 26; msleep(20); sw_unlock(e); } else { ER(0) = ER(0) | 1u << 26; msleep(20); }
     for (int t = 0; t < 30 && !(ER(8) & 1u << 9); t++) msleep(5); ER(8) = ER(8) & ~(1u << 9); ER(0xD8) = ~0u; (void)ER(0xC0);
-    ER(0x3004) |= 0x50000; kprintf("red: 82579 reiniciado CTRL=%x STATUS=%x\n", ER(0), ER(8));
+    ER(0x3004) |= 0x50000; kprintf("red: %s reiniciado CTRL=%x STATUS=%x\n", cual, ER(0), ER(8));
     ER(0xF10) &= ~(u32)(2 | 4 | 8 | 64); ER(0xF00) &= ~(1u << 7);
     ER(0x18) &= ~(1u << 11); msleep(5);
     if (sw_lock(e)) {
@@ -80,8 +92,8 @@ static void pch_init(pci_t *p) {
         if (ok) {
             PHYW(31, 0); int id = PHYR(2), id2 = PHYR(3), bm = PHYR(0); kprintf("red: PHY %x:%x BMCR=%x BMSR=%x\n", id, id2, bm, PHYR(1));
             if (bm >= 0) PHYW(0, (bm & ~(1 << 11) & ~(1 << 10)) | 1 << 12 | 1 << 9);
-            ER(0x34) = 7u << 16 | 1u << 21; udelay(20); u32 k = ER(0x34) & 0xFFFF; ER(0x34) = 7u << 16 | (k | 2u); udelay(20); /* K1 activo: con K1 apagado el 82579 no transmite */
-            u32 c = ER(0), x = ER(0x18); ER(0) = (c & ~(u32)0x300) | 1 << 11; ER(0x18) = x | 1 << 15; udelay(20); ER(0) = c; ER(0x18) = x; udelay(20);
+            if (!spt) { ER(0x34) = 7u << 16 | 1u << 21; udelay(20); u32 k = ER(0x34) & 0xFFFF; ER(0x34) = 7u << 16 | (k | 2u); udelay(20); /* K1 activo: con K1 apagado el 82579 no transmite */
+            u32 c = ER(0), x = ER(0x18); ER(0) = (c & ~(u32)0x300) | 1 << 11; ER(0x18) = x | 1 << 15; udelay(20); ER(0) = c; ER(0x18) = x; udelay(20); }
         }
         sw_unlock(e);
     }
@@ -90,6 +102,7 @@ static void pch_init(pci_t *p) {
     e->rx = dma_alloc(NRX * 16); e->tx = dma_alloc(NTX * 16); e->rb = dma_alloc(NRX * BUFSZ); e->tb = dma_alloc(NTX * BUFSZ);
     for (int i = 0; i < NRX; i++) e->rx[i].addr = V2P(e->rb + i * BUFSZ); for (int i = 0; i < NTX; i++) { e->tx[i].addr = V2P(e->tb + i * BUFSZ); e->tx[i].st = 1; }
     ER(0x18) |= 1 << 28 | 1 << 22; ER(0x3828) = PCH_TXDCTL; ER(0x3840) |= 1 | 1 << 23 | 1 << 24 | 1 << 26 | 1 << 27; ER(0x5008) |= 1 << 6 | 1 << 7 | 1 << 16;
+    if (spt) { ER(0xF28) |= 0x10000; ER(0x3840) = (ER(0x3840) & ~0x30000000u) | 0x20000000; }
     /* errata 82579 (como Linux e1000e): la cola 1 debe configurarse igual que la 0 y TARC1 con sus bits fijos; si no, el transmisor no arranca */
     ER(0x3928) = ER(0x3828); { u32 t1 = ER(0x3940) & ~(1u << 28); ER(0x3940) = t1 | 1 | 1 << 24 | 1 << 26 | 1 << 30; } /* TCTL.MULR va activo: TARC1 bit 28 apagado */ ER(0x1000) = 26; ER(0x3830) = 0; ER(0x382C) = 0;
     u64 a = V2P(e->rx); ER(0x2800) = a; ER(0x2804) = a >> 32; ER(0x2808) = NRX * 16; ER(0x2810) = 0; ER(0x2818) = NRX - 1;

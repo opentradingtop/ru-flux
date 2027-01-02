@@ -33,6 +33,8 @@ pub struct Sabe {
     pub segundo: bool,
     /// Cuenta los dedos (dos, tres o más).
     pub cuenta: bool,
+    /// Botones que no son suyos y van cableados a él: en los ThinkPad desde 2014, los tres del TrackPoint.
+    pub demas: u8,
 }
 
 /// Lo que puede elegir el usuario.
@@ -97,7 +99,7 @@ pub struct Panel {
     resto: Punto,
     distancia: i32, primero: bool,
     /// Botones: los del panel (o el que toca al hundirlo), los del TrackPoint y el de un toque, con cuándo se suelta.
-    panel: i32, punto: i32, toque: i32, suelta: u64,
+    panel: i32, punto: i32, demas: i32, toque: i32, suelta: u64,
     dichos: i32,
 }
 
@@ -105,10 +107,10 @@ impl Panel {
     pub const fn nuevo() -> Self {
         let p = Punto { x: 0, y: 0 };
         Panel {
-            m: Medidas::NORMAL, sabe: Sabe { clic: false, segundo: false, cuenta: false }, fino: false, gustos: Gustos { como_movil: false },
+            m: Medidas::NORMAL, sabe: Sabe { clic: false, segundo: false, cuenta: false, demas: 0 }, fino: false, gustos: Gustos { como_movil: false },
             fase: Fase::Nada, n: 0, max: 0, empezo: 0, ultimo: 0, tecla: 0, hundido_en: 0, cambio: 0, no_toque: false,
             antes: p, antes2: p, desde: p, sin_ref: true, con2: false, segundo: None, contados: 0, velocidad: 0, resto: p,
-            distancia: 0, primero: true, panel: 0, punto: 0, toque: 0, suelta: 0, dichos: 0,
+            distancia: 0, primero: true, panel: 0, punto: 0, demas: 0, toque: 0, suelta: 0, dichos: 0,
         }
     }
     pub fn prepara(&mut self, m: Medidas, sabe: Sabe) {
@@ -117,7 +119,7 @@ impl Panel {
     }
     /// Un panel de Apple, de esas medidas en micras. Los paquetes se le dan con `marco`.
     pub fn prepara_fino(&mut self, ancho: i32, alto: i32) {
-        self.prepara(Medidas { x0: 0, x1: ancho, y0: 0, y1: alto, rx: 1000, ry: 1000 }, Sabe { clic: true, segundo: true, cuenta: true });
+        self.prepara(Medidas { x0: 0, x1: ancho, y0: 0, y1: alto, rx: 1000, ry: 1000 }, Sabe { clic: true, segundo: true, cuenta: true, demas: 0 });
         self.fino = true;
     }
     pub fn sabe(&self) -> Sabe { self.sabe }
@@ -127,7 +129,7 @@ impl Panel {
     /// Se ha pulsado una tecla que no es Ctrl, Mayús ni parecidas.
     pub fn teclea(&mut self, t: u64) { self.tecla = t.max(1); }
 
-    fn botones(&self) -> i32 { self.panel | self.punto | self.toque }
+    fn botones(&self) -> i32 { self.panel | self.punto | self.demas | self.toque }
     /// Dice los botones si han cambiado, o el movimiento si lo hay.
     fn mueve(&mut self, dx: i32, dy: i32, sale: &mut impl FnMut(Suceso)) {
         let b = self.botones();
@@ -154,9 +156,7 @@ impl Panel {
         if p[0] & 0xFC == 0x84 && p[3] & 0xCC == 0xC4 {
             // el TrackPoint y sus botones, que llegan a través del panel
             let desplaza = |v: i32, signo: i32| v - if p[1] & signo != 0 { 256 } else { 0 };
-            self.punto = p[1] & 7;
-            self.teclea(t); // con la mano en el TrackPoint, el panel se roza sin querer
-            return self.mueve(desplaza(p[4], 0x10), -desplaza(p[5], 0x20), sale);
+            return self.palito(desplaza(p[4], 0x10), -desplaza(p[5], 0x20), p[1] & 7, t, sale);
         }
         let w = (p[0] & 0x30) >> 2 | (p[0] & 0x04) >> 1 | (p[3] & 0x04) >> 2;
         if w == 2 && self.sabe.segundo {
@@ -171,7 +171,22 @@ impl Panel {
             }
             return;
         }
-        let (x, y, z) = ((p[3] & 0x10) << 8 | (p[1] & 0x0F) << 8 | p[4], (p[3] & 0x20) << 7 | (p[1] & 0xF0) << 4 | p[5], p[2]);
+        let (mut x, mut y, z) = ((p[3] & 0x10) << 8 | (p[1] & 0x0F) << 8 | p[4], (p[3] & 0x20) << 7 | (p[1] & 0xF0) << 4 | p[5], p[2]);
+        let (mut suyos, mut demas) = (p[0] & 3, 0);
+        if self.sabe.demas > 0 && (p[0] ^ p[3]) & 2 != 0 {
+            // los botones de más van en los bits bajos de la posición, mitad en la x y mitad en la y
+            let n = (self.sabe.demas as i32 + 1) / 2;
+            let tapa = (1 << n) - 1;
+            let b = x & tapa | (y & tapa) << n;
+            (x, y) = (x & !tapa, y & !tapa);
+            suyos &= 1;
+            demas = b & 1 | (b & 2) << 1 | (b & 4) >> 1; // izquierdo, central y derecho
+        }
+        if demas != self.demas {
+            self.demas = demas;
+            self.teclea(t); // la mano está en esos botones, no en el panel
+            self.mueve(0, 0, sale);
+        }
         let aqui = self.micras(x, y);
         if self.segundo.is_some_and(|(_, c)| t > c + 90) {
             self.segundo = None;
@@ -185,7 +200,7 @@ impl Panel {
                 _ => 1 + (!self.sabe.cuenta && self.segundo.is_some()) as u8,
             }
         };
-        self.hunde(if self.sabe.clic { (p[0] ^ p[3]) & 1 } else { p[0] & 3 }, n, aqui, t, sale);
+        self.hunde(if self.sabe.clic { (p[0] ^ p[3]) & 1 } else { suyos }, n, aqui, t, sale);
         let dt = (t.saturating_sub(self.ultimo)).clamp(8, 40) as i32;
         self.ultimo = t;
         if n != self.n {
@@ -198,8 +213,18 @@ impl Panel {
             self.sigue(aqui, t, dt, sale);
         }
     }
+    /// El TrackPoint y sus botones.
+    pub fn palito(&mut self, dx: i32, dy: i32, botones: i32, t: u64, sale: &mut impl FnMut(Suceso)) {
+        self.punto = botones;
+        self.teclea(t); // con la mano en el TrackPoint, el panel se roza sin querer
+        self.mueve(dx, dy, sale);
+    }
+    /// Los botones del panel son botones aparte: dónde esté el dedo da igual.
+    pub fn con_botones(&mut self) { self.sabe.clic = false; }
     /// Todos los dedos a la vez, en micras desde la esquina de arriba a la izquierda, y si el panel está hundido.
-    pub fn marco(&mut self, dedos: &[(i32, i32)], hundido: bool, t: u64, sale: &mut impl FnMut(Suceso)) {
+    pub fn marco(&mut self, dedos: &[(i32, i32)], hundido: bool, t: u64, sale: &mut impl FnMut(Suceso)) { self.marco_de(dedos.len() as u8, dedos, hundido as i32, t, sale) }
+    /// Lo mismo cuando hay `cuantos` dedos pero solo se sabe dónde están algunos. `botones`: 1 si se hunde, o los que tenga aparte.
+    pub fn marco_de(&mut self, cuantos: u8, dedos: &[(i32, i32)], botones: i32, t: u64, sale: &mut impl FnMut(Suceso)) {
         // el orden en que vienen puede cambiar: cada uno es el que está más cerca de donde estaba
         let mut d = [Punto::default(); 5];
         let n = dedos.len().min(d.len());
@@ -216,11 +241,12 @@ impl Panel {
         }
         let aqui = d.first().copied().unwrap_or(self.antes);
         self.segundo = d.get(1).map(|q| (*q, t));
-        self.hunde(hundido as i32, n as u8, aqui, t, sale);
+        let n = cuantos;
+        self.hunde(botones, n, aqui, t, sale);
         let dt = (t.saturating_sub(self.ultimo)).clamp(8, 40) as i32;
         self.ultimo = t;
-        if n as u8 != self.n {
-            self.dedos_a(n as u8, t, aqui, sale);
+        if n != self.n {
+            self.dedos_a(n, t, aqui, sale);
         }
         if n > 0 {
             self.sigue(aqui, t, dt, sale);
@@ -431,10 +457,10 @@ fn ganancia(v: i32) -> i32 {
 mod pruebas {
     use super::*;
     use crate::Ps2;
-    const X220: Sabe = Sabe { clic: true, segundo: true, cuenta: true };
+    const X220: Sabe = Sabe { clic: true, segundo: true, cuenta: true, demas: 0 };
     /// Un panel que manda el segundo dedo, pero no cuenta los que hay (el del Edge sí los cuenta: 2 y 3, visto en su diagnóstico).
-    const EDGE: Sabe = Sabe { clic: false, segundo: true, cuenta: false };
-    const VIEJO: Sabe = Sabe { clic: false, segundo: false, cuenta: false };
+    const EDGE: Sabe = Sabe { clic: false, segundo: true, cuenta: false, demas: 0 };
+    const VIEJO: Sabe = Sabe { clic: false, segundo: false, cuenta: false, demas: 0 };
 
     /// Un panel de mentira: se le dice dónde están los dedos (en décimas de milímetro desde arriba a la izquierda) y manda
     /// los bytes que mandaría uno de verdad, a 80 paquetes por segundo.
@@ -523,6 +549,28 @@ mod pruebas {
         }
     }
     #[test]
+    fn botones_del_trackpoint_en_el_panel() {
+        // en los ThinkPad desde 2014: izquierdo y central en la x, derecho en la y, y el bit del botón derecho distinto en los dos bytes
+        let mut m = Mano::nueva(Sabe { demas: 3, ..EDGE });
+        let suelta = [0x80, 0, 0, 0xC0, 0, 0];
+        for (x, y, b) in [(1, 0, 1), (2, 0, 4), (0, 1, 2)] {
+            m.manda([0x80, 0, 0, 0xC2, x, y]);
+            m.pasa(500);
+            m.manda([0x84, 0x08, 0, 0xC4, 5, 0]); // se arrastra con el TrackPoint: su paquete no dice nada de ese botón
+            m.manda(suelta);
+            m.pasa(500);
+            assert_eq!(botones(&core::mem::take(&mut m.salen)), [b, 0]);
+        }
+        // los del panel siguen siendo los suyos, y sin botones de más ese bit es el derecho de siempre
+        m.manda([0x82, 0, 0, 0xC2, 0, 0]);
+        m.manda(suelta);
+        assert_eq!(botones(&core::mem::take(&mut m.salen)), [2, 0]);
+        let mut m = Mano::nueva(EDGE);
+        m.manda([0x82, 0, 0, 0xC0, 0, 0]);
+        m.manda(suelta);
+        assert_eq!(botones(&core::mem::take(&mut m.salen)), [2, 0]);
+    }
+    #[test]
     fn toques() {
         let mut m = Mano::nueva(EDGE);
         let toca = |m: &mut Mano, d: &[(i32, i32)]| for _ in 0..6 { m.dedos(d) };
@@ -607,7 +655,7 @@ mod pruebas {
         m.van(&junto, &[(300, 300), (360, 300), (330, 260)], 300);
         assert_eq!(m.levanta(), []);
         // un panel que los cuenta pero no dice dónde está el segundo: subir los tres acerca
-        let mut m = Mano::nueva(Sabe { clic: false, segundo: false, cuenta: true });
+        let mut m = Mano::nueva(Sabe { clic: false, segundo: false, cuenta: true, demas: 0 });
         m.van(&[(300, 350), (400, 350), (500, 350)], &[(300, 100), (400, 100), (500, 100)], 400);
         assert!((4..=5).contains(&zoom(&m.levanta())));
         m.van(&[(300, 100), (400, 100), (500, 100)], &[(300, 350), (400, 350), (500, 350)], 400);

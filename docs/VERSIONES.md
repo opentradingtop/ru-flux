@@ -3,6 +3,120 @@
 Las cifras están en `user/lib/version.h` (`RU_VERSION` la de Ru Flux, `ZZ_VERSION` la de ZunzúnOS de la que parte) y suben con cada actualización que se graba en la memoria USB o se publica.
 Se ve en Acerca de y en la primera línea del registro de arranque (y por tanto en `DIAGNOST.TXT`).
 
+## Ru Flux 0.9.26 — 02/01/2027 (probada en un equipo de verdad)
+
+**LibreOffice completo, opcional.** Writer, Calc, Impress, Draw, Math y Base se instalan desde Inicio → Oficina → LibreOffice: los descarga el equipo de Alpine Linux
+(unos 340 MB) y Ru Flux no los lleva. Ver `docs/LIBREOFFICE.md`.
+
+- **Instalar** sigue por donde iba si se corta o se para, y también vale el archivo de otro equipo. **Actualizar LibreOffice** descarga solo lo que cambia y vuelve a la versión
+  anterior si la nueva no se abre. Se quita en Configuración.
+- Va con el sistema: imprime por el cuadro de Ru Flux, abre los enlaces en Firefox, guarda en Documentos, copia y pega con los demás programas y habla español, inglés o alemán.
+- Firefox y LibreOffice pueden estar abiertos a la vez.
+- Al apagar o reiniciar con documentos de LibreOffice sin guardar, espera a que se conteste o deja echarse atrás.
+
+**Los programas de Linux ya acortan archivos de los discos.** Al guardar encima de un archivo algo más corto quedaba detrás la cola del anterior, y un documento así salía dañado.
+Arreglado en FAT y en exFAT. Además, a esos programas los archivos cifrados les decían 16 bytes de más.
+
+- **Memoria USB que se suelta un momento, con USB 1:** según el instante, la copia en marcha se daba por perdida con un «disco lleno» que no era verdad, en vez de esperar a que volviera. Ya espera.
+  Y si falla el disco, dice error de lectura o escritura.
+- **Memoria que vuelve cambiada por otro equipo:** el sistema le podía escribir lo que tenía pendiente antes de notar el cambio, y dañar lo nuevo. Ahora la compara entera primero.
+- En Desinstalar programas, Firefox y LibreOffice salen los primeros.
+- Pruebas nuevas: `tools/libre_test.py`, y los discos en `tools/polen_test.py capa`, que después repasa con las herramientas del Mac.
+
+## Ru Flux 0.9.25 — 02/01/2027
+
+**Los modelos grandes, en el disco de Ru Flux.** Se instala en FAT32, que no admite archivos de más de 4 GB, y GPT-OSS 20B ocupa 12,1.
+
+- **LUMEN guarda los grandes en partes** (`X.gguf.001`, `.002`… de 4.000 MB, el archivo cortado sin más) y los lee como uno solo. En la lista sale uno; Borrar se los lleva todos.
+- **Copiar**, en Modelo → Guardados: trae al disco elegido un modelo que está en otro. Dice cuánto falta, se puede parar con Esc sin dejar nada y, al acabar, lo lee otra vez para
+  comprobar que es igual. Si era el que se estaba usando, sigue con la copia sin volver a cargarlo.
+- **Descargar de Hugging Face** los de más de 4 GB ya funciona en FAT32, también en partes, y sigue donde se quedó si se corta.
+- Un modelo que costó mucho cargar se queda más tiempo en la memoria sin usarse: diez veces lo que tardó, y no diez minutos siempre.
+
+**exFAT lee de una vez lo que va seguido en el disco.** Antes pedía cada bloque por su lado, y en una memoria con bloques de 128 KB eso eran dos órdenes cada vez, de 120 y de 8 KB.
+En una SanDisk Cruzer Blade, pidiendo igual desde el Mac, da un 25 o 30 % menos; cuánto gana dentro de Ru Flux está sin medir. Los archivos a trozos tampoco se recorren ya desde el principio para cada bloque.
+
+- El registro apunta cómo lee cada disco USB al llegar a 256 MB y a 4 GB: cuántas órdenes y cuánto se va en cada paso.
+- Prueba nueva: `tools/partes_test.py`.
+
+## Ru Flux 0.9.24 — 01/01/2027 (GPT-OSS 20B, probado en un ThinkPad E560)
+
+**LUMEN y los modelos de expertos.** La 0.9.23 con esto de más; para probar GPT-OSS 20B en un equipo con 16 GB.
+
+- **LUMEN ejecuta modelos de expertos** en el propio equipo: GPT-OSS, Qwen 3 MoE y Mixtral, y los pesos en MXFP4. Ocupan mucho, pero para cada
+  palabra leen solo una parte. Lo que dice LUMEN de la velocidad antes de descargarlos ya lo tiene en cuenta. Ver `docs/LUMEN.md`.
+- GPT-OSS 20B sale en los recomendados de Hugging Face. Pide 16 GB de memoria y un disco que no sea FAT32.
+- LUMEN ya no enseña como dañados los archivos ocultos `._…` que deja macOS al copiar un modelo a un disco exFAT.
+- **Cuentas más finas**, que GPT-OSS necesitaba (su error baja a la mitad o menos; en Qwen2.5 7B se queda igual): lo recordado de la conversación se guarda con una escala cada 8 números en vez de cada 32, y lo que
+  entra en los pesos Q4_0, Q8_0 y MXFP4, con una cada 32 en vez de cada 256. Cuesta un tercio más de memoria para recordar y algo de velocidad en
+  conversaciones muy largas.
+- Probado en el Mac con el GPT-OSS 20B de verdad: elige la misma palabra que llama.cpp en los cuatro largos probados (1, 8, 40 y 160 fichas), contesta
+  bien en español a unas 4 fichas por segundo, y la versión para Intel dice lo mismo letra por letra. Dentro de Ru Flux, en QEMU, también: lo carga
+  desde un disco exFAT (11.847 MB) y dice lo mismo que en el Mac.
+- **Probado el 02/01/2027 en un ThinkPad E560** (i5-6200U, 16 GB): contesta a 2,0 y 2,1 fichas por segundo, sin un fallo en el registro. Cargarlo desde
+  una memoria exFAT costó 28 minutos y medio (7,3 MB/s). En el X220 de 16 GB no está probado; LUMEN midió en él casi lo mismo (5.111 MB/s, y 5.033 en el E560).
+
+## Ru Flux 0.9.23 — 01/01/2027 (probada en un ThinkPad E560)
+
+**USB 3 (xHCI): lo que no contesta se reinicia antes de cada intento**, como hacen Linux y Windows. Antes la toma quedaba activa tras el primer fallo y casi todos los intentos siguientes iban
+sin reiniciarla. La cámara del ThinkPad E560 sigue sin contestar: tampoco la BIOS se entiende con ella. El registro apunta además cómo deja la BIOS cada toma y, en el
+E560, si tiene la cámara activada. El lector de huella de la 0.9.22 lee bien en el equipo.
+
+## Ru Flux 0.9.22 — 01/01/2027 (probada en un ThinkPad E560)
+
+**Primer paso con el lector de huella del ThinkPad E560 (Validity VFS5011, 138a:0011).** El sistema lo prepara, lee el dedo al pasarlo y monta la imagen. Se prueba en Configuración, Entrar
+con la cara, Probar el lector. Todavía no sirve para entrar. Necesita `ZUNZUN/FIRMWARE/VFS5011.BIN`, que no viene en Ru Flux y se hace con `tools/huella_datos.py`. Probado con un lector de
+mentira (`tools/huella_test.py`); con el de verdad, lee bien desde esta versión. El programa solo lo puede usar el administrador, y las lecturas no se guardan si no se pide.
+
+## Ru Flux 0.9.21 — 01/01/2027 (probada en un ThinkPad E560)
+
+**El panel ALPS del ThinkPad E560 vuelve a mover el puntero.** En la 0.9.20 entraba bien en su modo y mandaba los dedos, pero se leía mal cómo dice que no hay un segundo dedo, y con uno
+se veían dos. También se leían mal sus medidas (96 x 53 mm). Las pruebas llevan ahora los paquetes que mandó el panel de verdad. Probada en el equipo el 1/1/2027: los gestos van.
+
+## Ru Flux 0.9.20 — 01/01/2027 (probada en un ThinkPad E560)
+
+**Gestos en el panel del ThinkPad E560, que es de ALPS.** Probada en el equipo el 1/1/2027: el panel no movía el puntero (ver 0.9.21).
+
+- **Paneles táctiles ALPS de la versión 7** (`rust/entrada/alps.rs`): un dedo, el puntero; un toque, pulsar; dos, deslizar la página; tres, acercar o alejar. Abajo a la derecha, o con
+  dos dedos, el botón derecho. El TrackPoint y sus tres botones van por el mismo sitio. Si el panel no acepta ese modo, o se sale de él cinco veces, se queda como ratón.
+- El registro apunta el primer paquete de cada clase (`ps2: panel ALPS, ...`).
+
+## Ru Flux 0.9.19 — 01/01/2027 (probada en un ThinkPad E560)
+
+**WiFi en el ThinkPad E560.** Probada en el equipo el 1/1/2027: el WiFi va a la primera. Los gestos no, porque el panel no es Synaptics (ver 0.9.20).
+
+- **WiFi Intel 3165** (`rust/nucleo/iwm.rs` y `rust/wifi/ordenes7.rs`), de otra generación que las que ya se llevaban. Redes de 2,4 GHz, abiertas o con WPA2; las de 5 GHz no se
+  ven. Necesita `iwlwifi-7265D-29.ucode`, de Intel, en `ZUNZUN/FIRMWARE/`, con su licencia. Si el programa de la tarjeta se cuelga, se arranca otra vez.
+- **Panel táctil**: a veces un panel Synaptics se tomaba por un ratón y se quedaba sin gestos. Bastaba con soltar una tecla mientras se le preguntaba, o con que la BIOS lo dejara
+  mandando. Ahora se pregunta con el teclado callado y, si no contesta como un Synaptics, se reinicia y se pregunta otra vez. Si aun así no lo es, el registro dice sus firmas.
+- **Botones del TrackPoint** en los ThinkPad desde 2014, que van cableados al panel.
+
+Pruebas nuevas: `tools/iwm_test.py` (el controlador de verdad contra una 3165 de mentira: WPA2, datos, cuelgues) y `tools/ps2_test.py` (una tecla en 480 momentos de las preguntas).
+
+## Ru Flux 0.9.18 — 01/01/2027 (probada en un ThinkPad E560)
+
+**Lo que enseñó el primer arranque en el ThinkPad E560.** Probada en el equipo el 1/1/2027: van las teclas Fn, el botón de encender y la impresora. La toma 7 del USB sigue sin contestar.
+
+- **Teclas Fn**: no llegaba ningún aviso, porque en el modo antiguo se los queda la BIOS. En el E560 se pasa a modo ACPI al arrancar.
+- **Botón de encender**, también en el E560: pregunta si apagar, como el menú; con la pantalla bloqueada, apaga. En ese modo ya no lo atiende la BIOS.
+- **USB 3**: a lo que no acepta su dirección se le prueba también como hacen Linux y Windows (preguntar, reiniciar y empezar), y cada tres fallos se le corta la corriente a su toma. El
+  registro dice el código del error. Es por la toma 7 del E560, que por descarte es la cámara.
+- **`DIAGACPI.BIN`** se guarda otra vez si el que hay en la memoria es de otro equipo.
+
+## Ru Flux 0.9.17 — 01/01/2027 (probada en un ThinkPad E560)
+
+**Primera tanda para el ThinkPad E560 (20EV, Skylake).** Qué lleva ese equipo, qué va y qué falta: `THINKPAD-E560.md`. En los PC de 64 bits. Arrancada en un E560 el 1/1/2027: van la pantalla, la red por cable y las teclas de calculadora, navegador y carpeta; las de Fn, no (ver 0.9.18).
+
+- **Brillo de la pantalla** con la gráfica Intel de Skylake (HD 520). Antes solo se oscurecía la imagen.
+- **Red por cable** Intel I219.
+- **Sonido**: la tarjeta de Skylake se reconoce aunque diga ser de otra clase, y se reinicia sin perder el códec.
+- **USB 3**: en los Intel sin controlador USB 2 ya no se escribe en unos registros que no son de eso.
+- **Teclas especiales de los ThinkPad E560** (micrófono, brillo, radio, ajustes, buscar, programas y archivos): las avisa el controlador del equipo, y cuál es cada una se lee de la tabla
+  de la BIOS. Con las de calculadora, navegador, equipo y correo, que valen en cualquier teclado PS/2, se abre el programa. Con la pantalla bloqueada no abren nada.
+- **Callar el micrófono** con su tecla: los programas siguen escuchando, pero solo oyen silencio.
+
+Pruebas nuevas: `rust/entrada/thinkpad.rs` (en `make rust-probar`) y `tools/thinkpad_test.py`. QEMU no tiene esa gráfica, esa red ni ese controlador: esas partes solo se han compilado.
+
 ## Ru Flux 0.9.16 — 31/12/2026
 
 **Librillos: cualquier documento, en páginas A5 para doblar por la mitad.** En los PC de 64 bits.

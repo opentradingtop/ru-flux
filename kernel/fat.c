@@ -236,26 +236,36 @@ static i64 f_read(file_t *o, void *b, u64 n) {
     kfree(tmp); return done || !n ? (i64)done : E_IO;   /* 0 seria "fin del archivo": quien copia lo daria por bueno, mas corto */
 }
 static i64 f_write(file_t *o, const void *b, u64 n) {
-    fs_t *f = o->priv; const u8 *p = b; u64 done = 0, pos = o->pos; if (!n) return 0; /* escribir 0 bytes no es "disco lleno" */ u8 *tmp = kmalloc(f->ss);
+    fs_t *f = o->priv; const u8 *p = b; u64 done = 0, pos = o->pos; if (!n) return 0; /* escribir 0 bytes no es "disco lleno" */ u8 *tmp = kmalloc(f->ss); int mal = 0; f->malo = 0;
     if (pos + n > 0xFFFFFFFFUL) { kfree(tmp); return E_NOSPC; }
     while (done < n) {
         u32 c = seek_cl(f, o, pos, 1); if (!c) break;
         u32 co = pos % f->csize, sec = co / f->ss, so = co % f->ss; u64 lba = c2l(f, c) + sec;
         if (so || n - done < f->ss) {
-            if (blk_read(f->d, lba, 1, tmp)) break;
+            if ((mal = blk_read(f->d, lba, 1, tmp))) break;
             u32 l = MIN(f->ss - so, n - done); memcpy(tmp + so, p + done, l);
-            if (blk_write(f->d, lba, 1, tmp)) break;
+            if ((mal = blk_write(f->d, lba, 1, tmp))) break;
             done += l; pos += l; continue;
         }
         u64 want = (n - done) / f->ss; u32 cnt = MIN(f->spc - sec, want), last = c;
         /* clusters contiguos: una sola escritura grande */
         while (cnt < want && cnt < 2048) { u32 nc = seek_cl(f, o, pos + (u64)cnt * f->ss, 1); if (nc != last + 1) break; last = nc; cnt += MIN((u64)f->spc, want - cnt); }
-        if (blk_write(f->d, lba, cnt, p + done)) break;
+        if ((mal = blk_write(f->d, lba, cnt, p + done))) break;
         done += (u64)cnt * f->ss; pos += (u64)cnt * f->ss;
     }
-    kfree(tmp); ffl(f);
+    mal = mal || f->malo; kfree(tmp); ffl(f);
     u64 sz = MAX(o->size, pos); ent_update(f, o->b, o->c, o->a, sz);
-    return done ? (i64)done : E_NOSPC;
+    return done ? (i64)done : mal ? E_IO : E_NOSPC;   /* si es el disco el que falla, no es que este lleno */
+}
+/* primero la entrada y luego los clusteres: si se va la luz en medio sobran clusteres ocupados, y no un archivo que apunta a los de otro */
+static int f_trunc(file_t *o, u64 n) {
+    fs_t *f = o->priv; u32 c = (u32)o->a, nx = 0; if (!c) return 0; o->d = 0;
+    if (n) { f->malo = 0; for (u64 i = (n - 1) / f->csize; i; i--) { c = fat_get(f, c); if (f->malo || c < 2 || c >= EOC) return E_IO; } nx = fat_get(f, c); if (f->malo) return E_IO; }
+    else { nx = c; o->a = 0; }
+    int e = ent_update(f, o->b, o->c, (u32)o->a, n); if (e) { if (!n) o->a = nx; return e; }
+    if (n && nx >= 2 && nx < EOC) fat_set(f, c, 0x0FFFFFFF);
+    if (nx >= 2 && nx < EOC) chain_free(f, nx);
+    return ffl(f);
 }
 static int f_stat(mount_t *m, const char *p, zdirent_t *d) {
     fs_t *f = m->priv; ent_t *e = kmalloc(sizeof *e); int r = walk(f, p, e, 0, 0);
@@ -315,7 +325,7 @@ static int w_mkdir(mount_t *m, const char *p) { int r = f_mkdir(m, p); ffl(m->pr
 static int w_unlink(mount_t *m, const char *p) { int r = f_unlink(m, p); ffl(m->priv); return r; }
 static int w_rename(mount_t *m, const char *a, const char *b) { int r = f_rename(m, a, b); ffl(m->priv); return r; }
 static int w_contig(mount_t *m, const char *p, u64 s, u64 *l) { int r = f_contig(m, p, s, l); ffl(m->priv); fsinfo_save(m->priv); return r; }
-static const fsops_t ops = { w_open, f_read, f_write, 0, f_stat, f_readdir, w_mkdir, w_unlink, w_rename, f_sync, w_contig };
+static const fsops_t ops = { w_open, f_read, f_write, 0, f_stat, f_readdir, w_mkdir, w_unlink, w_rename, f_sync, w_contig, f_trunc };
 
 int fat_probe(blkdev_t *d, const char *name) {
     u8 *b = kmalloc(MAX(d->ssize, 4096U)); int r = -1;

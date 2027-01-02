@@ -134,11 +134,15 @@ pub unsafe extern "C" fn mo_mira(ruta: *const c_char, p: *mut Pide, clase: *mut 
         (*p).parametros = c.parametros;
         let m = Medidas::de(&c);
         if let Ok(m) = &m {
+            (*p).por_palabra = m.por_palabra;
             ((*p).por_ficha, (*p).de_paso, (*p).contexto) = (m.por_ficha() as u32, m.de_paso().min(u32::MAX as usize) as u32, m.contexto as u32);
         }
         codigo(m)
     }
 }
+/// Lo que se lee de un modelo para cada palabra, cuando aún no se tiene el archivo. 0: todo.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn mo_lee_de(clase: *const c_char, parametros: u64, archivo: u64) -> u64 { unsafe { CStr::from_ptr(clase) }.to_str().map_or(0, |c| cabe::se_lee(c, parametros, archivo)) }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn mo_juzga(e: *const Equipo, p: *const Pide, o: *mut Juicio) { unsafe { *o = cabe::juzga(&*e, &*p) } }
 

@@ -130,14 +130,21 @@ pub struct Plan {
     /// Lo que quedará puesto y sale del índice: lo de `baja` y lo que ya estaba al día.
     pub queda: Vec<usize>,
 }
-/// `puestos`: nombre y versión de lo que lleva el paquete ahora.
-pub fn plan(puestos: &[(String, String)], piezas: &[Pieza]) -> Res<Plan> {
+/// `puestos`: nombre y versión de lo que lleva el paquete ahora. `sin`: lo que no se quiere aunque otros lo pidan, porque aquí no sirve
+/// (en LibreOffice, el dibujo con la tarjeta gráfica y las piezas para otros escritorios).
+pub fn plan(puestos: &[(String, String)], sin: &[String], piezas: &[Pieza]) -> Res<Plan> {
     let mut por_nombre: BTreeMap<&str, usize> = BTreeMap::new();
     for (i, p) in piezas.iter().enumerate() {
         por_nombre.entry(p.nombre).or_insert(i);
     }
     let mut r = Plan::default();
     let mut hay: BTreeSet<&str> = BTreeSet::new();
+    for n in sin {
+        hay.insert(n);
+        if let Some(i) = por_nombre.get(n.as_str()) {
+            hay.extend(da(&piezas[*i]));
+        }
+    }
     for (n, v) in puestos {
         hay.insert(n);
         // uno que Alpine ya no tiene se queda como está
@@ -187,13 +194,13 @@ mod pruebas {
         lee(T, 1, &mut p);
         assert_eq!(p.len(), 5);
         let nombres = |v: &[usize]| v.iter().map(|i| p[*i].nombre).collect::<Vec<_>>();
-        let r = plan(&puestos(&[("firefox-esr", "153.9.0-r0"), ("zlib", "1.4-r0"), ("busybox-binsh", "1-r1"), ("antigua", "7")]), &p).unwrap();
+        let r = plan(&puestos(&[("firefox-esr", "153.9.0-r0"), ("zlib", "1.4-r0"), ("busybox-binsh", "1-r1"), ("antigua", "7")]), &[], &p).unwrap();
         assert_eq!(nombres(&r.baja), ["firefox-esr", "busybox-binsh", "nueva"]);
         assert_eq!(nombres(&r.queda), ["firefox-esr", "zlib", "busybox-binsh", "nueva"]);
-        let r = plan(&puestos(&[("zlib", "1.4-r0")]), &p).unwrap();
+        let r = plan(&puestos(&[("zlib", "1.4-r0")]), &[], &p).unwrap();
         assert!(r.baja.is_empty());
         p.retain(|x| !x.nombre.starts_with("nueva"));
-        assert_eq!(plan(&puestos(&[("firefox-esr", "153.10.0-r0")]), &p), Err(Error::Falta));
+        assert_eq!(plan(&puestos(&[("firefox-esr", "153.10.0-r0")]), &[], &p), Err(Error::Falta));
     }
     #[test]
     fn versiones() {
@@ -213,7 +220,7 @@ mod pruebas {
         let t = "C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:firefox-esr\nV:153.8.0-r0\nS:9\n\nC:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:zlib\nV:1.5-r0\nS:9\n\n";
         let mut p = Vec::new();
         lee(t, 0, &mut p);
-        let r = plan(&puestos(&[("firefox-esr", "153.9.0-r0"), ("zlib", "1.4-r0")]), &p).unwrap();
+        let r = plan(&puestos(&[("firefox-esr", "153.9.0-r0"), ("zlib", "1.4-r0")]), &[], &p).unwrap();
         assert_eq!((r.baja, r.queda), (vec![1], vec![0, 1]));
     }
 }

@@ -127,7 +127,7 @@ static void unmap(xs_t *x) {
     if (!x->w) return; if (pf && pwin == x->w->id) ptr_focus(0, 0, 0); if (mvx == x) mvx = 0; int wasg = x->grab; zw_close(x->w); x->w = 0; x->mapped = 0; x->conf = 0; x->rw = x->rack = 0; x->nd = 0; nmapped--; if (kwin == x) kwin = 0; if (!x->top && x->par) x->par->nocur = x->par->nocur; if (kf == x->s || wasg) { x->grab = 0; kb_focus(kbtarget()); }
 }
 static void map(xs_t *x) {
-    surf_t *s = x->s; char t[64]; utf8cut(t, x->title[0] ? x->title : "Linux", 64); if (x->top) { int X = -1, Y = -1; if (x->par && x->par->w) { zwininfo i; zw_info(x->par->w->id, &i); X = MAX(2, i.x + (i.w - x->gw) / 2); Y = MAX(28, i.y + (i.h - x->gh) / 2); } x->w = zw_new(t, X, Y, MIN(x->gw, scrw - 2), MIN(x->gh, scrh - 64), WF_DECOR | WF_RESIZE); }
+    surf_t *s = x->s; char t[64]; utf8cut(t, x->title[0] ? x->title : name, 64); if (x->top) { int X = -1, Y = -1; if (x->par && x->par->w) { zwininfo i; zw_info(x->par->w->id, &i); X = MAX(2, i.x + (i.w - x->gw) / 2); Y = MAX(28, i.y + (i.h - x->gh) / 2); } x->w = zw_new(t, X, Y, MIN(x->gw, scrw - 2), MIN(x->gh, scrh - 64), WF_DECOR | WF_RESIZE); }
     else { int bx, by; winpos(x->par, &bx, &by); x->w = zw_new("", bx + x->px, by + x->py, MIN(x->gw, scrw), MIN(x->gh, scrh), WF_POPUP | 64); }
     if (!x->w) { WLOG("no se pudo abrir la ventana de %dx%d", x->gw, x->gh); return; } x->mapped = 1; nmapped++; zw_op(x->w->id, 8, 1, 0); zw_op(x->w->id, 13, 1, 0); if (x->top) { everm = 1; if (x->full) zw_op(x->w->id, 9, 1, 0); else if (x->wantmax || x->gw > scrw - 2 || x->gh > scrh - 64) zw_op(x->w->id, 4, 0, 0); }
     if (!s->out) { s->out = 1; for (int i = 0; i < s->c->noutp; i++) ev(s->c, s->id, 0, "u", s->c->outp[i]); } if (x->grab) kb_focus(kbtarget()); dall(x);
@@ -336,8 +336,8 @@ static int wl_start(const char *path) {
 /* el canal con el programa (polen/firefox.js): xl espera la conexion, xc es la conexion, xin recibe cada linea */
 static int xl = -1, xc = -1; static void (*xin)(char *); static char xb[2048]; static int xn;
 static void x_cierra(void) { if (xc >= 0) l_close(xc); xc = -1; xn = 0; }
-static int x_abre(const char *path) { struct { u16 f; char p[108]; } a = {1, {0}}; strncpy0(a.p, path, 108); L1(87, path); xl = L3(41, 1, 1 | 0x80800, 0); long r = L3(49, xl, &a, sizeof a); if (!r) r = L2(50, xl, 2); if (r) { l_close(xl); xl = -1; } return r; }
-static int x_manda(const char *t) { if (xc < 0) return 0; int n = strlen(t), o = 0; while (o < n) { long r = l_write(xc, t + o, n - o); if (r == -11) { z_sleep(5); continue; } if (r <= 0) { x_cierra(); return 0; } o += r; } return 1; }
+__attribute__((unused)) static int x_abre(const char *path) { struct { u16 f; char p[108]; } a = {1, {0}}; strncpy0(a.p, path, 108); L1(87, path); xl = L3(41, 1, 1 | 0x80800, 0); long r = L3(49, xl, &a, sizeof a); if (!r) r = L2(50, xl, 2); if (r) { l_close(xl); xl = -1; } return r; }
+__attribute__((unused)) static int x_manda(const char *t) { if (xc < 0) return 0; int n = strlen(t), o = 0; while (o < n) { long r = l_write(xc, t + o, n - o); if (r == -11) { z_sleep(5); continue; } if (r <= 0) { x_cierra(); return 0; } o += r; } return 1; }
 static void x_lee(void) { for (;;) { long r = l_read(xc, xb + xn, sizeof xb - 1 - xn); if (r == -11) break; if (r <= 0) { x_cierra(); return; } xn += r; xb[xn] = 0; char *e; while ((e = strchr(xb, '\n'))) { *e = 0; if (xin) xin(xb); if (xc < 0) return; xn -= e + 1 - xb; memmove(xb, e + 1, xn + 1); } if (xn >= (int)sizeof xb - 1) xn = 0; } }
 /* una vuelta: espera como mucho ms y atiende programas, ventanas y portapapeles */
 static void wl_step(int ms, void (*other)(zevent *)) {

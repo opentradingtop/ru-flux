@@ -88,14 +88,27 @@ static int xo_open(mount_t *m, const char *p, int fl, file_t *fi) {
     if (!r && e->dir) r = E_ISDIR;
     if (!r && (fl & O_TRUNC) && (fl & O_WRITE) && e->size) { free_chain(f, e->first, e->nc, e->size); e->first = 0; e->nc = 0; e->size = 0; stream_put(e); *(u32 *)(e->set + 12) = now_ts(); r = write_set(f, e); }
     if (r) { kfree(e); return r; } fi->priv = e; fi->size = e->size; return 0; }
+/* lo que va seguido en el disco se lee de una vez: pedirlo cluster a cluster hace que una memoria USB vaya a menos de la mitad. fi->d recuerda por que
+   cluster iba (numero << 32 | cluster), para no recorrer la cadena desde el principio cada vez */
 static i64 xo_read(file_t *fi, void *b, u64 n) { xf_t *f = fi->m->priv; xe_t *e = fi->priv; u8 *p = b; u64 pos = fi->pos, left = n;
-    while (left) { u32 c = nth(f, e->first, e->nc, pos / f->csz); if (!c) return E_IO; u64 o = pos % f->csz, l = MIN(f->csz - o, left); if (xrd(f, cl_off(f, c) + o, p, l)) return E_IO; p += l; pos += l; left -= l; } return n; }
+    while (left) {
+        u64 i = pos / f->csz, o = pos % f->csz, l = f->csz - o, q = fi->d, vi = q >> 32; u32 c, v = (u32)q;
+        if (e->nc) { c = e->first ? e->first + i : 0; l = left; }
+        else { c = v >= 2 && vi <= i && e->first ? nth(f, v, 0, i - vi) : nth(f, e->first, 0, i);
+            if (c) { for (q = i << 32 | c; l < left && fat_get(f, (u32)q) == (u32)q + 1; l += f->csz) q += (1ULL << 32) + 1; fi->d = q; } }
+        if (!c) return E_IO; l = MIN(l, left); if (xrd(f, cl_off(f, c) + o, p, l)) return E_IO; p += l; pos += l; left -= l; }
+    return n; }
 static i64 xo_write(file_t *fi, const void *b, u64 n) {
     xf_t *f = fi->m->priv; xe_t *e = fi->priv; u64 pos = fi->pos, end = pos + n; if (!n) return 0;
     u64 have = (e->size + f->csz - 1) / f->csz, need = (end + f->csz - 1) / f->csz; int er = grow(f, &e->first, &e->nc, have, need, 0); if (er) return er;
     if (pos > e->size) { u8 *z = kzalloc(4096); u64 q = e->size; while (q < pos) { u32 c = nth(f, e->first, e->nc, q / f->csz); u64 o = q % f->csz, l = MIN(MIN(f->csz - o, pos - q), 4096UL); xwr(f, cl_off(f, c) + o, z, l); q += l; } kfree(z); }
     const u8 *p = b; u64 left = n; while (left) { u32 c = nth(f, e->first, e->nc, pos / f->csz); if (!c) return E_IO; u64 o = pos % f->csz, l = MIN(f->csz - o, left); if (xwr(f, cl_off(f, c) + o, p, l)) return E_IO; p += l; pos += l; left -= l; }
     if (end > e->size) e->size = end; stream_put(e); *(u32 *)(e->set + 12) = now_ts(); if (write_set(f, e)) return E_IO; return n; }
+static int xo_trunc(file_t *fi, u64 n) {
+    xf_t *f = fi->m->priv; xe_t *e = fi->priv; u64 have = (e->size + f->csz - 1) / f->csz, need = (n + f->csz - 1) / f->csz; if (n >= e->size) return 0; fi->d = 0;
+    int nc = e->nc; u32 sob = need < have ? nth(f, e->first, nc, need) : 0, ult = need && need < have && !nc ? nth(f, e->first, 0, need - 1) : 0; if (need < have && !sob) return E_IO;
+    e->size = n; if (!need) { e->first = 0; e->nc = 0; } stream_put(e); *(u32 *)(e->set + 12) = now_ts(); if (write_set(f, e)) return E_IO;   /* primero la entrada: como en fat.c */
+    if (ult) fat_set(f, ult, EOC); if (sob) free_chain(f, sob, nc, (have - need) * f->csz); return 0; }
 static void xo_close(file_t *fi) { kfree(fi->priv); }
 static int xo_stat(mount_t *m, const char *p, zdirent_t *d) { xf_t *f = m->priv; xe_t *e = kmalloc(sizeof *e); int r = walk(f, p, e); if (!r) { memset(d, 0, sizeof *d); strncpy0(d->name, e->root ? "" : e->name, 256); d->size = e->size; d->mtime = e->root ? 0 : dos_seg(*(u32 *)(e->set + 12)); d->is_dir = e->dir; } kfree(e); return r; }
 static int xo_readdir(mount_t *m, const char *p, int idx, zdirent_t *d) {
@@ -113,7 +126,7 @@ static int xo_rename(mount_t *m, const char *a, const char *b) {
         else if (caseonly) { for (int k = 0; k <= old.nsec; k++) old.set[k * 32] |= 0x80; write_set(f, &old); } }
     kfree(e); kfree(n); kfree(t); return r; }
 static void xo_sync(mount_t *m) { (void)m; blk_sync(); }
-static const fsops_t xops = { xo_open, xo_read, xo_write, xo_close, xo_stat, xo_readdir, xo_mkdir, xo_unlink, xo_rename, xo_sync, 0 };
+static const fsops_t xops = { xo_open, xo_read, xo_write, xo_close, xo_stat, xo_readdir, xo_mkdir, xo_unlink, xo_rename, xo_sync, 0, xo_trunc };
 int exfat_probe(blkdev_t *d, const char *name) {
     u8 *b = kmalloc(4096); int r = -1;
     if (d->ssize <= 4096 && !blk_read(d, 0, 1, b) && !memcmp(b + 3, "EXFAT   ", 8)) {

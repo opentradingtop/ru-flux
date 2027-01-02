@@ -9,7 +9,7 @@ Uso: cae_test.py CARPETA [corte largo tocada nadie suelta programa perfil]     (
   programa un programa de Linux (como Firefox) que se ejecuta y guarda su perfil en ella: dos cortes, sigue, y al reiniciar su perfil esta entero
   perfil   se abre ese programa, desde otra memoria, con la del sistema quitada: la pide, y al volver sale su perfil"""
 import concurrent.futures, hashlib, os, random, shutil, subprocess, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); out = os.path.abspath(sys.argv[1]); from banco import *
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); out = os.path.abspath(sys.argv[1]); from banco import *; os.makedirs(out, exist_ok=True)
 MANDO = os.environ.get('MANDO', 'xhci'); PUERTO = int(os.environ.get('PUERTO', 5310))
 Q = {'xhci': '-device qemu-xhci,id=x', 'ehci': '-device usb-ehci,id=x', 'uhci': '-device piix3-usb-uhci,id=x', 'ohci': '-device pci-ohci,id=x,num-ports=6'}[MANDO]
 VEL = '-object throttle-group,id=v,x-bps-total=8000000 '; azar = random.Random(5); GRANDE = azar.randbytes({'xhci': 24, 'ehci': 12}.get(MANDO, 3) << 20)   # con xhci, a 8 MB por segundo; los demas ya van despacio en QEMU
@@ -25,7 +25,7 @@ def sano(img):   # las dos copias de la tabla y lo que hay en las carpetas, con 
     d, m = imgfs._attach(img, True); x = subprocess.run(['diskutil', 'info', '-plist', m], capture_output=True).stdout; import plistlib; p = plistlib.loads(x)['DeviceNode']; subprocess.run(['diskutil', 'unmount', m], capture_output=True)
     r = subprocess.run(['fsck_msdos', '-n', p], capture_output=True, text=True); subprocess.run(['hdiutil', 'detach', d], capture_output=True); return r.returncode == 0, (r.stdout + r.stderr)[-300:]
 def corte():
-    e = 1.5
+    e = float(os.environ.get("CORTE", "1.5"))   # en que momento de la copia se suelta
     img, t = una('corte', lambda i: ['type:cp /sys/DOCS/GRANDE.BIN /sys/DOCS/COPIA.BIN; echo HECHO\n', f'sleep:{e}', *quita(0), 'sleep:2', *pon(0), 'waitcount:; se sigue con el|1', f'sleep:{e}', 'hmp:device_del m1', 'waitcount:se ha ido sin avisar|2', 'sleep:2', *pon(1), 'waitcount:; se sigue con el|2', 'sleep:' + ('8' if MANDO == 'xhci' else '20'), 'shot:fin', 'type:sync\n', 'sleep:2'], 0)
     c = imgfs.get(img, 'DOCS/COPIA.BIN'); bien(c == GRANDE, f'corte: la copia es identica ({len(c or b"")} de {len(GRANDE)})'); s = sano(img); bien(s[0], 'corte: el disco queda sano ' + ('' if s[0] else s[1]))
     n = [int(x) for x in re.findall(r'se sigue con el \((\d+) a medias', t)]; bien(len(n) == 2 and min(n) > 0, f'corte: las dos veces habia algo a medias esperando: {n}')
@@ -34,7 +34,8 @@ def largo():
     img, t = una('largo', lambda i: ['type:cp /sys/DOCS/GRANDE.BIN /sys/DOCS/COPIA.BIN\n', 'sleep:1.5', *quita(0), 'wait:memoria: aviso de que falta', 'sleep:3', 'shot:aviso', *pon(0), 'wait:memoria: ha vuelto', 'sleep:1', 'shot:vuelta', 'sleep:' + ('8' if MANDO == 'xhci' else '20')], 1)
     bien(imgfs.get(img, 'DOCS/COPIA.BIN') == GRANDE, 'largo: la copia es identica')
 def tocada():
-    def pasos(i): return ['type:cat /sys/DOCS/NOTA.TXT\n', 'sleep:0.5', 'type:cp /sys/DOCS/GRANDE.BIN /rd/tmp/G.BIN\n', 'sleep:0.2', *quita(0), 'sleep:1', 'waitfile:' + os.path.join(out, 'tocada.txt') + '|ya', *pon(0), 'wait:ha vuelto con otras cosas', 'wait:vfs: /sys (fat32)', 'sleep:3', 'type:cat /sys/DOCS/NOTA.TXT\n', 'sleep:1', 'shot:fin']
+    # el archivo nuevo deja la tabla del disco y su resumen recien escritos: no se le puede volver a escribir encima de lo que se cambie fuera
+    def pasos(i): return ['type:echo hola > /sys/DOCS/NUEVA.TXT; sync\n', 'sleep:0.5', 'type:cat /sys/DOCS/NOTA.TXT\n', 'sleep:0.5', 'type:cp /sys/DOCS/GRANDE.BIN /rd/tmp/G.BIN\n', 'sleep:0.2', *quita(0), 'sleep:1', 'waitfile:' + os.path.join(out, 'tocada.txt') + '|ya', *pon(0), 'wait:ha vuelto con otras cosas', 'wait:vfs: /sys (fat32)', 'sleep:3', 'type:cat /sys/DOCS/NOTA.TXT\n', 'sleep:1', 'shot:fin']
     aviso = os.path.join(out, 'tocada.txt'); open(aviso, 'w').close(); reg = os.path.join(out, 'r-tocada', f'serial-{MODO}.log')
     def desde_fuera():
         import time

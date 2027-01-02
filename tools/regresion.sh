@@ -45,9 +45,12 @@ ok "alquimia (en el anfitrion)"; tools/alquimia_test.sh "$S/r-alq" 2>&1 | filt
 ok "nectar: programas de Windows de 32 y 64 bits (consola, msvcrt, ucrt, reubicacion, ventanas, menus y dialogos)"; python3 -I tools/nectar_test.py "$S/r-nectar" 2>&1 | filt
 ok "tcp con redes como las de verdad (paquetes pequenos, desorden, perdidas) y hora de verano"; python3 -I tools/tcp_test.py "$S/r-tcp" 2>&1 | filt; tools/pruebas/hora/prueba.sh 2>&1 | filt
 ok "polen: programas de Linux y Firefox (si estan hechos los paquetes de build/polen)"; python3 -I tools/polen_test.py "$S/r-polen" 2>&1 | filt
+ok "LibreOffice: instalar, actualizar, usarlo, apagar con cambios y quitarlo (si esta build/polen/alpine)"; python3 -I tools/libre_test.py "$S/r-libre" 2>&1 | filt
 ok "uso prolongado: zonas, memoria, guardar el perfil de Firefox y cortes de luz"; python3 -I tools/acumula_test.py "$S/r-acu" 2>&1 | filt
 ok "USB en Rust: arrancar, copiar y desenchufar a medias, con USB 1, 2 y 3"; python3 -I tools/usb_test.py "$S/r-usb" 2>&1 | filt
 ok "memoria USB que se suelta con todo en marcha: esperar, volver, otra distinta, Firefox y programas de Linux, con USB 1, 2 y 3"; python3 -I tools/cae_test.py "$S/r-cae" 2>&1 | filt; for m in ehci uhci ohci; do MANDO=$m python3 -I tools/cae_test.py "$S/r-cae-$m" corte 2>&1 | filt; done
+MANDO=uhci python3 -I tools/cae_test.py "$S/r-cae-uhci-t" tocada 2>&1 | filt
+for e in 1.3 1.45 1.7; do CORTE=$e MANDO=uhci python3 -I tools/cae_test.py "$S/r-cae-uhci-$e" corte 2>&1 | filt; done   # el desenchufe se nota hasta 100 ms despues que el fallo: hay que probar varios momentos
 ok "raton USB de informes de 4 bytes: cada clic cuenta una vez, con USB 1, 2 y 3"; python3 -I tools/raton_test.py "$S/r-raton" 2>&1 | filt
 Q="${QEMU_CAMARA:-$PWD/build/qemu-pruebas/bin/qemu-system-x86_64}"   # el QEMU con camara de mentira: tools/pruebas/camara/LEEME.md
 if [ -x "$Q" ]; then ok "camara USB simulada: imagenes exactas, paquetes perdidos, desenchufar en marcha, el programa, sus fotos y sus videos, el permiso y una videollamada en Firefox"; QEMU="$Q" python3 -I tools/camara_test.py "$S/r-cam" ehci xhci programa permiso video $([ -f build/polen/FIREFOX.ZPK ] && echo firefox) 2>&1 | filt
@@ -74,6 +77,7 @@ ok "radio (catalogo y emision falsos, sonido grabado)"; python3 -I tools/radio_t
 ok "lumen (chat con IA)"; mkstick; rm -rf "$S/r-or"; python3 -I tools/fake_openrouter.py "$S/r-or" > "$S/r-or.log" 2>&1 & FO=$!; sleep 1
 python3 -I tools/lumen_test.py "$S/r-lum" "$S/r-or" "-nic user,model=e1000 $STICK" "$K/stick.img" 2>&1 | filt; kill $FO 2>/dev/null; wait $FO 2>/dev/null
 ok "lumen: modelo local y Hugging Face simulado, con varios nucleos y con uno"; python3 -I tools/local_test.py "$S/r-local" 2>&1 | filt; NUCLEOS=1 python3 -I tools/local_test.py "$S/r-local1" 2>&1 | filt
+ok "lumen: modelos en partes, de una memoria exFAT al disco FAT32"; python3 -I tools/partes_test.py "$S/r-partes" 2>&1 | filt
 ok "panel tactil: dos y tres dedos en el sistema y en Firefox"; python3 -I tools/panel_test.py "$S/r-panel" sistema firefox 2>&1 | filt
 ok "Monitor: bus de memoria, esperas y disco"; python3 -I tools/bus_test.py "$S/r-bus" 2>&1 | filt
 ok "las columnas del escritorio caben en cualquier pantalla"; python3 -I tools/persianas_test.py "$S/r-persianas" 2>&1 | filt
@@ -90,8 +94,12 @@ ok "Contactos: traer, editar, WhatsApp y Red local"; python3 -I tools/contactos_
 ok "modo ninos: ponerlo, entrar, lo que no deja hacer, la red y Firefox (con Internet)"; python3 -I tools/ninos_test.py "$S/r-ninos" pon entra rincones 2>&1 | filt; python3 -I tools/ninos_test.py "$S/r-ninos2" red familiar 2>&1 | filt; [ ! -f build/polen/FIREFOX.ZPK ] || python3 -I tools/ninos_test.py "$S/r-ninos3" firefox 2>&1 | filt
 ok "Escuela: todas las actividades y los juegos, contestados uno a uno"; python3 -I tools/escuela_test.py "$S/r-escuela" 2>&1 | filt
 ok "puntos de restauracion con PIN, llavero, contactos y ninos"; python3 -I tools/puntos_test.py "$S/r-puntos" 2>&1 | filt
+ok "teclas de programas del ThinkPad E560"; python3 -I tools/thinkpad_test.py "$S/r-tp" 2>&1 | filt
 ok "teclado: repeticion, deshacer y atajos"; mkstick; python3 -I tools/teclado_test.py "$S/r-tec" "$STICK" 2>&1 | filt
 ok "bateria (en el Mac, EC simulado)"; tools/pruebas/bateria/correr.sh "$S/r-bat" 2>&1 | filt
+ok "WiFi Intel 3165 (en el Mac, tarjeta de mentira)"; python3 -I tools/iwm_test.py 2>&1 | filt
+ok "panel tactil: reconocerlo aunque se este tecleando (en el Mac, controlador PS/2 de mentira)"; python3 -I tools/ps2_test.py 2>&1 | filt
+ok "lector de huella VFS5011 (de mentira)"; python3 -I tools/huella_test.py "$S/r-hu" 2>&1 | filt
 ok "WiFi (aire de mentira: lista, contrasena, DHCP, recordar, olvidar)"; python3 -I tools/wifi_test.py "$S/r-wifi" "$K" 2>&1 | filt
 ok "programa del WiFi Broadcom: descargarlo, archivos malos y quitarlo (con RU_CONTROLADOR y RU_FIRMWARE_BROADCOM)"; python3 -I tools/sacafw_test.py "$S/r-sacafw" 2>&1 | filt
 if [ -x "$Q" ] && [ -n "$RU_FIRMWARE_BROADCOM" ] && "$Q" -device help 2>&1 | grep -q '"brcm"'; then ok "WiFi de los MacBook (tarjeta Broadcom y aire simulados): bajar, subir, otros canales, averias y cortes"; QEMU="$Q" python3 -I tools/brcm_test.py "$S/r-brcm" "$K" 2>&1 | filt
